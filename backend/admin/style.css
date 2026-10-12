@@ -1,0 +1,82 @@
+:root {
+  --vert: #2e7d4f;
+  --vert-clair: #e6f2ea;
+  --texte: #1d2a22;
+  --gris: #6b7a70;
+  --bord: #d5ddd7;
+  --fond: #f7f9f7;
+  --rouge: #b3261e;
+  --orange: #c77700;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; padding-bottom: 4rem; }
+
+header {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: 0.8rem 1rem; background: var(--vert); color: white; flex-wrap: wrap;
+}
+header button { background: transparent; border: 1px solid white; color: white; }
+.badge { font-size: 0.75rem; background: rgba(255,255,255,.2); padding: 2px 8px; border-radius: 99px; margin-left: .5rem; }
+
+nav { display: flex; gap: .25rem; padding: .5rem 1rem 0; border-bottom: 1px solid var(--bord); overflow-x: auto; background: white; }
+nav button { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--gris); padding: .6rem .8rem; }
+nav button.actif { color: var(--vert); border-bottom-color: var(--vert); font-weight: 600; }
+
+main { max-width: 900px; margin: 0 auto; padding: 1rem; }
+h2 { margin: 1.2rem 0 .6rem; font-size: 1.15rem; }
+h3 { margin: 1rem 0 .4rem; font-size: 1rem; }
+p.aide { color: var(--gris); font-size: .9rem; margin: .2rem 0 .8rem; }
+
+.carte { background: white; border: 1px solid var(--bord); border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+.grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+
+label { display: block; font-size: .9rem; margin: .6rem 0 .2rem; }
+input, select { font: inherit; padding: .45rem .5rem; border: 1px solid var(--bord); border-radius: 6px; width: 100%; background: white; }
+input[type=checkbox], input[type=radio] { width: auto; margin-right: .4rem; }
+button {
+  font: inherit; cursor: pointer; padding: .5rem .9rem; border-radius: 6px;
+  border: 1px solid var(--vert); background: var(--vert); color: white;
+}
+button.secondaire { background: white; color: var(--vert); }
+button.danger { background: white; color: var(--rouge); border-color: var(--rouge); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .8rem; }
+
+.code { font-family: ui-monospace, monospace; font-size: 1.6rem; letter-spacing: .1em; background: var(--vert-clair); padding: .6rem 1rem; border-radius: 8px; display: inline-block; }
+.alerte { padding: .7rem 1rem; border-radius: 8px; margin: .8rem 0; }
+.alerte.erreur { background: #fdecea; color: var(--rouge); }
+.alerte.info { background: var(--vert-clair); }
+.alerte.attention { background: #fff4e0; color: var(--orange); }
+
+.question { border-bottom: 1px dashed var(--bord); padding-bottom: .6rem; }
+.question small { color: var(--gris); }
+
+.barre { display: grid; grid-template-columns: 9rem 1fr 6rem; align-items: center; gap: .5rem; margin: .3rem 0; font-size: .9rem; }
+.barre .jauge { height: 14px; background: var(--vert-clair); border-radius: 7px; overflow: hidden; }
+.barre .jauge > div { height: 100%; background: var(--vert); }
+.barre .valeur { text-align: right; font-variant-numeric: tabular-nums; }
+
+.gros-chiffre { font-size: 2rem; font-weight: 700; color: var(--vert); }
+.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .8rem; }
+.chiffres .carte { text-align: center; margin: 0; }
+.chiffres small { color: var(--gris); }
+
+.defi { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--bord); }
+.defi .gain { font-weight: 600; color: var(--vert); white-space: nowrap; }
+.defi small { color: var(--gris); display: block; }
+.etoile { color: var(--orange); }
+.statut { font-size: .8rem; padding: 2px 8px; border-radius: 99px; background: var(--vert-clair); }
+.statut.NON_TENU { background: #fdecea; color: var(--rouge); }
+.statut.EN_COURS { background: #fff4e0; color: var(--orange); }
+
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: .4rem; border-bottom: 1px solid var(--bord); }
+td.nombre, th.nombre { text-align: right; font-variant-numeric: tabular-nums; }
+
+#journal { position: fixed; bottom: 0; left: 0; right: 0; background: #1d2a22; color: #d6e5da; font-size: .8rem; max-height: 45vh; overflow: auto; }
+#journal summary { padding: .5rem 1rem; cursor: pointer; }
+#journal pre { margin: 0; padding: 0 1rem 1rem; white-space: pre-wrap; word-break: break-word; }
