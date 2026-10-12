@@ -1,6 +1,6 @@
 # Backend GreenCampus HdF
 
-API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle **Nos Gestes Climat** de l'ADEME, défis hebdomadaires, relances à J+7 et J+14, et tableau de bord collectif anonyme.
+API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle **Nos Gestes Climat** de l'ADEME, défis hebdomadaires, relances à J+7 et J+14, tableau de bord collectif anonyme, et un espace **IA responsable** (guide sourcé et quiz).
 
 **Stack** : Node.js 22, TypeScript, Fastify 5, Prisma 6, PostgreSQL 17, Zod 4, publicodes, Vitest.
 
@@ -25,21 +25,24 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 
 | Fonctionnalité | État | Vérifié par |
 |---|---|---|
-| Inscription anonyme (pseudo et code de récupération) | ✅ Fonctionnel | Tests automatiques, essai manuel |
-| Reconnexion par code, profil, suppression du compte (RGPD) | ✅ Fonctionnel | Tests automatiques, essai manuel |
-| Bilan carbone avec le modèle Nos Gestes Climat, recalculé côté serveur | ✅ Fonctionnel | Tests automatiques, essai manuel, test de charge (30 bilans simultanés) |
-| Version courte du bilan pour le stand (29 questions) | ✅ Fonctionnel | Tests automatiques |
-| Catalogue de 22 défis, gains de CO2 calculés par le modèle de l'ADEME | ✅ Fonctionnel | Tests automatiques, essai manuel |
-| Engagements (3 par semaine), validation, impact personnel | ✅ Fonctionnel | Tests automatiques, essai manuel |
-| Questionnaires de suivi J+7 et J+14 | ✅ Fonctionnel | Tests automatiques, essai manuel |
-| Notifications de relance Web Push | ✅ Logique d'envoi testée | Tests automatiques avec un faux envoyeur. ⚠️ Réception réelle à vérifier dans Chrome ou Edge |
-| Tableau de bord collectif (seuil d'anonymat, classement des filières) | ✅ Fonctionnel | Tests automatiques, essai manuel |
-| Documentation interactive de l'API (Swagger / OpenAPI) | ✅ Fonctionnel | `/docs` |
-| Interface de test (`/demo/`) | ✅ Fonctionnel | Essai manuel complet |
-| Image Docker de production | ✅ Écrite, compilation vérifiée | ⚠️ Image pas encore construite ni déployée |
-| Interface d'administration (gestion des défis, export CSV) | ❌ Pas encore fait | Voir [section 10](#10-reste-à-faire-et-limites-connues) |
+| Inscription anonyme (pseudo et code de récupération) | Fonctionnel | Tests automatiques, essai manuel |
+| Reconnexion par code, profil, suppression du compte (RGPD) | Fonctionnel | Tests automatiques, essai manuel |
+| Bilan carbone avec le modèle Nos Gestes Climat, recalculé côté serveur | Fonctionnel | Tests automatiques, essai manuel, test de charge (30 bilans simultanés) |
+| Version courte du bilan pour le stand (29 questions) | Fonctionnel | Tests automatiques |
+| Catalogue de 22 défis, gains de CO2 calculés par le modèle de l'ADEME | Fonctionnel | Tests automatiques, essai manuel |
+| Engagements (3 par semaine), validation, impact personnel | Fonctionnel | Tests automatiques, essai manuel |
+| Questionnaires de suivi J+7 et J+14 | Fonctionnel | Tests automatiques, essai manuel |
+| Notifications de relance Web Push | Logique d'envoi testée | Tests automatiques avec un faux envoyeur. À vérifier : réception réelle à vérifier dans Chrome ou Edge |
+| Tableau de bord collectif (seuil d'anonymat, classement des filières) | Fonctionnel | Tests automatiques, essai manuel |
+| Documentation interactive de l'API (Swagger / OpenAPI) | Fonctionnel | `/docs` |
+| Interface de test (`/demo/`) | Fonctionnel | Essai manuel complet |
+| Image Docker de production | Écrite, compilation vérifiée | À faire : image pas encore construite ni déployée |
+| Interface d'administration `/admin/` (statistiques, activation des défis, 6 exports CSV) | Fonctionnel | Tests automatiques, essai manuel |
+| Guide « IA responsable » (chiffres clés, 8 conseils, idées reçues, outils, 9 sources) | Fonctionnel | Tests automatiques, essai manuel |
+| Quiz IA du stand (6 questions sourcées, réponses anonymes, taux de réussite) | Fonctionnel | Tests automatiques, essai manuel |
+| Question « usage de l'IA » dans le questionnaire J+14 | Fonctionnel | Tests automatiques |
 
-**41 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**59 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -62,6 +65,7 @@ npm run dev                   # API sur http://localhost:4000
 | Adresse | Contenu |
 |---|---|
 | http://localhost:4000/demo/ | Interface de test : compte, bilan, défis, suivi, tableau de bord |
+| http://localhost:4000/admin/ | Interface d'administration de l'équipe (mot de passe `ADMIN_MOT_DE_PASSE` du `.env`) |
 | http://localhost:4000/docs | Documentation interactive de l'API (Swagger), avec un bouton « Try it out » sur chaque route |
 | http://localhost:4000/docs/json | Spécification OpenAPI brute, pour générer les types côté front |
 | `npx prisma studio` | Interface pour parcourir la base sur http://localhost:5555 |
@@ -98,7 +102,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 
 ### Toutes les routes
 
-🔒 = jeton obligatoire (`Authorization: Bearer <jeton>`).
+« participant » = jeton de participant obligatoire (`Authorization: Bearer <jeton>`). « admin » = jeton d'administration obligatoire.
 
 | Méthode | Route | Rôle |
 |---|---|---|
@@ -106,31 +110,40 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | GET | `/api/filieres` | Liste des filières pour le formulaire d'inscription |
 | POST | `/api/participants` | Inscription anonyme : `{ filiereId, annee, consentement: true }` → pseudo, code de récupération (affiché une seule fois), jeton |
 | POST | `/api/sessions` | Reconnexion : `{ codeRecuperation }` → jeton |
-| GET 🔒 | `/api/me` | Mon profil |
-| PATCH 🔒 | `/api/me` | Modifier filière ou année |
-| DELETE 🔒 | `/api/me` | Supprimer mon compte et **toutes** mes données |
+| GET (participant) | `/api/me` | Mon profil |
+| PATCH (participant) | `/api/me` | Modifier filière ou année |
+| DELETE (participant) | `/api/me` | Supprimer mon compte et **toutes** mes données |
 | **Bilan** | | |
 | GET | `/api/bilans/questions-stand` | Les 29 questions de la version courte (texte, type, unité, choix possibles) |
-| POST 🔒 | `/api/bilans` | Enregistrer un bilan : `{ type: "STAND" \| "COMPLET", situation: { "<question>": <réponse> } }` |
-| GET 🔒 | `/api/bilans` | Historique de mes bilans |
-| GET 🔒 | `/api/bilans/dernier` | Mon dernier bilan **avec mes réponses** (pour le reprendre) ; 404 s'il n'y en a pas |
+| POST (participant) | `/api/bilans` | Enregistrer un bilan : `{ type: "STAND" \| "COMPLET", situation: { "<question>": <réponse> } }` |
+| GET (participant) | `/api/bilans` | Historique de mes bilans |
+| GET (participant) | `/api/bilans/dernier` | Mon dernier bilan **avec mes réponses** (pour le reprendre) ; 404 s'il n'y en a pas |
 | **Défis** | | |
-| GET 🔒 | `/api/defis` | Catalogue personnalisé selon mon bilan, avec 3 défis recommandés |
-| POST 🔒 | `/api/engagements` | M'engager sur un défi cette semaine : `{ defiId }` |
-| GET 🔒 | `/api/engagements?periode=semaine\|tout` | Mes défis |
-| PATCH 🔒 | `/api/engagements/:id` | `{ statut: "VALIDE" \| "NON_TENU" }` |
-| DELETE 🔒 | `/api/engagements/:id` | Retirer un défi encore en cours |
-| GET 🔒 | `/api/me/impact` | CO2 évité grâce à mes défis validés |
+| GET (participant) | `/api/defis` | Catalogue personnalisé selon mon bilan, avec 3 défis recommandés |
+| POST (participant) | `/api/engagements` | M'engager sur un défi cette semaine : `{ defiId }` |
+| GET (participant) | `/api/engagements?periode=semaine\|tout` | Mes défis |
+| PATCH (participant) | `/api/engagements/:id` | `{ statut: "VALIDE" \| "NON_TENU" }` |
+| DELETE (participant) | `/api/engagements/:id` | Retirer un défi encore en cours |
+| GET (participant) | `/api/me/impact` | CO2 évité grâce à mes défis validés |
 | **Suivi et relances** | | |
-| GET 🔒 | `/api/suivis/a-faire` | Mes questionnaires J+7 / J+14 non remplis, avec leurs questions et leur date |
-| POST 🔒 | `/api/suivis` | Répondre : `{ etape: "J7" \| "J14", reponses: { ... } }` |
+| GET (participant) | `/api/suivis/a-faire` | Mes questionnaires J+7 / J+14 non remplis, avec leurs questions et leur date |
+| POST (participant) | `/api/suivis` | Répondre : `{ etape: "J7" \| "J14", reponses: { ... } }` |
 | GET | `/api/push/cle-publique` | Clé publique pour s'abonner aux notifications (`null` si désactivées) |
-| POST 🔒 | `/api/push/abonnement` | Enregistrer l'abonnement du navigateur (`subscription.toJSON()`) |
-| DELETE 🔒 | `/api/push/abonnement` | Désactiver les notifications : `{ endpoint }` |
+| POST (participant) | `/api/push/abonnement` | Enregistrer l'abonnement du navigateur (`subscription.toJSON()`) |
+| DELETE (participant) | `/api/push/abonnement` | Désactiver les notifications : `{ endpoint }` |
+| **IA responsable** (public) | | |
+| GET | `/api/guide-ia` | Tout le contenu de la page « Utiliser l'IA de façon responsable », chaque chiffre avec sa source |
+| GET | `/api/quiz` | Questions du quiz, sans les réponses |
+| POST | `/api/quiz/reponses` | `{ reponses: { "<question>": "<choix>" } }` → score, corrections, explications, sources, taux de réussite des autres joueurs |
 | **Tableau de bord** | | |
 | GET | `/api/tableau-de-bord` | Statistiques collectives anonymes (public) |
+| **Administration** (si `ADMIN_MOT_DE_PASSE` est défini) | | |
+| POST | `/api/admin/session` | `{ motDePasse }` → jeton admin (12 h), 5 essais par minute |
+| GET (admin) | `/api/admin/stats` | Activité jour par jour, statistiques par défi, répartition des réponses au suivi |
+| PATCH (admin) | `/api/admin/defis/:id` | `{ actif }` : retirer ou remettre un défi dans le catalogue |
+| GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `engagements`, `suivis`, `participants`, `quiz` |
 | **Développement uniquement** (absent en production) | | |
-| POST 🔒 | `/api/dev/vieillir-bilans` | Reculer mes bilans de N jours : `{ jours }` |
+| POST (participant) | `/api/dev/vieillir-bilans` | Reculer mes bilans de N jours : `{ jours }` |
 | POST | `/api/dev/relances` | Envoyer les notifications tout de suite |
 
 Le détail des corps de requête et des réponses est dans **`/docs`**.
@@ -151,6 +164,8 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `SITUATION_INVALIDE` | 400 | Réponse de bilan invalide (avec `details`) |
 | `REPONSES_INVALIDES` | 400 | Réponse de suivi invalide (avec `details`) |
 | `CODE_INVALIDE` | 401 | Mauvais code de récupération |
+| `MOT_DE_PASSE_INVALIDE`, `SESSION_ADMIN_INVALIDE` | 401 | Administration : mauvais mot de passe, session absente ou expirée |
+| `ACCES_REFUSE` | 403 | Jeton de participant sur une route d'administration |
 | `SESSION_INVALIDE` | 401 | Jeton absent, expiré, ou compte supprimé → renvoyer vers la reconnexion |
 | `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE` | 409 | Règle des défis non respectée |
@@ -197,10 +212,27 @@ L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-desso
   1. `GET /api/push/cle-publique` ;
   2. `registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clePublique })` ;
   3. `POST /api/push/abonnement` avec `abonnement.toJSON()`.
-- ⚠️ Sur iPhone, les notifications ne fonctionnent que si l'application est **ajoutée à l'écran d'accueil** (PWA avec un `manifest.json`). Sur Android et sur ordinateur, ça fonctionne directement. Il faut donc toujours garder la relance par affiches ou QR code en parallèle.
+- Attention : sur iPhone, les notifications ne fonctionnent que si l'application est **ajoutée à l'écran d'accueil** (PWA avec un `manifest.json`). Sur Android et sur ordinateur, ça fonctionne directement. Il faut donc toujours garder la relance par affiches ou QR code en parallèle.
+
+### Page « IA responsable » : à mettre en avant
+C'est une **page à part entière** (par exemple `/ia`), accessible **sans compte**, et mise en avant :
+- un **lien visible dans le menu principal** et sur la page d'accueil ;
+- un **bandeau d'appel** après le résultat du bilan, et sur l'écran du stand ;
+- un **QR code dédié** sur l'affiche ou le stand, pour faire le quiz même sans faire le bilan.
+
+Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
+1. titre et introduction, avec la date de mise à jour ;
+2. `chiffresCles` en grandes cartes (`valeur` en gros, `libelle` dessous) ;
+3. `ordreDeGrandeur` dans un encadré : c'est le message honnête (« l'IA, surtout une affaire d'habitudes »), à ne pas omettre ;
+4. `conseils` (8 gestes) ;
+5. `ideesRecues` en « vrai ou faux » dépliables ;
+6. le **quiz** (`GET /api/quiz`, puis `POST /api/quiz/reponses`) : afficher la correction, l'explication, la source et « X % des joueurs ont trouvé » ;
+7. `outils` et la liste des `sources`.
+
+**Chaque chiffre affiché doit garder son lien vers la source** (champ `source` : titre, URL, date). C'est ce qui rend la page crédible.
 
 ### Tableau de bord (écran du stand)
-- `GET /api/tableau-de-bord` est public et mis en cache 10 s côté serveur : rafraîchir toutes les 10 à 30 s suffit.
+- `GET /api/tableau-de-bord` est public et mis en cache 10 s côté serveur : rafraîchir toutes les 10 à 30 s suffit. Il inclut aussi `quiz` (parties jouées, taux de bonnes réponses).
 - Sous le seuil d'anonymat, `empreinteMoyenneKg`, `parCategorieMoyenne` et l'empreinte moyenne d'une filière valent `null` : afficher « — » ou « pas encore assez de participants ».
 
 ---
@@ -218,12 +250,14 @@ L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-desso
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | à générer, la clé privée est **secrète** | Notifications (`npx web-push generate-vapid-keys`). Vide = notifications désactivées |
 | `VAPID_SUJET` | `mailto:` d'un contact du groupe | Exigé par le protocole Web Push |
 | `DEMO_ENABLED` | `false` | Interface `/demo/` et routes `/api/dev/*` |
+| `ADMIN_MOT_DE_PASSE` | ≥ 12 caractères, **secret**, partagé dans l'équipe uniquement | Active `/admin/` et `/api/admin/*`. Vide = administration désactivée |
+| `ADMIN_SESSION_TTL` | `12h` | Durée d'une session d'administration |
 | `DOCS_ENABLED` | au choix | Swagger sur `/docs` |
 | `SEUIL_ANONYMAT` | `5` | Seuil d'affichage des filières |
 | `TOKEN_TTL`, `RATE_LIMIT_*`, `RELANCE_INTERVALLE_MIN`, `TABLEAU_CACHE_SECONDES` | valeurs par défaut | Réglages fins |
 
 ### Déploiement
-- **Image Docker** : `backend/Dockerfile` (multi-étapes, Node 22 Alpine, utilisateur non root). Au démarrage, elle applique les migrations (`prisma migrate deploy`) puis lance l'API sur le **port 4000**. Elle n'inclut pas l'interface de démo.
+- **Image Docker** : `backend/Dockerfile` (multi-étapes, Node 22 Alpine, utilisateur non root). Au démarrage, elle applique les migrations (`prisma migrate deploy`) puis lance l'API sur le **port 4000**. Elle inclut l'interface `/admin/`, mais pas l'interface de démo.
 - **Reverse proxy** (par exemple Caddy) devant l'API pour le HTTPS. **Le HTTPS est indispensable** pour les notifications et le service worker. Avec `NODE_ENV=production`, l'API lit l'IP réelle dans `X-Forwarded-For` pour la limitation de débit.
 - **Une seule instance** de l'API : la limitation de débit, le cache du tableau de bord et le minuteur des relances sont en mémoire. Avec plusieurs instances, les relances partiraient en double.
 - **Sauvegardes** quotidiennes de PostgreSQL (`pg_dump`).
@@ -263,6 +297,27 @@ L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-desso
 - Une filière n'apparaît qu'à partir de `SEUIL_ANONYMAT` participants, et une moyenne n'est affichée qu'à partir de ce nombre de bilans.
 - Inclut les défis les plus choisis et les réponses au suivi (changements déclarés à J+14), utiles pour la vidéo.
 
+### Administration
+- **Accès** : mot de passe d'équipe (`ADMIN_MOT_DE_PASSE`), comparé à temps constant, 5 essais par minute. Il donne un jeton portant le rôle `admin`, valable 12 h. Un jeton admin n'ouvre pas les routes des participants, et inversement (403).
+- **Page `/admin/`** : chiffres clés, bilans par jour, tableau des défis (choisis, validés, non tenus, CO2 évité) avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export.
+- **Exports CSV** pour Excel ou LibreOffice en français : séparateur `;`, virgule décimale, BOM UTF-8, dates à l'heure de Paris. Les cellules commençant par `= + - @` sont neutralisées (**injection de formules**). Les participants n'y figurent que par leur identifiant aléatoire (ni pseudo, ni code) : ce sont des données pseudonymes, à ne pas publier telles quelles.
+
+| Export | Contenu |
+|---|---|
+| `quotidien` | Par jour : inscriptions, bilans, engagements, défis validés, CO2 évité (graphiques de la vidéo) |
+| `bilans` | Un bilan par ligne : filière, année, type, date, total et détail par poste |
+| `engagements` | Un engagement par ligne : défi, catégorie, semaine, statut, CO2 évité |
+| `suivis` | Réponses J+7 / J+14, une colonne par question |
+| `participants` | Filière, année, inscription, nombre de bilans, d'engagements et de suivis |
+| `quiz` | Une réponse par ligne : partie (identifiant aléatoire), question, choix, bonne ou mauvaise réponse |
+
+### IA responsable
+- **Guide** (`src/modules/guide-ia/contenu.ts`) : contenu statique et versionné, avec une date de mise à jour. Toutes les sources sont centralisées dans `sources.ts`, et chaque chiffre y renvoie (vérifié par les tests).
+- **Message honnête** : une requête texte simple consomme peu (0,24 à 0,3 Wh). Les vrais leviers sont le mode raisonnement (environ 30 fois plus), les longs documents (environ 8 fois plus à 10 000 tokens), les images et vidéos, et la répétition. L'IA locale est présentée pour la confidentialité et l'électricité française, **sans** la présenter comme plus économe en énergie.
+- **Quiz** (`src/modules/quiz/questions.ts`) : 6 questions, chacune avec sa bonne réponse, une explication et une source. Les réponses sont enregistrées **anonymement** (table `QuizReponse`, sans lien avec un participant) pour les statistiques de la vidéo (« X % pensaient que… »).
+- **Suivi** : la question `usage-ia` du questionnaire J+14 mesure le changement d'usage de l'IA.
+- Pour **mettre à jour un chiffre** : modifier `contenu.ts` (et `questions.ts` si besoin), mettre à jour la source dans `sources.ts` et la date `miseAJour`.
+
 ### Modèle de données (`prisma/schema.prisma`)
 
 | Table | Contenu |
@@ -275,6 +330,7 @@ L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-desso
 | `Suivi` | Réponses aux questionnaires J7 / J14 |
 | `PushAbonnement` | Abonnements aux notifications |
 | `Relance` | Notifications déjà envoyées |
+| `QuizReponse` | Réponses anonymes au quiz (partie, question, choix, correct) |
 
 Toutes les données d'un participant sont supprimées en cascade avec son compte.
 
@@ -284,6 +340,8 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 
 **Sécurité**
 - Codes de récupération hachés (argon2), comparaison à temps constant.
+- Administration protégée par mot de passe (temps constant, 5 essais par minute), avec un rôle distinct de celui des participants.
+- Exports CSV protégés contre l'injection de formules.
 - **Pas d'injection publicodes** : en publicodes, une chaîne est une formule. Seules les questions connues du modèle sont acceptées, avec des valeurs contrôlées (nombre positif, oui/non, choix prévus).
 - Toutes les entrées sont validées par des schémas Zod. Les champs inconnus sont ignorés.
 - Limitation de débit sur l'inscription, la connexion et le calcul de bilan. Les limites sont larges, car tout le campus peut sortir par une seule IP.
@@ -308,7 +366,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 npm test
 ```
 
-41 tests, répartis en 5 fichiers :
+59 tests, répartis en 7 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -317,6 +375,8 @@ npm test
 | `ngc.test.ts` | Calcul du bilan, validation et normalisation des réponses, **refus des injections**, questions du stand, existence des actions des défis, personnalisation des gains, calcul des semaines |
 | `bilans-defis.test.ts` | Bilans de bout en bout, catalogue, recommandations, cycle complet d'un engagement, isolation entre participants, suppression en cascade |
 | `tableau-relances.test.ts` | Seuil d'anonymat, cumul du CO2 évité, questionnaires J+7 / J+14, abonnements, envoi unique des relances, abonnements expirés |
+| `ia.test.ts` | Guide (chaque chiffre a une source), quiz (aucune réponse divulguée avant de jouer, correction, refus des choix inconnus, anonymat), tableau de bord, admin et export du quiz, question J+14 |
+| `admin.test.ts` | Format CSV et **neutralisation des formules**, mot de passe, séparation des rôles, statistiques, activation des défis, exports sans pseudo ni code |
 
 Les tests utilisent la base `greencampus_test`. Ils y appliquent les migrations puis vident ses tables, et **refusent de tourner sur une base dont le nom ne finit pas par `_test`**.
 
@@ -339,8 +399,10 @@ backend/
 │   ├── plugins/               Prisma, authentification JWT, modèle NGC, minuteur des relances
 │   └── modules/<domaine>/     routes.ts (HTTP et schémas Zod) + service.ts (logique métier)
 │       ├── participants/  filieres/  bilans/  defis/
-│       ├── suivis/  tableau-de-bord/
+│       ├── suivis/  tableau-de-bord/  admin/
+│       ├── guide-ia/  quiz/   IA responsable (contenu, sources, quiz)
 │       └── dev/               outils de test (hors production)
+├── admin/                     interface d'administration servie sur /admin/
 ├── demo/                      interface de test servie sur /demo/
 ├── test/                      tests Vitest
 └── Dockerfile
@@ -353,12 +415,13 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
 ## 10. Reste à faire et limites connues
 
 **À faire côté backend**
-- [ ] **Interface d'administration** pour l'équipe : activer ou désactiver des défis, consulter les statistiques détaillées, **export CSV** pour les graphiques de la vidéo. Pour l'instant : `npx prisma studio` et le tableau de bord.
 - [ ] **Script de suppression des données** au 21/12 (RGPD), ou commande documentée.
 - [ ] Vérifier la **réception réelle d'une notification** dans Chrome ou Edge (via `/demo/`, onglet Suivi).
 - [ ] Construire et tester l'**image Docker** sur le serveur choisi (avec Mahdi).
 - [ ] Choisir, avec le groupe, les **questions définitives du stand** et les éventuelles questions complémentaires.
 - [ ] Optionnel : faire relire le catalogue de défis et leurs libellés par le groupe ou le partenaire.
+- [ ] Faire relire le guide et le quiz IA par le groupe, et vérifier les chiffres juste avant le stand (le sujet évolue vite).
+- [ ] Rédiger la **charte d'usage de l'IA du groupe** (piste E), si le groupe le souhaite, pour la vidéo.
 
 **Limites connues**
 - La validation des défis est **déclarative** : le CO2 évité est une estimation.

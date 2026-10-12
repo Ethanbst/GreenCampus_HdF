@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { arrondir, CATEGORIES, type Categorie } from '../../lib/ngc.js';
+import { resume as resumeQuiz } from '../quiz/service.js';
 
 type DernierBilan = { participantId: string; totalKg: number; parCategorie: Record<Categorie, number> };
 
@@ -10,7 +11,7 @@ function moyenne(valeurs: number[]): number {
 // Statistiques collectives et anonymes, projetées sur le stand.
 // Une filière (ou une moyenne) n'est affichée qu'à partir de `seuil` personnes, pour éviter toute ré-identification.
 export async function calculer(prisma: PrismaClient, seuil: number) {
-  const [participants, filieres, derniersBilans, engagements, populaires, suivis] = await Promise.all([
+  const [participants, filieres, derniersBilans, engagements, populaires, suivis, quiz] = await Promise.all([
     prisma.participant.findMany({ select: { id: true, filiereId: true } }),
     prisma.filiere.findMany({ select: { id: true, libelle: true } }),
     // Dernier bilan de chaque participant.
@@ -29,6 +30,7 @@ export async function calculer(prisma: PrismaClient, seuil: number) {
       take: 5,
     }),
     prisma.suivi.findMany({ select: { etape: true, reponses: true } }),
+    resumeQuiz(prisma),
   ]);
 
   const filiereDe = new Map(participants.map((p) => [p.id, p.filiereId]));
@@ -112,6 +114,7 @@ export async function calculer(prisma: PrismaClient, seuil: number) {
       reponsesJ14: suivis.filter((s) => s.etape === 'J14').length,
       changementDeclareJ14: changement,
     },
+    quiz,
     misAJourA: new Date().toISOString(),
   };
 }

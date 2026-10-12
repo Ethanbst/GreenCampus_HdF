@@ -60,6 +60,17 @@ export const QUESTIONNAIRES: Record<EtapeSuivi, QuestionSuivi[]> = {
       ],
     },
     {
+      id: 'usage-ia',
+      question: 'Depuis le stand, as-tu changé ta façon d’utiliser l’IA (ChatGPT, Gemini, Le Chat…) ?',
+      type: 'choix',
+      options: [
+        { valeur: 'moins', libelle: 'Oui, je l’utilise seulement quand c’est utile' },
+        { valeur: 'autrement', libelle: 'Oui, autrement (sans mode raisonnement, requêtes plus courtes, IA locale…)' },
+        { valeur: 'non', libelle: 'Non, rien n’a changé' },
+        { valeur: 'pas-utilisateur', libelle: 'Je n’utilise pas d’IA' },
+      ],
+    },
+    {
       id: 'prise-de-conscience',
       question: 'Le bilan t’a-t-il appris quelque chose sur ton empreinte ?',
       type: 'echelle',

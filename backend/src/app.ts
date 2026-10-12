@@ -15,11 +15,14 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Config } from './config.js';
 import { installerGestionErreurs } from './lib/errors.js';
+import adminRoutes from './modules/admin/routes.js';
 import bilansRoutes from './modules/bilans/routes.js';
 import defisRoutes from './modules/defis/routes.js';
 import devRoutes from './modules/dev/routes.js';
 import filieresRoutes from './modules/filieres/routes.js';
+import guideIaRoutes from './modules/guide-ia/routes.js';
 import participantsRoutes from './modules/participants/routes.js';
+import quizRoutes from './modules/quiz/routes.js';
 import suivisRoutes from './modules/suivis/routes.js';
 import tableauRoutes from './modules/tableau-de-bord/routes.js';
 import auth from './plugins/auth.js';
@@ -28,6 +31,7 @@ import prisma from './plugins/prisma.js';
 import relances from './plugins/relances.js';
 
 const DOSSIER_DEMO = fileURLToPath(new URL('../demo/', import.meta.url));
+const DOSSIER_ADMIN = fileURLToPath(new URL('../admin/', import.meta.url));
 
 export async function buildApp(config: Config) {
   const app = Fastify({
@@ -57,7 +61,7 @@ export async function buildApp(config: Config) {
   }
 
   await app.register(prisma);
-  await app.register(auth, { secret: config.JWT_SECRET, ttl: config.TOKEN_TTL });
+  await app.register(auth, { secret: config.JWT_SECRET, ttl: config.TOKEN_TTL, ttlAdmin: config.ADMIN_SESSION_TTL });
   await app.register(ngc);
   await app.register(relances, {
     clePublique: config.VAPID_PUBLIC_KEY,
@@ -79,15 +83,24 @@ export async function buildApp(config: Config) {
       await api.register(defisRoutes);
       await api.register(tableauRoutes, { seuil: config.SEUIL_ANONYMAT, cacheMs: config.TABLEAU_CACHE_SECONDES * 1000 });
       await api.register(suivisRoutes, { clePublique: config.VAPID_PUBLIC_KEY });
+      await api.register(guideIaRoutes);
+      await api.register(quizRoutes);
+      if (config.ADMIN_MOT_DE_PASSE) {
+        await api.register(adminRoutes, { prefix: '/admin', motDePasse: config.ADMIN_MOT_DE_PASSE });
+      }
       // Outils de test (vieillir ses bilans, déclencher les relances) : jamais en production.
       if (config.NODE_ENV !== 'production' && config.DEMO_ENABLED) await api.register(devRoutes, { prefix: '/dev' });
     },
     { prefix: '/api' },
   );
 
+  // Interface d'administration de l'équipe : active dès qu'un mot de passe est configuré, y compris en production.
+  const adminActive = Boolean(config.ADMIN_MOT_DE_PASSE) && existsSync(DOSSIER_ADMIN);
+  if (adminActive) await app.register(fastifyStatic, { root: DOSSIER_ADMIN, prefix: '/admin/' });
+
   // Interface de test minimale (en attendant le vrai front).
   if (config.DEMO_ENABLED && existsSync(DOSSIER_DEMO)) {
-    await app.register(fastifyStatic, { root: DOSSIER_DEMO, prefix: '/demo/' });
+    await app.register(fastifyStatic, { root: DOSSIER_DEMO, prefix: '/demo/', decorateReply: !adminActive });
     app.get('/', { schema: { hide: true } }, (_, reply) => reply.redirect('/demo/'));
   }
 

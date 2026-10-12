@@ -80,3 +80,23 @@ td.nombre, th.nombre { text-align: right; font-variant-numeric: tabular-nums; }
 #journal { position: fixed; bottom: 0; left: 0; right: 0; background: #1d2a22; color: #d6e5da; font-size: .8rem; max-height: 45vh; overflow: auto; }
 #journal summary { padding: .5rem 1rem; cursor: pointer; }
 #journal pre { margin: 0; padding: 0 1rem 1rem; white-space: pre-wrap; word-break: break-word; }
+
+/* Page « IA responsable » */
+nav button.onglet-ia { color: var(--orange); font-weight: 600; }
+nav button.onglet-ia.actif { color: var(--orange); border-bottom-color: var(--orange); }
+.bandeau-ia { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  background: #fff4e0; border: 1px solid #f0d3a0; border-radius: 10px; padding: .8rem 1rem; margin-bottom: 1rem; }
+.bandeau-ia button { background: var(--orange); border-color: var(--orange); }
+.hero-ia { background: linear-gradient(135deg, var(--vert-clair), #fff4e0); border-radius: 12px; padding: 1.2rem; margin-bottom: 1rem; }
+.hero-ia h1 { margin: 0 0 .4rem; font-size: 1.5rem; }
+.chiffres .carte.chiffre-cle { text-align: left; }
+.chiffre-cle .gros-chiffre { color: var(--orange); }
+.source { display: block; font-size: .8rem; color: var(--gris); margin-top: .3rem; }
+.source a { color: var(--gris); }
+.conseil { border-left: 4px solid var(--vert); padding: .3rem .8rem; margin: .8rem 0; }
+.conseil strong { display: block; }
+details.idee { border: 1px solid var(--bord); border-radius: 8px; padding: .6rem .8rem; margin: .5rem 0; background: white; }
+details.idee summary { cursor: pointer; font-weight: 600; }
+.reponse-quiz { padding: .6rem .8rem; border-radius: 8px; margin: .5rem 0; }
+.reponse-quiz.correct { background: var(--vert-clair); }
+.reponse-quiz.incorrect { background: #fdecea; }

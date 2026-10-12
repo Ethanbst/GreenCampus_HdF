@@ -39,6 +39,10 @@ const tableauSchema = z.object({
     reponsesJ14: z.number().int(),
     changementDeclareJ14: z.record(z.string(), z.number().int()),
   }),
+  quiz: z.object({
+    parties: z.number().int(),
+    tauxReussite: z.number().int().nullable().describe('Pourcentage de bonnes réponses au quiz, tous joueurs confondus'),
+  }),
   misAJourA: z.iso.datetime(),
 });
 
