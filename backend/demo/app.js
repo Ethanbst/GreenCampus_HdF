@@ -135,7 +135,7 @@ function deconnexion() {
   ouvrir('compte');
 }
 
-const RENDUS = { compte: rendreCompte, bilan: rendreBilan, defis: rendreDefis, suivi: rendreSuivi, tableau: rendreTableau };
+const RENDUS = { compte: rendreCompte, ia: rendreIA, bilan: rendreBilan, defis: rendreDefis, suivi: rendreSuivi, tableau: rendreTableau };
 let ongletCourant = 'compte';
 
 function ouvrir(onglet) {
@@ -276,6 +276,7 @@ async function rendreCompte(codeAffiche) {
   );
 
   remplir(zone, 
+    bandeauIA(),
     el(
       'div',
       { class: 'grille' },
@@ -385,6 +386,7 @@ function carteResultat(b, titre) {
     el('p', { class: 'aide' }, `Bilan ${b.type}, ${b.nbReponses} réponse(s), le ${new Date(b.createdAt).toLocaleString('fr-FR')}. Poste le plus émetteur : ${NOMS_CATEGORIES[b.categorieDominante]}. Repère : moyenne française ≈ 8,3 t, objectif 2050 : 2 t.`),
     barres(b.parCategorie),
     el('div', { class: 'actions' }, el('button', { class: 'secondaire', onclick: () => ouvrir('defis') }, 'Voir mes défis')),
+    bandeauIA(),
   );
 }
 
@@ -431,7 +433,7 @@ async function rendreDefis() {
                 { class: 'actions' },
                 el('span', { class: `statut ${e.statut}` }, e.statut.replace('_', ' ').toLowerCase()),
                 e.statut === 'EN_COURS' && [
-                  el('button', { onclick: action(() => api('PATCH', `/engagements/${e.id}`, { statut: 'VALIDE' })) }, 'Tenu ✔'),
+                  el('button', { onclick: action(() => api('PATCH', `/engagements/${e.id}`, { statut: 'VALIDE' })) }, 'Tenu'),
                   el('button', { class: 'secondaire', onclick: action(() => api('PATCH', `/engagements/${e.id}`, { statut: 'NON_TENU' })) }, 'Non tenu'),
                   el('button', { class: 'danger', onclick: action(() => api('DELETE', `/engagements/${e.id}`)) }, 'Retirer'),
                 ],
@@ -445,13 +447,13 @@ async function rendreDefis() {
       { class: 'carte' },
       el('h2', {}, 'Catalogue personnalisé'),
       el('p', { class: 'aide' }, catalogue.categorieDominante
-        ? `Calculé avec ton dernier bilan (poste principal : ${NOMS_CATEGORIES[catalogue.categorieDominante]}). ★ = recommandé.`
-        : 'Pas encore de bilan : gains calculés pour un profil moyen. ★ = recommandé.'),
+        ? `Calculé avec ton dernier bilan (poste principal : ${NOMS_CATEGORIES[catalogue.categorieDominante]}).`
+        : 'Pas encore de bilan : gains calculés pour un profil moyen.'),
       catalogue.defis.map((d) =>
         el(
           'div',
           { class: 'defi' },
-          el('div', {}, d.recommande ? el('span', { class: 'etoile' }, '★ ') : null, d.titre, el('small', {}, d.description), el('small', {}, d.source)),
+          el('div', {}, d.recommande ? el('span', { class: 'etoile' }, 'Recommandé · ') : null, d.titre, el('small', {}, d.description), el('small', {}, d.source)),
           el(
             'div',
             { class: 'actions' },
@@ -623,11 +625,108 @@ async function rendreTableau() {
       'div',
       { class: 'grille' },
       el('div', { class: 'carte' }, el('h3', {}, 'Défis les plus choisis'), t.defisPopulaires.length ? el('ol', {}, t.defisPopulaires.map((d) => el('li', {}, `${d.titre} (${d.engagements})`))) : el('p', { class: 'aide' }, 'Aucun pour le moment.')),
+      el('div', { class: 'carte' }, el('h3', {}, 'Quiz IA'), el('p', {}, `${t.quiz.parties} partie(s) jouée(s)`), el('p', { class: 'aide' }, t.quiz.tauxReussite === null ? 'Pas encore de réponses.' : `${t.quiz.tauxReussite} % de bonnes réponses`)),
       el('div', { class: 'carte' }, el('h3', {}, 'Suivi'), el('p', {}, `Réponses J+7 : ${t.suivis.reponsesJ7} · J+14 : ${t.suivis.reponsesJ14}`), el('p', { class: 'aide' }, `Changements déclarés à J+14 : ${JSON.stringify(t.suivis.changementDeclareJ14)}`)),
     ),
   );
   clearTimeout(minuteurTableau);
   minuteurTableau = setTimeout(() => ongletCourant === 'tableau' && !document.hidden && rendreTableau(), 10_000);
+}
+
+// ---------- IA responsable (guide et quiz, accessibles sans compte) ----------
+
+function bandeauIA() {
+  return el(
+    'div',
+    { class: 'bandeau-ia' },
+    el('span', {}, 'Tu utilises ChatGPT, Gemini ou Le Chat ? Découvre ce que consomme vraiment une requête, et teste-toi au quiz.'),
+    el('button', { onclick: () => ouvrir('ia') }, 'Voir le guide IA responsable'),
+  );
+}
+
+const lienSource = (s) => el('span', { class: 'source' }, 'Source : ', el('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.titre));
+
+async function rendreIA() {
+  const zone = section('ia');
+  const [guide, quiz] = await Promise.all([api('GET', '/guide-ia'), api('GET', '/quiz')]);
+
+  const resultatQuiz = el('div');
+  const formQuiz = el(
+    'form',
+    {
+      class: 'carte',
+      onsubmit: (ev) => {
+        ev.preventDefault();
+        const reponses = {};
+        for (const q of quiz) {
+          const v = new FormData(ev.target).get(q.id);
+          if (v) reponses[q.id] = v;
+        }
+        essayer(zone, async () => {
+          const r = await api('POST', '/quiz/reponses', { reponses });
+          remplir(
+            resultatQuiz,
+            el(
+              'div',
+              { class: 'carte' },
+              el('h3', {}, `Ton score : ${r.score} / ${r.total}`),
+              r.corrections.map((c) => {
+                const q = quiz.find((x) => x.id === c.questionId);
+                const bonne = q.choix.find((x) => x.id === c.bonneReponse).texte;
+                return el(
+                  'div',
+                  { class: `reponse-quiz ${c.correct ? 'correct' : 'incorrect'}` },
+                  el('strong', {}, `${c.correct ? 'Juste' : 'Faux'} : ${c.question}`),
+                  el('p', {}, `Bonne réponse : ${bonne}. ${c.explication}`),
+                  el('small', {}, `${c.tauxReussite} % des joueurs ont trouvé.`),
+                  lienSource(c.source),
+                );
+              }),
+            ),
+          );
+          resultatQuiz.scrollIntoView({ behavior: 'smooth' });
+        });
+      },
+    },
+    el('h2', {}, 'Quiz : connais-tu l’impact de l’IA ?'),
+    el('p', { class: 'aide' }, `${quiz.length} questions, réponses anonymes.`),
+    quiz.map((q, i) =>
+      el('div', { class: 'question' }, el('label', {}, `${i + 1}. ${q.question}`), q.choix.map((c) =>
+        el('label', {}, el('input', { type: 'radio', name: q.id, value: c.id }), c.texte),
+      )),
+    ),
+    el('div', { class: 'actions' }, el('button', {}, 'Voir mes résultats')),
+  );
+
+  remplir(
+    zone,
+    el(
+      'div',
+      { class: 'hero-ia' },
+      el('h1', {}, guide.titre),
+      el('p', {}, guide.introduction),
+      el('small', { class: 'aide' }, `Mis à jour le ${new Date(guide.miseAJour).toLocaleDateString('fr-FR')}`),
+    ),
+    el('h2', {}, 'Les chiffres clés'),
+    el('div', { class: 'chiffres' }, guide.chiffresCles.map((c) =>
+      el('div', { class: 'carte chiffre-cle' }, el('div', { class: 'gros-chiffre' }, c.valeur), el('div', {}, c.libelle), lienSource(c.source)),
+    )),
+    el('div', { class: 'alerte info' }, el('strong', {}, 'Ordre de grandeur : '), guide.ordreDeGrandeur.texte, lienSource(guide.ordreDeGrandeur.source)),
+    el('div', { class: 'carte' }, el('h2', {}, '8 gestes qui font la différence'), guide.conseils.map((c) =>
+      el('div', { class: 'conseil' }, el('strong', {}, c.titre), c.explication, lienSource(c.source)),
+    )),
+    el('div', { class: 'carte' }, el('h2', {}, 'Vrai ou faux ? Les idées reçues'), guide.ideesRecues.map((x) =>
+      el('details', { class: 'idee' }, el('summary', {}, x.idee), el('p', {}, x.realite), lienSource(x.source)),
+    )),
+    formQuiz,
+    resultatQuiz,
+    el('div', { class: 'carte' }, el('h2', {}, 'Outils pour aller plus loin'), guide.outils.map((o) =>
+      el('div', { class: 'defi' }, el('div', {}, el('a', { href: o.url, target: '_blank', rel: 'noopener' }, o.nom), el('small', {}, o.description))),
+    )),
+    el('div', { class: 'carte' }, el('h3', {}, 'Sources'), el('ul', {}, guide.sources.map((s) =>
+      el('li', {}, el('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.titre), ` (${s.date})`),
+    ))),
+  );
 }
 
 // ---------- démarrage ----------

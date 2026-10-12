@@ -156,3 +156,16 @@ model Relance {
 
   @@unique([participantId, etape])
 }
+
+// Réponse anonyme au quiz du stand (aucun lien avec un participant) : sert aux statistiques de la vidéo.
+model QuizReponse {
+  id         String   @id @default(uuid()) @db.Uuid
+  // Les réponses d'une même partie partagent cet identifiant aléatoire.
+  partie     String   @db.Uuid
+  questionId String
+  choix      String
+  correct    Boolean
+  createdAt  DateTime @default(now())
+
+  @@index([questionId])
+}

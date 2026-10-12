@@ -22,6 +22,12 @@ const schema = z.object({
   DOCS_ENABLED: booleen('true'),
   DEMO_ENABLED: booleen('true'),
   SEUIL_ANONYMAT: z.coerce.number().int().min(1).default(5),
+  // Mot de passe de l'équipe pour /admin/ (vide = administration désactivée).
+  ADMIN_MOT_DE_PASSE: z
+    .string()
+    .default('')
+    .refine((v) => v === '' || v.length >= 12, 'ADMIN_MOT_DE_PASSE doit faire au moins 12 caractères'),
+  ADMIN_SESSION_TTL: z.string().default('12h'),
   TABLEAU_CACHE_SECONDES: z.coerce.number().min(0).default(10),
   VAPID_PUBLIC_KEY: z.string().default(''),
   VAPID_PRIVATE_KEY: z.string().default(''),
