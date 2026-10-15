@@ -78,7 +78,7 @@ describe('quiz du stand', () => {
   });
 
   it('remonte dans l’administration (statistiques et export CSV)', async () => {
-    const jeton = (await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: MOT_DE_PASSE } })).json().token;
+    const jeton = (await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: MOT_DE_PASSE, nom: 'Testeur' } })).json().token;
     const headers = { authorization: `Bearer ${jeton}` };
     const stats = (await app.inject({ method: 'GET', url: '/api/admin/stats', headers })).json();
     expect(stats.quiz.parties).toBeGreaterThan(0);

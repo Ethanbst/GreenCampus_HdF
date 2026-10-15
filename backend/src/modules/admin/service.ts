@@ -3,6 +3,7 @@ import { versCsv } from '../../lib/csv.js';
 import { arrondir, CATEGORIES, type Categorie } from '../../lib/ngc.js';
 import { versDateIso } from '../../lib/semaine.js';
 import { QUESTIONS_QUIZ } from '../quiz/questions.js';
+import { nombreExclus } from './moderation.js';
 import { statistiques as statsQuiz } from '../quiz/service.js';
 import { QUESTIONNAIRES } from '../suivis/questionnaire.js';
 
@@ -13,9 +14,12 @@ const CLES_CATEGORIES = Object.keys(CATEGORIES) as Categorie[];
 // Activité jour par jour (heure de Paris) : utile pour les graphiques de la vidéo.
 async function activiteQuotidienne(prisma: PrismaClient) {
   const [participants, bilans, engagements] = await Promise.all([
-    prisma.participant.findMany({ select: { createdAt: true } }),
-    prisma.bilan.findMany({ select: { createdAt: true } }),
-    prisma.engagement.findMany({ select: { createdAt: true, reponduAt: true, statut: true, co2EviteKgSemaine: true } }),
+    prisma.participant.findMany({ where: { exclu: false }, select: { createdAt: true } }),
+    prisma.bilan.findMany({ where: { participant: { exclu: false } }, select: { createdAt: true } }),
+    prisma.engagement.findMany({
+      where: { participant: { exclu: false } },
+      select: { createdAt: true, reponduAt: true, statut: true, co2EviteKgSemaine: true },
+    }),
   ]);
   const jours = new Map<string, { inscriptions: number; bilans: number; engagements: number; defisValides: number; co2EviteKg: number }>();
   const du = (d: Date) => {
@@ -41,7 +45,7 @@ async function activiteQuotidienne(prisma: PrismaClient) {
 async function statsDefis(prisma: PrismaClient) {
   const [defis, groupes] = await Promise.all([
     prisma.defi.findMany({ orderBy: { id: 'asc' } }),
-    prisma.engagement.groupBy({ by: ['defiId', 'statut'], _count: true, _sum: { co2EviteKgSemaine: true } }),
+    prisma.engagement.groupBy({ by: ['defiId', 'statut'], where: { participant: { exclu: false } }, _count: true, _sum: { co2EviteKgSemaine: true } }),
   ]);
   return defis.map((d) => {
     const g = groupes.filter((x) => x.defiId === d.id);
@@ -63,7 +67,7 @@ async function statsDefis(prisma: PrismaClient) {
 
 // Répartition des réponses à chaque question de suivi (J7 et J14).
 async function statsSuivis(prisma: PrismaClient) {
-  const suivis = await prisma.suivi.findMany({ select: { etape: true, reponses: true } });
+  const suivis = await prisma.suivi.findMany({ where: { participant: { exclu: false } }, select: { etape: true, reponses: true } });
   return (['J7', 'J14'] as const).map((etape) => {
     const reponses = suivis.filter((s) => s.etape === etape).map((s) => s.reponses as Record<string, string | number>);
     return {
@@ -85,9 +89,10 @@ async function statsSuivis(prisma: PrismaClient) {
 }
 
 export async function statistiques(prisma: PrismaClient) {
-  const [participants, bilans, quotidien, defis, suivis, quiz] = await Promise.all([
-    prisma.participant.count(),
-    prisma.bilan.count(),
+  const [participants, participantsExclus, bilans, quotidien, defis, suivis, quiz] = await Promise.all([
+    prisma.participant.count({ where: { exclu: false } }),
+    nombreExclus(prisma),
+    prisma.bilan.count({ where: { participant: { exclu: false } } }),
     activiteQuotidienne(prisma),
     statsDefis(prisma),
     statsSuivis(prisma),
@@ -95,6 +100,7 @@ export async function statistiques(prisma: PrismaClient) {
   ]);
   return {
     participants,
+    participantsExclus,
     bilans,
     engagements: defis.reduce((n, d) => n + d.engagements, 0),
     defisValides: defis.reduce((n, d) => n + d.valides, 0),
@@ -124,23 +130,24 @@ export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<st
         select: {
           id: true,
           annee: true,
+          exclu: true,
           createdAt: true,
           filiere: { select: { libelle: true } },
           _count: { select: { bilans: true, engagements: true, suivis: true } },
         },
       });
       return versCsv(
-        ['participant', 'filiere', 'annee', 'inscription', 'nb_bilans', 'nb_engagements', 'nb_suivis'],
-        lignes.map((p) => [p.id, p.filiere.libelle, p.annee, p.createdAt, p._count.bilans, p._count.engagements, p._count.suivis]),
+        ['participant', 'filiere', 'annee', 'inscription', 'nb_bilans', 'nb_engagements', 'nb_suivis', 'exclu'],
+        lignes.map((p) => [p.id, p.filiere.libelle, p.annee, p.createdAt, p._count.bilans, p._count.engagements, p._count.suivis, p.exclu]),
       );
     }
     case 'bilans': {
       const lignes = await prisma.bilan.findMany({
         orderBy: { createdAt: 'asc' },
-        include: { participant: { select: { annee: true, filiere: { select: { libelle: true } } } } },
+        include: { participant: { select: { annee: true, exclu: true, filiere: { select: { libelle: true } } } } },
       });
       return versCsv(
-        ['bilan', 'participant', 'filiere', 'annee', 'type', 'date', 'nb_reponses', 'total_kg_co2e_an', ...CLES_CATEGORIES.map((c) => `${c}_kg`)],
+        ['bilan', 'participant', 'filiere', 'annee', 'type', 'date', 'nb_reponses', 'total_kg_co2e_an', ...CLES_CATEGORIES.map((c) => `${c}_kg`), 'exclu'],
         lignes.map((b) => {
           const cat = b.parCategorie as Record<Categorie, number>;
           return [
@@ -153,6 +160,7 @@ export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<st
             Object.keys(b.situation as object).length,
             b.totalKg,
             ...CLES_CATEGORIES.map((c) => cat[c]),
+            b.participant.exclu,
           ];
         }),
       );
@@ -162,11 +170,11 @@ export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<st
         orderBy: { createdAt: 'asc' },
         include: {
           defi: { select: { titre: true, categorie: true } },
-          participant: { select: { filiere: { select: { libelle: true } } } },
+          participant: { select: { exclu: true, filiere: { select: { libelle: true } } } },
         },
       });
       return versCsv(
-        ['participant', 'filiere', 'defi', 'categorie', 'semaine', 'statut', 'co2_evite_kg', 'engage_le', 'repondu_le'],
+        ['participant', 'filiere', 'defi', 'categorie', 'semaine', 'statut', 'co2_evite_kg', 'engage_le', 'repondu_le', 'exclu'],
         lignes.map((e) => [
           e.participantId,
           e.participant.filiere.libelle,
@@ -177,6 +185,7 @@ export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<st
           e.co2EviteKgSemaine,
           e.createdAt,
           e.reponduAt,
+          e.participant.exclu,
         ]),
       );
     }

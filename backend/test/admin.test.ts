@@ -9,7 +9,7 @@ let admin: Record<string, string>;
 
 beforeAll(async () => {
   app = await buildApp(loadConfig({ ...process.env, ADMIN_MOT_DE_PASSE: MOT_DE_PASSE }));
-  const res = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: MOT_DE_PASSE } });
+  const res = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: MOT_DE_PASSE, nom: 'Testeur' } });
   admin = { authorization: `Bearer ${res.json().token}` };
 });
 
@@ -41,7 +41,7 @@ describe('CSV', () => {
 
 describe('accès à l’administration', () => {
   it('refuse un mauvais mot de passe', async () => {
-    const res = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: 'mauvais' } });
+    const res = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: 'mauvais', nom: 'Testeur' } });
     expect(res.statusCode).toBe(401);
     expect(res.json().code).toBe('MOT_DE_PASSE_INVALIDE');
   });
@@ -56,7 +56,7 @@ describe('accès à l’administration', () => {
 
   it('n’existe pas quand aucun mot de passe n’est configuré', async () => {
     const sansAdmin = await buildApp(loadConfig({ ...process.env, ADMIN_MOT_DE_PASSE: '' }));
-    const res = await sansAdmin.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: 'x' } });
+    const res = await sansAdmin.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: 'x', nom: 'Testeur' } });
     await sansAdmin.close();
     expect(res.statusCode).toBe(404);
   });
@@ -102,7 +102,7 @@ describe('exports CSV', () => {
     expect(res.headers['content-disposition']).toMatch(/attachment; filename="greencampus-bilans-\d{4}-\d{2}-\d{2}\.csv"/);
     const lignes = res.body.replace('﻿', '').trim().split('\r\n');
     expect(lignes[0]).toBe(
-      'bilan;participant;filiere;annee;type;date;nb_reponses;total_kg_co2e_an;transport_kg;alimentation_kg;logement_kg;divers_kg;servicesSocietaux_kg',
+      'bilan;participant;filiere;annee;type;date;nb_reponses;total_kg_co2e_an;transport_kg;alimentation_kg;logement_kg;divers_kg;servicesSocietaux_kg;exclu',
     );
     expect(lignes.some((l) => l.includes(p.id))).toBe(true);
     expect(res.body).not.toContain(p.pseudo);

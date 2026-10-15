@@ -12,24 +12,28 @@ function moyenne(valeurs: number[]): number {
 // Une filière (ou une moyenne) n'est affichée qu'à partir de `seuil` personnes, pour éviter toute ré-identification.
 export async function calculer(prisma: PrismaClient, seuil: number) {
   const [participants, filieres, derniersBilans, engagements, populaires, suivis, quiz] = await Promise.all([
-    prisma.participant.findMany({ select: { id: true, filiereId: true } }),
+    prisma.participant.findMany({ where: { exclu: false }, select: { id: true, filiereId: true } }),
     prisma.filiere.findMany({ select: { id: true, libelle: true } }),
     // Dernier bilan de chaque participant.
     prisma.$queryRaw<DernierBilan[]>`
-      SELECT DISTINCT ON ("participantId") "participantId", "totalKg", "parCategorie"
-      FROM "Bilan" ORDER BY "participantId", "createdAt" DESC`,
+      SELECT DISTINCT ON (b."participantId") b."participantId", b."totalKg", b."parCategorie"
+      FROM "Bilan" b JOIN "Participant" p ON p.id = b."participantId"
+      WHERE p.exclu = false
+      ORDER BY b."participantId", b."createdAt" DESC`,
     prisma.engagement.groupBy({
       by: ['participantId', 'statut'],
+      where: { participant: { exclu: false } },
       _count: true,
       _sum: { co2EviteKgSemaine: true },
     }),
     prisma.engagement.groupBy({
       by: ['defiId'],
+      where: { participant: { exclu: false } },
       _count: { defiId: true },
       orderBy: { _count: { defiId: 'desc' } },
       take: 5,
     }),
-    prisma.suivi.findMany({ select: { etape: true, reponses: true } }),
+    prisma.suivi.findMany({ where: { participant: { exclu: false } }, select: { etape: true, reponses: true } }),
     resumeQuiz(prisma),
   ]);
 

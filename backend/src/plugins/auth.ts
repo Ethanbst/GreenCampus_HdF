@@ -5,8 +5,8 @@ import { ErreurApi } from '../lib/errors.js';
 
 declare module '@fastify/jwt' {
   interface FastifyJWT {
-    payload: { sub: string; role?: 'admin' };
-    user: { sub: string; role?: 'admin' };
+    payload: { sub: string; role?: 'admin'; nom?: string };
+    user: { sub: string; role?: 'admin'; nom?: string };
   }
 }
 
@@ -15,7 +15,7 @@ declare module 'fastify' {
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     authenticateAdmin: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     signerSession: (participantId: string) => string;
-    signerSessionAdmin: () => string;
+    signerSessionAdmin: (nom: string) => string;
   }
   interface FastifyRequest {
     participantId: string;
@@ -27,7 +27,9 @@ export default fp<{ secret: string; ttl: string; ttlAdmin: string }>(async (app,
 
   app.decorateRequest('participantId', '');
   app.decorate('signerSession', (participantId: string) => app.jwt.sign({ sub: participantId }));
-  app.decorate('signerSessionAdmin', () => app.jwt.sign({ sub: 'admin', role: 'admin' }, { expiresIn: opts.ttlAdmin }));
+  app.decorate('signerSessionAdmin', (nom: string) =>
+    app.jwt.sign({ sub: 'admin', role: 'admin', nom }, { expiresIn: opts.ttlAdmin }),
+  );
 
   // preHandler des routes protégées : jeton valide ET participant toujours existant (il a pu supprimer son compte).
   app.decorate('authenticate', async (request: FastifyRequest) => {
@@ -40,9 +42,10 @@ export default fp<{ secret: string; ttl: string; ttlAdmin: string }>(async (app,
     if (request.user.role === 'admin') throw new ErreurApi(401, 'SESSION_INVALIDE', 'Session de participant requise.');
     const participant = await app.prisma.participant.findUnique({
       where: { id: request.user.sub },
-      select: { id: true },
+      select: { id: true, bloque: true },
     });
     if (!participant) throw new ErreurApi(401, 'SESSION_INVALIDE', 'Ce compte n’existe plus.');
+    if (participant.bloque) throw new ErreurApi(403, 'COMPTE_BLOQUE', 'Ce compte a été suspendu par l’équipe GreenCampus.');
     request.participantId = participant.id;
   });
 

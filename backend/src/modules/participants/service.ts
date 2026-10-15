@@ -67,6 +67,7 @@ export async function connecter(prisma: PrismaClient, saisie: string) {
   });
   const valide = await argon2.verify(participant?.codeVerifHash ?? (await hashFactice), code.verificateur);
   if (!participant || !valide) throw erreur;
+  if (participant.bloque) throw new ErreurApi(403, 'COMPTE_BLOQUE', 'Ce compte a été suspendu par l’équipe GreenCampus.');
 
   return prisma.participant.update({
     where: { id: participant.id },

@@ -38,11 +38,12 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Interface de test (`/demo/`) | Fonctionnel | Essai manuel complet |
 | Image Docker de production | Écrite, compilation vérifiée | À faire : image pas encore construite ni déployée |
 | Interface d'administration `/admin/` (statistiques, activation des défis, 6 exports CSV) | Fonctionnel | Tests automatiques, essai manuel |
+| Modération : liste et fiche des participants, alertes de triche, exclusion des statistiques, blocage, suppression, annulation de défis, journal des actions | Fonctionnel | Tests automatiques, essai manuel |
 | Guide « IA responsable » (chiffres clés, 8 conseils, idées reçues, outils, 9 sources) | Fonctionnel | Tests automatiques, essai manuel |
 | Quiz IA du stand (6 questions sourcées, réponses anonymes, taux de réussite) | Fonctionnel | Tests automatiques, essai manuel |
 | Question « usage de l'IA » dans le questionnaire J+14 | Fonctionnel | Tests automatiques |
 
-**59 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**69 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -138,9 +139,15 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | **Tableau de bord** | | |
 | GET | `/api/tableau-de-bord` | Statistiques collectives anonymes (public) |
 | **Administration** (si `ADMIN_MOT_DE_PASSE` est défini) | | |
-| POST | `/api/admin/session` | `{ motDePasse }` → jeton admin (12 h), 5 essais par minute |
+| POST | `/api/admin/session` | `{ motDePasse, nom }` → jeton admin (12 h) ; le prénom sert au journal. 5 essais par minute |
 | GET (admin) | `/api/admin/stats` | Activité jour par jour, statistiques par défi, répartition des réponses au suivi |
 | PATCH (admin) | `/api/admin/defis/:id` | `{ actif }` : retirer ou remettre un défi dans le catalogue |
+| GET (admin) | `/api/admin/participants` | Liste filtrable (`recherche`, `filtre=tous\|suspects\|exclus\|bloques`, `tri=recents\|alertes\|co2\|bilans`, `page`) avec activité et alertes |
+| GET (admin) | `/api/admin/participants/:id` | Fiche : bilans, défis (avec dates de choix et de validation), suivis, alertes |
+| PATCH (admin) | `/api/admin/participants/:id` | `{ exclu?, bloque? }` : exclure des statistiques, bloquer (ou annuler) |
+| DELETE (admin) | `/api/admin/participants/:id` | Supprimer le compte et ses données, `{ motif? }` |
+| DELETE (admin) | `/api/admin/engagements/:id` | Annuler un défi (validation frauduleuse), `{ motif? }` |
+| GET (admin) | `/api/admin/journal` | 200 dernières actions de l'équipe (qui, quoi, quand, motif) |
 | GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `engagements`, `suivis`, `participants`, `quiz` |
 | **Développement uniquement** (absent en production) | | |
 | POST (participant) | `/api/dev/vieillir-bilans` | Reculer mes bilans de N jours : `{ jours }` |
@@ -166,6 +173,8 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `CODE_INVALIDE` | 401 | Mauvais code de récupération |
 | `MOT_DE_PASSE_INVALIDE`, `SESSION_ADMIN_INVALIDE` | 401 | Administration : mauvais mot de passe, session absente ou expirée |
 | `ACCES_REFUSE` | 403 | Jeton de participant sur une route d'administration |
+| `COMPTE_BLOQUE` | 403 | Compte suspendu par l'équipe (sur toutes les routes du participant et à la reconnexion) |
+| `PARTICIPANT_INCONNU` | 404 | Administration : participant inexistant ou supprimé |
 | `SESSION_INVALIDE` | 401 | Jeton absent, expiré, ou compte supprimé → renvoyer vers la reconnexion |
 | `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE` | 409 | Règle des défis non respectée |
@@ -187,6 +196,7 @@ L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-desso
 - **Afficher le code de récupération une seule fois**, en grand, avec un **QR code** (bibliothèque côté front, par exemple `qrcode`) et un bouton « copier ». L'API ne le renverra jamais. Insister pour qu'il soit gardé (capture d'écran).
 - Stocker le jeton (par exemple dans `localStorage`) et l'envoyer dans `Authorization: Bearer …`.
 - Sur une erreur `401 SESSION_INVALIDE` : effacer le jeton et proposer la reconnexion par code.
+- Sur une erreur `403 COMPTE_BLOQUE` : afficher le message renvoyé (compte suspendu par l'équipe) et ne pas proposer de reconnexion.
 - La case de consentement est obligatoire (`consentement: true`). Lier une page de mentions RGPD (voir [section 7](#7-sécurité-et-rgpd)).
 
 ### Bilan carbone : point important
@@ -318,12 +328,34 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 - **Suivi** : la question `usage-ia` du questionnaire J+14 mesure le changement d'usage de l'IA.
 - Pour **mettre à jour un chiffre** : modifier `contenu.ts` (et `questions.ts` si besoin), mettre à jour la source dans `sources.ts` et la date `miseAJour`.
 
+### Modération (lutte contre la triche)
+Ce qui est déjà **empêché par l'API** : 3 défis maximum par semaine et par compte, un défi ne peut être pris qu'une fois par semaine, le CO2 évité est toujours calculé par le serveur, et le modèle Nos Gestes Climat **plafonne** certaines réponses (100 000 km ou 5 000 000 km de voiture donnent le même résultat, environ 24 t).
+
+Ce qui reste possible, et que l'équipe peut **repérer et corriger** dans `/admin/` (onglet Participants) :
+
+| Alerte | Déclenchée quand | Seuil (`SEUILS` dans `src/modules/admin/moderation.ts`) |
+|---|---|---|
+| `VALIDATION_RAPIDE` | Un défi hebdomadaire est validé peu après avoir été choisi | moins de 12 h |
+| `BILANS_EN_RAFALE` | Beaucoup de bilans sur 24 h glissantes | plus de 5 |
+| `BILAN_INVRAISEMBLABLE` | Empreinte hors de la plage plausible pour un étudiant | moins de 2,5 t ou plus de 20 t par an |
+| `GAIN_ANORMAL` | Défi au gain très élevé (bilan gonflé) | plus de 50 kg CO2e par semaine |
+
+Les alertes ne sont que des **indices** : l'équipe vérifie la fiche avant d'agir. Actions possibles :
+- **Exclure des statistiques** : le compte fonctionne toujours, mais ne compte plus dans le tableau de bord public, le classement des filières, les statistiques ni les compteurs de l'admin. Ses données sont conservées (colonne `exclu` dans les exports). Réversible ;
+- **Bloquer** : le compte ne peut plus rien faire (403 `COMPTE_BLOQUE`), même avec son code. Réversible ;
+- **Annuler un défi** : supprime l'engagement (par exemple une validation frauduleuse) ;
+- **Supprimer le compte** et toutes ses données.
+
+Chaque action est inscrite au **journal** avec le prénom saisi à la connexion, la date, le participant et le motif éventuel.
+
+Le tableau de bord public étant mis en cache 10 s, une exclusion y apparaît au plus tard 10 s après.
+
 ### Modèle de données (`prisma/schema.prisma`)
 
 | Table | Contenu |
 |---|---|
 | `Filiere` | Filières proposées à l'inscription |
-| `Participant` | Pseudo, sélecteur et hash du code, filière, année, date de consentement |
+| `Participant` | Pseudo, sélecteur et hash du code, filière, année, date de consentement, indicateurs `exclu` et `bloque` |
 | `Bilan` | Réponses (situation), total et détail par catégorie, type STAND/COMPLET |
 | `Defi` | Catalogue, avec l'action Nos Gestes Climat associée |
 | `Engagement` | Participant, défi, semaine, gain figé, statut |
@@ -331,6 +363,7 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 | `PushAbonnement` | Abonnements aux notifications |
 | `Relance` | Notifications déjà envoyées |
 | `QuizReponse` | Réponses anonymes au quiz (partie, question, choix, correct) |
+| `ActionAdmin` | Journal des actions de modération (auteur, action, cible, détails) |
 
 Toutes les données d'un participant sont supprimées en cascade avec son compte.
 
@@ -342,6 +375,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 - Codes de récupération hachés (argon2), comparaison à temps constant.
 - Administration protégée par mot de passe (temps constant, 5 essais par minute), avec un rôle distinct de celui des participants.
 - Exports CSV protégés contre l'injection de formules.
+- Modération : alertes de triche, exclusion des statistiques, blocage et journal des actions de l'équipe.
 - **Pas d'injection publicodes** : en publicodes, une chaîne est une formule. Seules les questions connues du modèle sont acceptées, avec des valeurs contrôlées (nombre positif, oui/non, choix prévus).
 - Toutes les entrées sont validées par des schémas Zod. Les champs inconnus sont ignorés.
 - Limitation de débit sur l'inscription, la connexion et le calcul de bilan. Les limites sont larges, car tout le campus peut sortir par une seule IP.
@@ -354,6 +388,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 - **Droits** : consultation (`GET /api/me`), modification (`PATCH /api/me`) et effacement immédiat (`DELETE /api/me`).
 - **Conservation** : jusqu'à la fin du projet (21/12/2026), puis suppression de la base (tâche prévue dans le Gantt).
 - **Anonymat statistique** : seuil de 5 personnes sur le tableau de bord.
+- **Modération** : l'équipe voit dans `/admin/` les pseudos et l'activité des comptes (données pseudonymes, sans identité réelle), uniquement pour lutter contre les abus. À mentionner dans la page de mentions.
 - **Aucun traceur** ni outil de mesure d'audience.
 
 **Licence du modèle** : Nos Gestes Climat est open source (MIT), mais certains facteurs d'émission issus d'ecoinvent ont des conditions de réutilisation particulières (voir les mentions légales de Nos Gestes Climat). On utilise le modèle pour calculer, sans republier ces données.
@@ -366,7 +401,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 npm test
 ```
 
-59 tests, répartis en 7 fichiers :
+69 tests, répartis en 8 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -376,6 +411,7 @@ npm test
 | `bilans-defis.test.ts` | Bilans de bout en bout, catalogue, recommandations, cycle complet d'un engagement, isolation entre participants, suppression en cascade |
 | `tableau-relances.test.ts` | Seuil d'anonymat, cumul du CO2 évité, questionnaires J+7 / J+14, abonnements, envoi unique des relances, abonnements expirés |
 | `ia.test.ts` | Guide (chaque chiffre a une source), quiz (aucune réponse divulguée avant de jouer, correction, refus des choix inconnus, anonymat), tableau de bord, admin et export du quiz, question J+14 |
+| `moderation.test.ts` | Détection des alertes, liste filtrée et recherche, fiche, exclusion (effet sur le tableau de bord public), blocage (session et reconnexion), annulation de défi, suppression, journal avec auteur et motif |
 | `admin.test.ts` | Format CSV et **neutralisation des formules**, mot de passe, séparation des rôles, statistiques, activation des défis, exports sans pseudo ni code |
 
 Les tests utilisent la base `greencampus_test`. Ils y appliquent les migrations puis vident ses tables, et **refusent de tourner sur une base dont le nom ne finit pas par `_test`**.

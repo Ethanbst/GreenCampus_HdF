@@ -4,6 +4,7 @@ import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provid
 import { z } from 'zod';
 import { ErreurApi } from '../../lib/errors.js';
 import { erreurSchema } from '../../lib/schemas.js';
+import * as moderation from './moderation.js';
 import * as service from './service.js';
 
 // Comparaison à temps constant (sur des empreintes de même longueur).
@@ -15,6 +16,7 @@ function memeMotDePasse(saisi: string, attendu: string) {
 
 const statsSchema = z.object({
   participants: z.number().int(),
+  participantsExclus: z.number().int().describe('Comptes exclus des statistiques (non comptés ci-dessous)'),
   bilans: z.number().int(),
   engagements: z.number().int(),
   defisValides: z.number().int(),
@@ -80,7 +82,8 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
       schema: {
         tags: ['Administration'],
         summary: 'Ouvrir une session d’administration (mot de passe de l’équipe)',
-        body: z.object({ motDePasse: z.string().min(1).max(200) }),
+        description: 'Le prénom est enregistré dans le journal des actions.',
+        body: z.object({ motDePasse: z.string().min(1).max(200), nom: z.string().trim().min(2).max(40) }),
         response: { 200: z.object({ token: z.string() }), 401: erreurSchema },
       },
     },
@@ -88,7 +91,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
       if (!memeMotDePasse(request.body.motDePasse, opts.motDePasse)) {
         throw new ErreurApi(401, 'MOT_DE_PASSE_INVALIDE', 'Mot de passe incorrect.');
       }
-      return { token: app.signerSessionAdmin() };
+      return { token: app.signerSessionAdmin(request.body.nom) };
     },
   );
 
@@ -128,6 +131,182 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         await service.changerActivationDefi(app.prisma, request.params.id, request.body.actif);
         return reply.status(204).send(null);
       },
+    );
+
+    // ---------- Modération des participants ----------
+
+    const alerteSchema = z.object({ code: z.string(), message: z.string() });
+    const resumeSchema = z.object({
+      id: z.uuid(),
+      pseudo: z.string(),
+      filiere: z.string(),
+      annee: z.string(),
+      createdAt: z.iso.datetime(),
+      lastSeenAt: z.iso.datetime(),
+      exclu: z.boolean(),
+      bloque: z.boolean(),
+      nbBilans: z.number().int(),
+      dernierBilanKg: z.number().nullable(),
+      nbEngagements: z.number().int(),
+      defisValides: z.number().int(),
+      co2EviteKg: z.number(),
+      nbSuivis: z.number().int(),
+      alertes: z.array(alerteSchema),
+    });
+    const idParticipant = z.object({ id: z.uuid() });
+    const motifSchema = z.object({ motif: z.string().trim().max(200).optional() }).nullish();
+    const auteur = (request: { user: { nom?: string } }) => request.user.nom ?? 'équipe';
+
+    prive.get(
+      '/participants',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Liste des participants avec leur activité et les alertes de comportement suspect',
+          security: securite,
+          querystring: z.object({
+            recherche: z.string().trim().max(40).optional(),
+            filtre: z.enum(['tous', 'suspects', 'exclus', 'bloques']).default('tous'),
+            tri: z.enum(['recents', 'co2', 'bilans', 'alertes']).default('recents'),
+            page: z.coerce.number().int().min(1).default(1),
+            parPage: z.coerce.number().int().min(1).max(200).default(50),
+          }),
+          response: {
+            200: z.object({ total: z.number().int(), page: z.number().int(), parPage: z.number().int(), participants: z.array(resumeSchema) }),
+            401: erreurSchema,
+            403: erreurSchema,
+          },
+        },
+      },
+      async (request) => moderation.lister(app.prisma, request.query),
+    );
+
+    prive.get(
+      '/participants/:id',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Fiche détaillée d’un participant (bilans, défis, suivis, alertes)',
+          security: securite,
+          params: idParticipant,
+          response: {
+            200: resumeSchema.extend({
+              bilans: z.array(
+                z.object({
+                  id: z.uuid(),
+                  type: z.string(),
+                  createdAt: z.iso.datetime(),
+                  totalKg: z.number(),
+                  nbReponses: z.number().int(),
+                  invraisemblable: z.boolean(),
+                }),
+              ),
+              engagements: z.array(
+                z.object({
+                  id: z.uuid(),
+                  defi: z.string(),
+                  semaine: z.iso.date(),
+                  statut: z.string(),
+                  co2EviteKgSemaine: z.number(),
+                  createdAt: z.iso.datetime(),
+                  reponduAt: z.iso.datetime().nullable(),
+                  validationRapide: z.boolean(),
+                }),
+              ),
+              suivis: z.array(z.object({ etape: z.string(), createdAt: z.iso.datetime() })),
+            }),
+            401: erreurSchema,
+            403: erreurSchema,
+            404: erreurSchema,
+          },
+        },
+      },
+      async (request) => moderation.detail(app.prisma, request.params.id),
+    );
+
+    prive.patch(
+      '/participants/:id',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Exclure des statistiques et/ou bloquer un participant (ou annuler)',
+          description:
+            'exclu : le compte ne compte plus dans le tableau de bord ni le classement (ses données sont conservées). ' +
+            'bloque : le compte ne peut plus se connecter ni rien faire.',
+          security: securite,
+          params: idParticipant,
+          body: z
+            .object({ exclu: z.boolean(), bloque: z.boolean() })
+            .partial()
+            .refine((b) => Object.keys(b).length > 0, 'Aucun changement demandé.'),
+          response: { 204: z.null(), 400: erreurSchema, 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
+        },
+      },
+      async (request, reply) => {
+        await moderation.modifier(app.prisma, auteur(request), request.params.id, request.body);
+        return reply.status(204).send(null);
+      },
+    );
+
+    prive.delete(
+      '/participants/:id',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Supprimer définitivement un participant et toutes ses données',
+          security: securite,
+          params: idParticipant,
+          body: motifSchema,
+          response: { 204: z.null(), 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
+        },
+      },
+      async (request, reply) => {
+        await moderation.supprimer(app.prisma, auteur(request), request.params.id, request.body?.motif);
+        return reply.status(204).send(null);
+      },
+    );
+
+    prive.delete(
+      '/engagements/:id',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Annuler un défi (par exemple une validation frauduleuse)',
+          security: securite,
+          params: z.object({ id: z.uuid() }),
+          body: motifSchema,
+          response: { 204: z.null(), 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
+        },
+      },
+      async (request, reply) => {
+        await moderation.annulerEngagement(app.prisma, auteur(request), request.params.id, request.body?.motif);
+        return reply.status(204).send(null);
+      },
+    );
+
+    prive.get(
+      '/journal',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Journal des 200 dernières actions de l’équipe',
+          security: securite,
+          response: {
+            200: z.array(
+              z.object({
+                auteur: z.string(),
+                action: z.string(),
+                cible: z.string(),
+                details: z.record(z.string(), z.unknown()).nullable(),
+                createdAt: z.iso.datetime(),
+              }),
+            ),
+            401: erreurSchema,
+            403: erreurSchema,
+          },
+        },
+      },
+      async () => moderation.journal(app.prisma),
     );
 
     prive.get(

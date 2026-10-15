@@ -47,6 +47,9 @@ model Participant {
   consentementAt  DateTime
   createdAt       DateTime         @default(now())
   lastSeenAt      DateTime         @default(now())
+  // Modération : exclu = ne compte plus dans les statistiques publiques ; bloque = ne peut plus utiliser l'application.
+  exclu           Boolean          @default(false)
+  bloque          Boolean          @default(false)
   bilans          Bilan[]
   engagements     Engagement[]
   suivis          Suivi[]
@@ -168,4 +171,16 @@ model QuizReponse {
   createdAt  DateTime @default(now())
 
   @@index([questionId])
+}
+
+// Journal des actions de l'équipe dans l'administration (qui a fait quoi, quand).
+model ActionAdmin {
+  id        String   @id @default(uuid()) @db.Uuid
+  auteur    String
+  action    String
+  cible     String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
