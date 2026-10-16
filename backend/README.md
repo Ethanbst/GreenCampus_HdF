@@ -36,6 +36,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Tableau de bord collectif (seuil d'anonymat, classement des filières) | Fonctionnel | Tests automatiques, essai manuel |
 | Documentation interactive de l'API (Swagger / OpenAPI) | Fonctionnel | `/docs` |
 | Interface de test (`/demo/`) | Fonctionnel | Essai manuel complet |
+| Interface étudiante (`frontend/`, React) : connexion, bilan, défis, suivi, tableau de bord | En construction | Essai manuel au fil du développement ; pas de suite de tests automatisés |
 | Image Docker de production | Écrite, compilation vérifiée | À faire : image pas encore construite ni déployée |
 | Interface d'administration `/admin/` (statistiques, activation des défis, 6 exports CSV) | Fonctionnel | Tests automatiques, essai manuel |
 | Modération : liste et fiche des participants, alertes de triche, exclusion des statistiques, blocage, suppression, annulation de défis, journal des actions | Fonctionnel | Tests automatiques, essai manuel |
@@ -65,11 +66,28 @@ npm run dev                   # API sur http://localhost:4000
 
 | Adresse | Contenu |
 |---|---|
+| http://localhost:5173 | **Interface étudiante** (React, `frontend/`) : compte, bilan, défis, suivi, tableau de bord |
 | http://localhost:4000/demo/ | Interface de test : compte, bilan, défis, suivi, tableau de bord |
 | http://localhost:4000/admin/ | Interface d'administration de l'équipe (mot de passe `ADMIN_MOT_DE_PASSE` du `.env`) |
 | http://localhost:4000/docs | Documentation interactive de l'API (Swagger), avec un bouton « Try it out » sur chaque route |
 | http://localhost:4000/docs/json | Spécification OpenAPI brute, pour générer les types côté front |
 | `npx prisma studio` | Interface pour parcourir la base sur http://localhost:5555 |
+
+### Frontend (`frontend/`)
+
+Nécessite le backend déjà lancé (`npm run dev` ci-dessus) : le serveur Vite relaie les
+appels `/api/...` vers `http://localhost:4000` (voir `frontend/vite.config.ts`), donc le
+code du front peut toujours utiliser des chemins relatifs.
+
+```bash
+cd frontend
+npm install
+npm run dev                   # Front sur http://localhost:5173
+```
+
+⚠️ `/admin/` et `/demo/` restent uniquement sur `:4000` — le serveur Vite ne sert que
+l'interface React, le proxy ne couvre que `/api`. Pour l'administration ou l'ancienne
+interface de test, toujours passer par `http://localhost:4000/admin/` ou `/demo/`.
 
 ### Scripts
 
@@ -186,6 +204,13 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 
 ## 4. Ce que le front doit faire
 
+> **État réel (2026-10-16)** : `frontend/` (React) couvre déjà Connexion (inscription/reconnexion),
+> Bilan, Défis, Suivi et Tableau de bord. Restent à construire : QR code sur le code de
+> récupération (section « Compte et session »), filtrage des sous-questions « applicables » et
+> estimation en direct avec `publicodes` côté client (section « Bilan carbone »), page « IA
+> responsable », notifications Web Push (section « Suivi et notifications »), rafraîchissement
+> automatique du tableau de bord. Détail à jour dans `CLAUDE.md`.
+
 L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-dessous (`demo/app.js`). Elle sert de référence, pas de modèle de design.
 
 ### Configuration
@@ -274,6 +299,45 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 - **Supervision** : `GET /health` → `{ "status": "ok" }`.
 - **Ressources** : environ 150 Mo de RAM. Le modèle Nos Gestes Climat est chargé une fois au démarrage (environ 0,2 s).
 - `docker-compose.yml` à la racine ne sert qu'au **développement** (PostgreSQL seul).
+
+### Déploiement du frontend (`frontend/`)
+
+Décision (2026-10-16) : le front (React + Vite) est déployé **séparément** de l'image Docker
+du backend, mais sous le **même nom de domaine**, via le reverse proxy déjà prévu ci-dessus.
+Même origine pour les deux ⇒ **pas de CORS à gérer en production**, et chaque partie se
+redéploie indépendamment (changer le front ne redémarre pas l'API, et inversement).
+
+- **Build** : `npm run build` dans `frontend/` → fichiers statiques dans `frontend/dist/`.
+  Pas de Dockerfile nécessaire pour le front : c'est juste un dossier à copier sur le serveur
+  (ou dans l'image du reverse proxy) à chaque redéploiement.
+- **Routage chez le reverse proxy** (Caddy) : les chemins `/api/*` et `/admin/*` partent vers
+  le backend (`localhost:4000`), tout le reste sert les fichiers de `frontend/dist/` avec un
+  repli sur `index.html` (obligatoire : React Router gère des routes comme `/bilan` ou
+  `/defis` qui ne sont pas de vrais fichiers — sans ce repli, actualiser la page sur un de ces
+  chemins renverrait une 404 du serveur statique).
+
+  ```caddyfile
+  greencampus.exemple.fr {
+      handle /api/* {
+          reverse_proxy localhost:4000
+      }
+      handle /admin/* {
+          reverse_proxy localhost:4000
+      }
+      handle {
+          root * /var/www/greencampus/frontend/dist
+          try_files {path} /index.html
+          file_server
+      }
+  }
+  ```
+- Le code du front appelle toujours l'API en **chemins relatifs**
+  (`fetch('/api/...')`, voir `frontend/src/lib/api.ts`) — rien à configurer côté front pour
+  que ça fonctionne une fois derrière ce même reverse proxy, pas de variable d'URL d'API à
+  renseigner au build.
+- Conséquence sur `CORS_ORIGIN` (tableau ci-dessus) : comme front et API partagent le même
+  domaine en production, ce réglage devient surtout un garde-fou contre un accès direct à
+  l'API depuis un autre site, plutôt qu'une condition pour que le front fonctionne.
 
 ---
 
@@ -458,6 +522,13 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
 - [ ] Optionnel : faire relire le catalogue de défis et leurs libellés par le groupe ou le partenaire.
 - [ ] Faire relire le guide et le quiz IA par le groupe, et vérifier les chiffres juste avant le stand (le sujet évolue vite).
 - [ ] Rédiger la **charte d'usage de l'IA du groupe** (piste E), si le groupe le souhaite, pour la vidéo.
+- [ ] **Délai minimum avant validation d'un défi** : `PATCH /engagements/:id` accepte `VALIDE` dès
+      l'instant où le défi est choisi, alors que certains défis ne sont physiquement tenables
+      qu'après un certain temps (ex. « venir sur le campus sans voiture une semaine » ne peut pas
+      être honnêtement validé le jour même). La modération détecte déjà ça après coup comme une
+      alerte (« validation rapide », voir `moderation.ts`), mais ce n'est qu'un signalement, pas un
+      blocage. Idée : un délai minimum par défi (ou par catégorie) avant que `VALIDE` soit accepté,
+      pour réduire les faux positifs/la triche à la source plutôt qu'en détection a posteriori.
 
 **Limites connues**
 - La validation des défis est **déclarative** : le CO2 évité est une estimation.

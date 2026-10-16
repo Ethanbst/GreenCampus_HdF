@@ -1,0 +1,203 @@
+import { useEffect, useState } from 'react'
+import { Badge } from '../components/Badge'
+import { Button } from '../components/Button'
+import { Card } from '../components/Card'
+import {
+  abandonnerEngagement,
+  ApiError,
+  catalogueDefis,
+  mesEngagements,
+  monImpact,
+  repondreEngagement,
+  sEngager,
+} from '../lib/api'
+import type { Catalogue, Engagement, Impact } from '../lib/api'
+import styles from './Defis.module.css'
+
+// Miroir de MAX_DEFIS_PAR_SEMAINE côté backend (src/modules/defis/service.ts) — seulement
+// pour désactiver les boutons par avance ; le serveur reste la seule source de vérité.
+const MAX_DEFIS_PAR_SEMAINE = 3
+
+const LIBELLES_CATEGORIES: Record<string, string> = {
+  TRANSPORT: 'Transport',
+  ALIMENTATION: 'Alimentation',
+  LOGEMENT: 'Logement',
+  DIVERS: 'Divers',
+  NUMERIQUE: 'Numérique',
+}
+
+const BADGE_STATUT: Record<Engagement['statut'], { variant: 'neutral' | 'eco' | 'alerte'; libelle: string }> = {
+  EN_COURS: { variant: 'neutral', libelle: 'En cours' },
+  VALIDE: { variant: 'eco', libelle: 'Validé' },
+  NON_TENU: { variant: 'alerte', libelle: 'Non tenu' },
+}
+
+const kg = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} kg`
+
+export function Defis() {
+  const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
+  const [engagements, setEngagements] = useState<Engagement[] | null>(null)
+  const [impact, setImpact] = useState<Impact | null>(null)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [actionEnCours, setActionEnCours] = useState<string | number | null>(null)
+
+  async function rafraichirEngagements() {
+    const [e, i] = await Promise.all([mesEngagements('semaine'), monImpact()])
+    setEngagements(e)
+    setImpact(i)
+  }
+
+  useEffect(() => {
+    Promise.all([catalogueDefis(), mesEngagements('semaine'), monImpact()])
+      .then(([c, e, i]) => {
+        setCatalogue(c)
+        setEngagements(e)
+        setImpact(i)
+      })
+      .catch((e) => setErreur(e instanceof ApiError ? e.message : 'Impossible de charger les défis.'))
+  }, [])
+
+  async function choisir(defiId: number) {
+    setErreur(null)
+    setActionEnCours(defiId)
+    try {
+      await sEngager(defiId)
+      await rafraichirEngagements()
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : 'Une erreur est survenue.')
+    } finally {
+      setActionEnCours(null)
+    }
+  }
+
+  async function repondre(id: string, statut: 'VALIDE' | 'NON_TENU') {
+    setErreur(null)
+    setActionEnCours(id)
+    try {
+      await repondreEngagement(id, statut)
+      await rafraichirEngagements()
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : 'Une erreur est survenue.')
+    } finally {
+      setActionEnCours(null)
+    }
+  }
+
+  async function retirer(id: string) {
+    setErreur(null)
+    setActionEnCours(id)
+    try {
+      await abandonnerEngagement(id)
+      await rafraichirEngagements()
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : 'Une erreur est survenue.')
+    } finally {
+      setActionEnCours(null)
+    }
+  }
+
+  if (!catalogue || !engagements || !impact) {
+    return <main className="page">{erreur ?? 'Chargement…'}</main>
+  }
+
+  const idsEngages = new Set(engagements.map((e) => e.defi.id))
+  const limiteAtteinte = engagements.length >= MAX_DEFIS_PAR_SEMAINE
+
+  return (
+    <main className="page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-6)' }}>
+      <div>
+        <h1>Défis de la semaine</h1>
+        <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-2)' }}>
+          Choisis jusqu'à {MAX_DEFIS_PAR_SEMAINE} défis par semaine, personnalisés selon ton bilan.
+        </p>
+      </div>
+
+      <div className={styles.tuiles}>
+        <Card className={styles.tuile}>
+          <strong>{kg(impact.co2EviteKg)}</strong>
+          <span>CO2 évité au total</span>
+        </Card>
+        <Card className={styles.tuile}>
+          <strong>{impact.defisValides}</strong>
+          <span>défis validés</span>
+        </Card>
+      </div>
+
+      {erreur && <p className={styles.erreur}>{erreur}</p>}
+
+      <section>
+        <h2>Mes défis cette semaine</h2>
+        {engagements.length === 0 ? (
+          <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-2)' }}>Aucun défi choisi pour l'instant.</p>
+        ) : (
+          <div className={styles.liste}>
+            {engagements.map((e) => {
+              const badge = BADGE_STATUT[e.statut]
+              return (
+                <Card key={e.id} className={styles.carteEngagement}>
+                  <div className={styles.enteteCarte}>
+                    <Badge variant="neutral">{LIBELLES_CATEGORIES[e.defi.categorie] ?? e.defi.categorie}</Badge>
+                    <Badge variant={badge.variant}>{badge.libelle}</Badge>
+                  </div>
+                  <h3 style={{ fontSize: '1.05rem' }}>{e.defi.titre}</h3>
+                  <span className={styles.gain}>− {kg(e.co2EviteKgSemaine)} CO2e estimés</span>
+                  {e.statut === 'EN_COURS' && (
+                    // TODO : ajouter une confirmation avant Tenu/Non tenu (clic involontaire
+                    // fréquent au doigt sur téléphone) — la réponse est définitive côté backend.
+                    <div className={styles.actions}>
+                      <Button onClick={() => repondre(e.id, 'VALIDE')} disabled={actionEnCours === e.id}>
+                        Tenu
+                      </Button>
+                      <Button variant="secondary" onClick={() => repondre(e.id, 'NON_TENU')} disabled={actionEnCours === e.id}>
+                        Non tenu
+                      </Button>
+                      <button
+                        type="button"
+                        className={styles.retirer}
+                        onClick={() => retirer(e.id)}
+                        disabled={actionEnCours === e.id}
+                      >
+                        Retirer
+                      </button>
+                    </div>
+                  )}
+                </Card>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2>Catalogue</h2>
+        <div className={styles.liste}>
+          {catalogue.defis.map((d) => {
+            const dejaChoisi = idsEngages.has(d.id)
+            return (
+              <Card key={d.id} className={styles.carteEngagement}>
+                <div className={styles.enteteCarte}>
+                  <Badge variant="neutral">{LIBELLES_CATEGORIES[d.categorie] ?? d.categorie}</Badge>
+                  {d.recommande && <Badge variant="pop">Recommandé</Badge>}
+                </div>
+                <h3 style={{ fontSize: '1.05rem' }}>{d.titre}</h3>
+                <p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>{d.description}</p>
+                <span className={styles.gain}>− {kg(d.co2EviteKgSemaine)} CO2e estimés / semaine</span>
+                {dejaChoisi ? (
+                  <Badge variant="eco">Déjà choisi cette semaine</Badge>
+                ) : (
+                  <Button
+                    onClick={() => choisir(d.id)}
+                    disabled={limiteAtteinte || actionEnCours === d.id}
+                    style={{ width: 'fit-content' }}
+                  >
+                    {limiteAtteinte ? 'Limite atteinte' : 'Choisir ce défi'}
+                  </Button>
+                )}
+              </Card>
+            )
+          })}
+        </div>
+      </section>
+    </main>
+  )
+}

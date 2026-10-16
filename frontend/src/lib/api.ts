@@ -1,0 +1,247 @@
+// Client API minimal : chemins relatifs (proxy Vite en dev, même origine en prod),
+// jeton participant en localStorage (persiste au-delà de l'onglet — le token dure 60 jours).
+
+export type Annee =
+  | 'L1'
+  | 'L2'
+  | 'L3'
+  | 'BUT1'
+  | 'BUT2'
+  | 'BUT3'
+  | 'M1'
+  | 'M2'
+  | 'INGE1'
+  | 'INGE2'
+  | 'INGE3'
+  | 'INGE4'
+  | 'INGE5'
+  | 'DOCTORAT'
+  | 'AUTRE'
+
+export type Filiere = { id: number; slug: string; libelle: string }
+
+export type Categorie = 'transport' | 'alimentation' | 'logement' | 'divers' | 'servicesSocietaux'
+
+export type Question = {
+  dottedName: string
+  question: string
+  categorie: string
+  type: 'nombre' | 'choix' | 'oui-non'
+  unite: string | null
+  possibilites: { valeur: string; titre: string }[]
+}
+
+export type Bilan = {
+  id: string
+  type: 'STAND' | 'COMPLET'
+  totalKg: number
+  parCategorie: Record<Categorie, number>
+  categorieDominante: 'transport' | 'alimentation' | 'logement' | 'divers'
+  nbReponses: number
+  createdAt: string
+}
+
+export type BilanDetail = Bilan & { situation: Record<string, number | string> }
+
+export type CategorieDefi = 'TRANSPORT' | 'ALIMENTATION' | 'LOGEMENT' | 'DIVERS' | 'NUMERIQUE'
+
+export type Defi = {
+  id: number
+  slug: string
+  titre: string
+  description: string
+  categorie: CategorieDefi
+  co2EviteKgSemaine: number
+  source: string
+  recommande: boolean
+}
+
+export type Catalogue = {
+  categorieDominante: 'transport' | 'alimentation' | 'logement' | 'divers' | null
+  defis: Defi[]
+}
+
+export type StatutEngagement = 'EN_COURS' | 'VALIDE' | 'NON_TENU'
+
+export type Engagement = {
+  id: string
+  defi: { id: number; slug: string; titre: string; categorie: CategorieDefi }
+  semaine: string
+  co2EviteKgSemaine: number
+  statut: StatutEngagement
+  createdAt: string
+  reponduAt: string | null
+}
+
+export type Impact = { co2EviteKg: number; defisValides: number; defisEnCours: number; defisNonTenus: number }
+
+export type EtapeSuivi = 'J7' | 'J14'
+
+export type QuestionSuivi =
+  | { id: string; question: string; type: 'choix'; options: { valeur: string; libelle: string }[] }
+  | { id: string; question: string; type: 'echelle'; min: number; max: number; libelleMin: string; libelleMax: string }
+
+export type EtapeAFaire = {
+  etape: EtapeSuivi
+  disponibleLe: string
+  disponible: boolean
+  questions: QuestionSuivi[]
+}
+
+export type SuivisAFaire = { jourZero: string | null; etapes: EtapeAFaire[] }
+
+export type Participant = {
+  id: string
+  pseudo: string
+  filiere: { id: number; libelle: string }
+  annee: Annee
+  createdAt: string
+}
+
+export type TableauDeBord = {
+  seuilAnonymat: number
+  participants: number
+  participantsAvecBilan: number
+  empreinteMoyenneKg: number | null
+  parCategorieMoyenne: Record<string, number> | null
+  co2EviteKg: number
+  defisValides: number
+  defisEnCours: number
+  defisNonTenus: number
+  defisPopulaires: { titre: string; engagements: number }[]
+  classementFilieres: {
+    rang: number
+    filiere: { id: number; libelle: string }
+    participants: number
+    bilans: number
+    empreinteMoyenneKg: number | null
+    co2EviteKg: number
+    co2EviteKgParParticipant: number
+    defisValides: number
+  }[]
+  filieresMasquees: number
+  suivis: { reponsesJ7: number; reponsesJ14: number; changementDeclareJ14: Record<string, number> }
+  quiz: { parties: number; tauxReussite: number | null }
+  misAJourA: string
+}
+
+const CLE_TOKEN = 'greencampus-token'
+
+export function lireToken(): string | null {
+  try {
+    return localStorage.getItem(CLE_TOKEN)
+  } catch {
+    return null
+  }
+}
+
+export function memoriserToken(valeur: string | null) {
+  try {
+    if (valeur) localStorage.setItem(CLE_TOKEN, valeur)
+    else localStorage.removeItem(CLE_TOKEN)
+  } catch {
+    // stockage indisponible (navigation privée, etc.) : la session ne survivra pas au rechargement.
+  }
+}
+
+export class ApiError extends Error {
+  statusCode: number
+  code: string
+  details?: { champ: string; message: string }[]
+
+  constructor(statusCode: number, code: string, message: string, details?: { champ: string; message: string }[]) {
+    super(message)
+    this.statusCode = statusCode
+    this.code = code
+    this.details = details
+  }
+}
+
+async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = lireToken()
+  const reponse = await fetch(`/api${path}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { 'content-type': 'application/json' } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  })
+
+  if (reponse.status === 401 && token) memoriserToken(null)
+
+  if (!reponse.ok) {
+    const corps = await reponse.json().catch(() => null)
+    throw new ApiError(
+      reponse.status,
+      corps?.code ?? 'ERREUR_INCONNUE',
+      corps?.message ?? `Erreur ${reponse.status}`,
+      corps?.details,
+    )
+  }
+
+  if (reponse.status === 204) return undefined as T
+  return reponse.json() as Promise<T>
+}
+
+export const listerFilieres = () => apiFetch<Filiere[]>('/filieres')
+
+export const tableauDeBord = () => apiFetch<TableauDeBord>('/tableau-de-bord')
+
+export async function inscrire(data: { filiereId: number; annee: Annee; consentement: true }) {
+  const resultat = await apiFetch<{ participant: Participant; codeRecuperation: string; token: string }>('/participants', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+  memoriserToken(resultat.token)
+  return resultat
+}
+
+export async function connecter(codeRecuperation: string) {
+  const resultat = await apiFetch<{ participant: Participant; token: string }>('/sessions', {
+    method: 'POST',
+    body: JSON.stringify({ codeRecuperation }),
+  })
+  memoriserToken(resultat.token)
+  return resultat
+}
+
+export const monProfil = () => apiFetch<Participant>('/me')
+
+export function deconnecter() {
+  memoriserToken(null)
+}
+
+export const questionsStand = () => apiFetch<Question[]>('/bilans/questions-stand')
+
+export async function dernierBilan(): Promise<BilanDetail | null> {
+  try {
+    return await apiFetch<BilanDetail>('/bilans/dernier')
+  } catch (e) {
+    if (e instanceof ApiError && e.statusCode === 404) return null
+    throw e
+  }
+}
+
+export const enregistrerBilan = (situation: Record<string, number | string>) =>
+  apiFetch<Bilan>('/bilans', { method: 'POST', body: JSON.stringify({ type: 'STAND', situation }) })
+
+export const catalogueDefis = () => apiFetch<Catalogue>('/defis')
+
+export const mesEngagements = (periode: 'semaine' | 'tout' = 'semaine') =>
+  apiFetch<Engagement[]>(`/engagements?periode=${periode}`)
+
+export const sEngager = (defiId: number) =>
+  apiFetch<Engagement>('/engagements', { method: 'POST', body: JSON.stringify({ defiId }) })
+
+export const repondreEngagement = (id: string, statut: 'VALIDE' | 'NON_TENU') =>
+  apiFetch<Engagement>(`/engagements/${id}`, { method: 'PATCH', body: JSON.stringify({ statut }) })
+
+export const abandonnerEngagement = (id: string) => apiFetch<void>(`/engagements/${id}`, { method: 'DELETE' })
+
+export const monImpact = () => apiFetch<Impact>('/me/impact')
+
+export const suivisAFaire = () => apiFetch<SuivisAFaire>('/suivis/a-faire')
+
+export const repondreSuivi = (etape: EtapeSuivi, reponses: Record<string, string | number>) =>
+  apiFetch<{ etape: EtapeSuivi; createdAt: string }>('/suivis', { method: 'POST', body: JSON.stringify({ etape, reponses }) })

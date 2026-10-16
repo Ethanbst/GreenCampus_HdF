@@ -1,0 +1,30 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: var(--r-pill);
+  padding: 0.3rem 0.8rem;
+  white-space: nowrap;
+}
+
+.eco {
+  background: var(--eco-tint);
+  color: var(--eco);
+}
+
+.pop {
+  background: var(--pop);
+  color: var(--pop-ink);
+}
+
+.neutral {
+  background: var(--surface-sunken);
+  color: var(--muted);
+}
+
+.alerte {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
