@@ -110,7 +110,7 @@ describe('exports CSV', () => {
   });
 
   it('propose les 5 jeux et refuse les autres', async () => {
-    for (const jeu of ['participants', 'bilans', 'engagements', 'suivis', 'quotidien']) {
+    for (const jeu of ['participants', 'bilans', 'engagements', 'suivis', 'quotidien', 'stand']) {
       const res = await app.inject({ method: 'GET', url: `/api/admin/export/${jeu}`, headers: admin });
       expect(res.statusCode, jeu).toBe(200);
       expect(res.body.startsWith('﻿')).toBe(true);

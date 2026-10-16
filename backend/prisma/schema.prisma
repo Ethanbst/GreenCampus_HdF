@@ -184,3 +184,12 @@ model ActionAdmin {
 
   @@index([createdAt])
 }
+
+// Compteurs manuels saisis par l'équipe sur le stand (jour J), un enregistrement par journée d'événement.
+model CompteurJour {
+  date               DateTime @id @db.Date
+  personnesVenues    Int      @default(0)
+  vetementsRecuperes Int      @default(0)
+  vetementsDonnes    Int      @default(0)
+  updatedAt          DateTime @updatedAt
+}

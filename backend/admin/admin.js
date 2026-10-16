@@ -9,6 +9,7 @@ const EXPORTS = [
   { jeu: 'suivis', titre: 'Questionnaires de suivi', aide: 'Réponses J+7 et J+14, une colonne par question.' },
   { jeu: 'participants', titre: 'Participants', aide: 'Filière, année, date d’inscription et nombre de bilans, défis et suivis.' },
   { jeu: 'quiz', titre: 'Quiz IA', aide: 'Une réponse par ligne : partie (anonyme), question, choix, bonne ou mauvaise réponse.' },
+  { jeu: 'stand', titre: 'Compteurs du jour J', aide: 'Un jour d’événement par ligne : personnes venues, vêtements récupérés et donnés.' },
 ];
 
 let jeton = lire();
@@ -240,10 +241,81 @@ async function afficherTableau(zone) {
   );
 }
 
+// ---------- Jour J : compteurs du stand ----------
+
+const COMPTEURS = [
+  ['personnesVenues', 'Personnes venues'],
+  ['vetementsRecuperes', 'Vêtements récupérés'],
+  ['vetementsDonnes', 'Vêtements donnés'],
+];
+let standDate = new Date().toISOString().slice(0, 10);
+
+async function afficherStand(zone) {
+  const c = await (await api('GET', `/compteurs/${standDate}`)).json();
+
+  const agir = async (promesse) => {
+    try {
+      await promesse();
+      await afficherStand(zone);
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+
+  remplir(
+    zone,
+    el('h2', {}, 'Jour J — compteurs du stand'),
+    el(
+      'div',
+      { class: 'carte' },
+      el('label', {}, 'Journée'),
+      el('input', {
+        type: 'date',
+        value: standDate,
+        max: new Date().toISOString().slice(0, 10),
+        onchange: (ev) => { standDate = ev.target.value; afficherStand(zone); },
+      }),
+    ),
+    el(
+      'div',
+      { class: 'chiffres' },
+      COMPTEURS.map(([champ, titre]) =>
+        el(
+          'div',
+          { class: 'carte' },
+          el('h3', {}, titre),
+          el('div', { class: 'gros-chiffre' }, c[champ]),
+          el(
+            'div',
+            { class: 'actions' },
+            el('button', {
+              class: 'secondaire',
+              disabled: c[champ] <= 0,
+              onclick: () => agir(() => api('POST', `/compteurs/${standDate}/incrementer`, { champ, delta: -1 })),
+            }, '−1'),
+            el('button', { onclick: () => agir(() => api('POST', `/compteurs/${standDate}/incrementer`, { champ, delta: 1 })) }, '+1'),
+            el('button', {
+              class: 'secondaire',
+              onclick: () => {
+                const saisie = prompt(`Nouveau total pour « ${titre} » :`, String(c[champ]));
+                if (saisie === null) return;
+                const valeur = Number(saisie);
+                if (!Number.isInteger(valeur) || valeur < 0) return alert('Nombre entier positif attendu.');
+                agir(() => api('PATCH', `/compteurs/${standDate}`, { champ, valeur }));
+              },
+            }, 'Modifier le total'),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 // ---------- Navigation ----------
 
 const VUES = [
   ['ensemble', 'Vue d’ensemble'],
+  ['stand', 'Jour J'],
   ['participants', 'Participants'],
   ['journal', 'Journal'],
 ];
@@ -260,7 +332,7 @@ async function afficherApp(vue = vueCourante) {
     zone,
   );
   try {
-    await { ensemble: afficherTableau, participants: afficherParticipants, journal: afficherJournal }[vue](zone);
+    await { ensemble: afficherTableau, stand: afficherStand, participants: afficherParticipants, journal: afficherJournal }[vue](zone);
   } catch (e) {
     if (jeton) remplir(zone, el('div', { class: 'alerte erreur' }, e.message));
   }

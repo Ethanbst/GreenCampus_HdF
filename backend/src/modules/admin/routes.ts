@@ -4,6 +4,7 @@ import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provid
 import { z } from 'zod';
 import { ErreurApi } from '../../lib/errors.js';
 import { erreurSchema } from '../../lib/schemas.js';
+import * as compteurs from './compteurs.js';
 import * as moderation from './moderation.js';
 import * as service from './service.js';
 
@@ -307,6 +308,74 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         },
       },
       async () => moderation.journal(app.prisma),
+    );
+
+    // ---------- Compteurs du stand (jour J) ----------
+
+    const champSchema = z.enum(compteurs.CHAMPS);
+    const compteurSchema = z.object({
+      date: z.iso.date(),
+      personnesVenues: z.number().int(),
+      vetementsRecuperes: z.number().int(),
+      vetementsDonnes: z.number().int(),
+    });
+    const dateParam = z.object({ date: z.iso.date() });
+
+    prive.get(
+      '/compteurs',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Historique des compteurs du stand, du plus récent au plus ancien',
+          security: securite,
+          response: { 200: z.array(compteurSchema), 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async () => compteurs.historique(app.prisma),
+    );
+
+    prive.get(
+      '/compteurs/:date',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Compteurs d’une journée (0 pour chaque champ si rien n’a encore été saisi)',
+          security: securite,
+          params: dateParam,
+          response: { 200: compteurSchema, 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async (request) => compteurs.jour(app.prisma, request.params.date),
+    );
+
+    prive.post(
+      '/compteurs/:date/incrementer',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Incrémenter (+1) ou décrémenter (-1) un compteur de la journée',
+          security: securite,
+          params: dateParam,
+          body: z.object({ champ: champSchema, delta: z.union([z.literal(1), z.literal(-1)]) }),
+          response: { 200: compteurSchema, 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async (request) => compteurs.incrementer(app.prisma, request.params.date, request.body.champ, request.body.delta),
+    );
+
+    prive.patch(
+      '/compteurs/:date',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Saisir directement le total d’un compteur (ex. stock de départ du matin)',
+          security: securite,
+          params: dateParam,
+          body: z.object({ champ: champSchema, valeur: z.number().int().min(0).max(100000) }),
+          response: { 200: compteurSchema, 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async (request) => compteurs.definir(app.prisma, request.params.date, request.body.champ, request.body.valeur),
     );
 
     prive.get(
