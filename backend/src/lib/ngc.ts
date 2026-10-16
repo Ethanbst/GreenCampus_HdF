@@ -80,10 +80,16 @@ export class ModeleNgc {
       categorie: dottedName.split(' . ')[0],
       type,
       unite: regle.unité ?? null,
-      possibilites: (options ?? []).map((valeur) => ({
-        valeur,
-        titre: this.regles[`${dottedName} . ${valeur}`]?.titre ?? valeur,
-      })),
+      possibilites:
+        type === 'oui-non'
+          ? [
+              { valeur: 'oui', titre: 'Oui' },
+              { valeur: 'non', titre: 'Non' },
+            ]
+          : (options ?? []).map((valeur) => ({
+              valeur,
+              titre: this.regles[`${dottedName} . ${valeur}`]?.titre ?? valeur,
+            })),
     };
   }
 

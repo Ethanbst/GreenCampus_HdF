@@ -76,6 +76,11 @@ describe('modèle Nos Gestes Climat', () => {
     expect(voiture.type).toBe('choix');
     expect(voiture.possibilites.map((p) => p.valeur)).toContain('jamais');
     expect(ngc.question('transport . voiture . km')!.type).toBe('nombre');
+    // Les questions oui/non doivent aussi exposer leurs deux réponses possibles (sinon le
+    // front n'a aucun moyen de savoir quoi proposer).
+    const train = ngc.question('transport . train . usager')!;
+    expect(train.type).toBe('oui-non');
+    expect(train.possibilites.map((p) => p.valeur)).toEqual(['oui', 'non']);
   });
 
   it('trouve toutes les actions du catalogue de défis dans le modèle', () => {
