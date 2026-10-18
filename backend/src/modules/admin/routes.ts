@@ -3,6 +3,7 @@ import { CategorieDefi, EtapeSuivi } from '@prisma/client';
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { ErreurApi } from '../../lib/errors.js';
+import { VerrouEchecs } from '../../lib/verrou.js';
 import { erreurSchema } from '../../lib/schemas.js';
 import * as compteurs from './compteurs.js';
 import * as moderation from './moderation.js';
@@ -75,7 +76,12 @@ const statsSchema = z.object({
 
 const securite = [{ bearerAuth: [] }];
 
+// Au-delà de 20 mots de passe faux en 15 minutes (toutes IP confondues), la connexion admin est verrouillée 15 minutes.
+export const VERROU_ADMIN = { seuil: 20, fenetreMs: 15 * 60_000, dureeMs: 15 * 60_000 };
+
 const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) => {
+  const verrou = new VerrouEchecs(VERROU_ADMIN.seuil, VERROU_ADMIN.fenetreMs, VERROU_ADMIN.dureeMs);
+
   app.post(
     '/session',
     {
@@ -85,13 +91,19 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         summary: 'Ouvrir une session d’administration (mot de passe de l’équipe)',
         description: 'Le prénom est enregistré dans le journal des actions.',
         body: z.object({ motDePasse: z.string().min(1).max(200), nom: z.string().trim().min(2).max(40) }),
-        response: { 200: z.object({ token: z.string() }), 401: erreurSchema },
+        response: { 200: z.object({ token: z.string() }), 401: erreurSchema, 429: erreurSchema },
       },
     },
     async (request) => {
+      if (verrou.estVerrouille()) {
+        throw new ErreurApi(429, 'ADMIN_VERROUILLE', `Trop d’échecs de connexion : réessaie dans ${verrou.minutesRestantes()} min.`);
+      }
       if (!memeMotDePasse(request.body.motDePasse, opts.motDePasse)) {
+        const recents = verrou.echec();
+        request.log.warn({ ip: request.ip, echecsRecents: recents, verrouille: verrou.estVerrouille() }, 'Échec de connexion admin');
         throw new ErreurApi(401, 'MOT_DE_PASSE_INVALIDE', 'Mot de passe incorrect.');
       }
+      request.log.info({ ip: request.ip, nom: request.body.nom }, 'Connexion admin réussie');
       return { token: app.signerSessionAdmin(request.body.nom) };
     },
   );

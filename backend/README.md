@@ -198,6 +198,7 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE` | 409 | Règle des défis non respectée |
 | `SUIVI_PAS_ENCORE_DISPONIBLE`, `SUIVI_DEJA_REMPLI` | 409 | Questionnaire trop tôt ou déjà rempli |
 | `TROP_DE_REQUETES` | 429 | Limite de débit atteinte |
+| `ADMIN_VERROUILLE` | 429 | Connexion admin verrouillée après trop d'échecs (15 minutes) |
 | `ERREUR_INTERNE` | 500 | Erreur serveur (détail dans les logs uniquement) |
 
 ---
@@ -278,16 +279,17 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 
 | Variable | Production | Rôle |
 |---|---|---|
-| `NODE_ENV` | `production` | Désactive les routes de développement, active `trustProxy` |
+| `NODE_ENV` | `production` | Active les garde-fous de production (voir ci-dessous), désactive par défaut `/docs`, `/demo/` et `/api/dev/*` |
+| `TRUST_PROXY` | `1` par défaut en production | Nombre de reverse proxys devant l'API (Caddy = 1). À ajuster si l'architecture change |
 | `DATABASE_URL` | obligatoire | Connexion PostgreSQL |
 | `JWT_SECRET` | obligatoire, ≥ 32 caractères, **secret** | Signature des sessions |
 | `CORS_ORIGIN` | URL du front | Origines autorisées (séparées par des virgules) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | à générer, la clé privée est **secrète** | Notifications (`npx web-push generate-vapid-keys`). Vide = notifications désactivées |
 | `VAPID_SUJET` | `mailto:` d'un contact du groupe | Exigé par le protocole Web Push |
-| `DEMO_ENABLED` | `false` | Interface `/demo/` et routes `/api/dev/*` |
-| `ADMIN_MOT_DE_PASSE` | ≥ 12 caractères, **secret**, partagé dans l'équipe uniquement | Active `/admin/` et `/api/admin/*`. Vide = administration désactivée |
+| `DEMO_ENABLED` | ne pas définir (désactivé par défaut) | Interface `/demo/` et routes `/api/dev/*` |
+| `ADMIN_MOT_DE_PASSE` | ≥ 16 caractères en production, **secret**, partagé dans l'équipe uniquement | Active `/admin/` et `/api/admin/*`. Vide = administration désactivée |
 | `ADMIN_SESSION_TTL` | `12h` | Durée d'une session d'administration |
-| `DOCS_ENABLED` | au choix | Swagger sur `/docs` |
+| `DOCS_ENABLED` | ne pas définir (désactivé par défaut) | Swagger sur `/docs` |
 | `SEUIL_ANONYMAT` | `5` | Seuil d'affichage des filières |
 | `TOKEN_TTL`, `RATE_LIMIT_*`, `RELANCE_INTERVALLE_MIN`, `TABLEAU_CACHE_SECONDES` | valeurs par défaut | Réglages fins |
 
@@ -296,7 +298,9 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 - **Reverse proxy** (par exemple Caddy) devant l'API pour le HTTPS. **Le HTTPS est indispensable** pour les notifications et le service worker. Avec `NODE_ENV=production`, l'API lit l'IP réelle dans `X-Forwarded-For` pour la limitation de débit.
 - **Une seule instance** de l'API : la limitation de débit, le cache du tableau de bord et le minuteur des relances sont en mémoire. Avec plusieurs instances, les relances partiraient en double.
 - **Sauvegardes** quotidiennes de PostgreSQL (`pg_dump`).
-- **Supervision** : `GET /health` → `{ "status": "ok" }`.
+- **Supervision** : `GET /health` vérifie la base de données. Réponse `200 { "status": "ok", "base": "ok" }`, ou `503 { "status": "indisponible" }` si la base ne répond pas sous 2 s. À utiliser comme sonde de santé du conteneur.
+- **Garde-fous de production** : avec `NODE_ENV=production`, l'API **refuse de démarrer** si `JWT_SECRET` est la valeur d'exemple, si `ADMIN_MOT_DE_PASSE` fait moins de 16 caractères, ou si une origine CORS n'est pas en `https://`. `*` est refusé partout.
+- **CSP du front** : la CSP de l'API ne s'applique qu'à ce qu'elle sert (`/admin/`, JSON). Le serveur qui héberge le front (Caddy) doit envoyer la même politique : `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`. Les polices du front sont déjà auto-hébergées, donc compatibles.
 - **Ressources** : environ 150 Mo de RAM. Le modèle Nos Gestes Climat est chargé une fois au démarrage (environ 0,2 s).
 - `docker-compose.yml` à la racine ne sert qu'au **développement** (PostgreSQL seul).
 
@@ -435,7 +439,11 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 
 ## 7. Sécurité et RGPD
 
-**Sécurité**
+**Sécurité** (suivi détaillé par catégorie du Top 10 OWASP 2025 dans `../SECURITY.md` à venir)
+- **CSP stricte** sur tout ce que sert l'API : uniquement des ressources de l'application, aucun script ni style en ligne, pas d'intégration en iframe (A02, A05). Les pages `/admin/` et `/demo/` n'utilisent que le CSSOM pour leurs styles dynamiques.
+- **IP du client fiable** : seuls les `TRUST_PROXY` derniers intermédiaires sont crus dans `X-Forwarded-For`. Un client ne peut donc pas inventer son IP pour contourner la limitation de débit (A02, A07).
+- **Connexion admin** : 5 essais par minute et par IP, plus un **verrou global** (20 échecs en 15 minutes, toutes IP confondues, entraînent 15 minutes de verrou, erreur `429 ADMIN_VERROUILLE`). Chaque échec est journalisé avec l'IP (A07, A09). Attention : un attaquant peut volontairement déclencher ce verrou. Les sessions déjà ouvertes ne sont pas affectées.
+- **Taille des requêtes** limitée à 256 Ko (A10).
 - Codes de récupération hachés (argon2), comparaison à temps constant.
 - Administration protégée par mot de passe (temps constant, 5 essais par minute), avec un rôle distinct de celui des participants.
 - Exports CSV protégés contre l'injection de formules.
