@@ -439,7 +439,9 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 
 ## 7. Sécurité et RGPD
 
-**Sécurité** (suivi détaillé par catégorie du Top 10 OWASP 2025 dans `../SECURITY.md` à venir)
+**Sécurité** (modèle de menaces, état de chaque catégorie du Top 10 OWASP 2025 et checklist de production : [`SECURITY.md`](../SECURITY.md))
+- **Journal de sécurité** (onglet Sécurité de l'admin, `GET /api/admin/securite`, export `securite`) : connexions et échecs admin, verrouillage, accès admin refusés, codes invalides, dépassements de limite, tentatives de comptes bloqués. Alertes automatiques sur la dernière heure. Conservation de 30 jours (adresses IP) (A09).
+- **Dépendances** : `npm audit` sans vulnérabilité. L'`override` de `deepmerge-ts` (version 8) dans `package.json` corrige une faille de la CLI Prisma 6 ; à retirer lors du passage à Prisma 7 (A03).
 - **CSP stricte** sur tout ce que sert l'API : uniquement des ressources de l'application, aucun script ni style en ligne, pas d'intégration en iframe (A02, A05). Les pages `/admin/` et `/demo/` n'utilisent que le CSSOM pour leurs styles dynamiques.
 - **IP du client fiable** : seuls les `TRUST_PROXY` derniers intermédiaires sont crus dans `X-Forwarded-For`. Un client ne peut donc pas inventer son IP pour contourner la limitation de débit (A02, A07).
 - **Connexion admin** : 5 essais par minute et par IP, plus un **verrou global** (20 échecs en 15 minutes, toutes IP confondues, entraînent 15 minutes de verrou, erreur `429 ADMIN_VERROUILLE`). Chaque échec est journalisé avec l'IP (A07, A09). Attention : un attaquant peut volontairement déclencher ce verrou. Les sessions déjà ouvertes ne sont pas affectées.

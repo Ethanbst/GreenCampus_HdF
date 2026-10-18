@@ -119,7 +119,7 @@ export async function changerActivationDefi(prisma: PrismaClient, id: number, ac
 // ---------- exports CSV ----------
 // Les participants n'y apparaissent que par leur identifiant aléatoire (pas de pseudo, aucune donnée personnelle).
 
-export const JEUX_EXPORT = ['participants', 'bilans', 'engagements', 'suivis', 'quotidien', 'quiz', 'stand'] as const;
+export const JEUX_EXPORT = ['participants', 'bilans', 'engagements', 'suivis', 'quotidien', 'quiz', 'stand', 'securite'] as const;
 export type JeuExport = (typeof JEUX_EXPORT)[number];
 
 export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<string> {
@@ -230,6 +230,13 @@ export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<st
       return versCsv(
         ['date', 'personnes_venues', 'vetements_recuperes', 'vetements_donnes'],
         lignes.map((j) => [versDateIso(j.date), j.personnesVenues, j.vetementsRecuperes, j.vetementsDonnes]),
+      );
+    }
+    case 'securite': {
+      const lignes = await prisma.evenementSecurite.findMany({ orderBy: { createdAt: 'asc' } });
+      return versCsv(
+        ['date', 'type', 'niveau', 'ip', 'details'],
+        lignes.map((e) => [e.createdAt, e.type, e.niveau, e.ip, e.details ? JSON.stringify(e.details) : '']),
       );
     }
   }

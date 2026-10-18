@@ -29,6 +29,7 @@ import auth from './plugins/auth.js';
 import ngc from './plugins/ngc.js';
 import prisma from './plugins/prisma.js';
 import relances from './plugins/relances.js';
+import securite from './plugins/securite.js';
 
 const DOSSIER_DEMO = fileURLToPath(new URL('../demo/', import.meta.url));
 const DOSSIER_ADMIN = fileURLToPath(new URL('../admin/', import.meta.url));
@@ -72,7 +73,11 @@ export async function buildApp(config: Config) {
   });
   await app.register(cors, { origin: config.CORS_ORIGIN.split(',').map((o) => o.trim()) });
   // Pas de limite globale : seules les routes sensibles (inscription, connexion) en déclarent une.
-  await app.register(rateLimit, { global: false });
+  // Chaque dépassement est tracé dans le journal de sécurité (OWASP A09).
+  await app.register(rateLimit, {
+    global: false,
+    onExceeded: (request) => void app.journalSecurite(request, 'TROP_DE_REQUETES', { route: request.routeOptions.url ?? request.url }),
+  });
 
   if (config.DOCS_ENABLED) {
     await app.register(swagger, {
@@ -87,6 +92,7 @@ export async function buildApp(config: Config) {
   }
 
   await app.register(prisma);
+  await app.register(securite);
   await app.register(auth, { secret: config.JWT_SECRET, ttl: config.TOKEN_TTL, ttlAdmin: config.ADMIN_SESSION_TTL });
   await app.register(ngc);
   await app.register(relances, {

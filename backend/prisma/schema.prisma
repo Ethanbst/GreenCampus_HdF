@@ -193,3 +193,16 @@ model CompteurJour {
   vetementsDonnes    Int      @default(0)
   updatedAt          DateTime @updatedAt
 }
+
+// Journal des événements de sécurité (OWASP A09). Contient des adresses IP : conservé 30 jours au plus.
+model EvenementSecurite {
+  id        String   @id @default(uuid()) @db.Uuid
+  type      String
+  niveau    String
+  ip        String?
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+}

@@ -1,6 +1,7 @@
 import { Annee } from '@prisma/client';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { ErreurApi } from '../../lib/errors.js';
 import { erreurSchema } from '../../lib/schemas.js';
 import * as service from './service.js';
 
@@ -60,8 +61,14 @@ const routes: FastifyPluginAsyncZod<Options> = async (app, opts) => {
       },
     },
     async (request) => {
-      const participant = await service.connecter(app.prisma, request.body.codeRecuperation);
-      return { participant: service.versPublic(participant), token: app.signerSession(participant.id) };
+      try {
+        const participant = await service.connecter(app.prisma, request.body.codeRecuperation);
+        return { participant: service.versPublic(participant), token: app.signerSession(participant.id) };
+      } catch (e) {
+        if (e instanceof ErreurApi && e.code === 'CODE_INVALIDE') await app.journalSecurite(request, 'CODE_INVALIDE');
+        if (e instanceof ErreurApi && e.code === 'COMPTE_BLOQUE') await app.journalSecurite(request, 'COMPTE_BLOQUE_TENTATIVE');
+        throw e;
+      }
     },
   );
 

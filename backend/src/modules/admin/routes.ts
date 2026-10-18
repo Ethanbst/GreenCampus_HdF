@@ -8,6 +8,7 @@ import { erreurSchema } from '../../lib/schemas.js';
 import * as compteurs from './compteurs.js';
 import * as moderation from './moderation.js';
 import * as service from './service.js';
+import * as securite from '../securite/service.js';
 
 // Comparaison à temps constant (sur des empreintes de même longueur).
 function memeMotDePasse(saisi: string, attendu: string) {
@@ -74,7 +75,7 @@ const statsSchema = z.object({
   ),
 });
 
-const securite = [{ bearerAuth: [] }];
+const securiteOpenapi = [{ bearerAuth: [] }];
 
 // Au-delà de 20 mots de passe faux en 15 minutes (toutes IP confondues), la connexion admin est verrouillée 15 minutes.
 export const VERROU_ADMIN = { seuil: 20, fenetreMs: 15 * 60_000, dureeMs: 15 * 60_000 };
@@ -100,10 +101,14 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
       }
       if (!memeMotDePasse(request.body.motDePasse, opts.motDePasse)) {
         const recents = verrou.echec();
-        request.log.warn({ ip: request.ip, echecsRecents: recents, verrouille: verrou.estVerrouille() }, 'Échec de connexion admin');
+        await app.journalSecurite(request, 'ADMIN_ECHEC_CONNEXION', { nom: request.body.nom });
+        if (verrou.estVerrouille()) {
+          await app.journalSecurite(request, 'ADMIN_VERROUILLE', { dureeMinutes: verrou.minutesRestantes() });
+        }
+        request.log.warn({ ip: request.ip, echecsRecents: recents }, 'Échec de connexion admin');
         throw new ErreurApi(401, 'MOT_DE_PASSE_INVALIDE', 'Mot de passe incorrect.');
       }
-      request.log.info({ ip: request.ip, nom: request.body.nom }, 'Connexion admin réussie');
+      await app.journalSecurite(request, 'ADMIN_CONNEXION', { nom: request.body.nom });
       return { token: app.signerSessionAdmin(request.body.nom) };
     },
   );
@@ -119,7 +124,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Statistiques détaillées (activité quotidienne, défis, réponses au suivi)',
-          security: securite,
+          security: securiteOpenapi,
           response: { 200: statsSchema, 401: erreurSchema, 403: erreurSchema },
         },
       },
@@ -132,7 +137,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Activer ou désactiver un défi (un défi désactivé n’est plus proposé)',
-          security: securite,
+          security: securiteOpenapi,
           params: z.object({ id: z.coerce.number().int().positive() }),
           body: z.object({ actif: z.boolean() }),
           response: { 204: z.null(), 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
@@ -176,7 +181,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Liste des participants avec leur activité et les alertes de comportement suspect',
-          security: securite,
+          security: securiteOpenapi,
           querystring: z.object({
             recherche: z.string().trim().max(40).optional(),
             filtre: z.enum(['tous', 'suspects', 'exclus', 'bloques']).default('tous'),
@@ -200,7 +205,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Fiche détaillée d’un participant (bilans, défis, suivis, alertes)',
-          security: securite,
+          security: securiteOpenapi,
           params: idParticipant,
           response: {
             200: resumeSchema.extend({
@@ -246,7 +251,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
           description:
             'exclu : le compte ne compte plus dans le tableau de bord ni le classement (ses données sont conservées). ' +
             'bloque : le compte ne peut plus se connecter ni rien faire.',
-          security: securite,
+          security: securiteOpenapi,
           params: idParticipant,
           body: z
             .object({ exclu: z.boolean(), bloque: z.boolean() })
@@ -267,7 +272,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Supprimer définitivement un participant et toutes ses données',
-          security: securite,
+          security: securiteOpenapi,
           params: idParticipant,
           body: motifSchema,
           response: { 204: z.null(), 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
@@ -285,7 +290,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Annuler un défi (par exemple une validation frauduleuse)',
-          security: securite,
+          security: securiteOpenapi,
           params: z.object({ id: z.uuid() }),
           body: motifSchema,
           response: { 204: z.null(), 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
@@ -303,7 +308,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Journal des 200 dernières actions de l’équipe',
-          security: securite,
+          security: securiteOpenapi,
           response: {
             200: z.array(
               z.object({
@@ -339,7 +344,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Historique des compteurs du stand, du plus récent au plus ancien',
-          security: securite,
+          security: securiteOpenapi,
           response: { 200: z.array(compteurSchema), 401: erreurSchema, 403: erreurSchema },
         },
       },
@@ -352,7 +357,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Compteurs d’une journée (0 pour chaque champ si rien n’a encore été saisi)',
-          security: securite,
+          security: securiteOpenapi,
           params: dateParam,
           response: { 200: compteurSchema, 401: erreurSchema, 403: erreurSchema },
         },
@@ -366,7 +371,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Incrémenter (+1) ou décrémenter (-1) un compteur de la journée',
-          security: securite,
+          security: securiteOpenapi,
           params: dateParam,
           body: z.object({ champ: champSchema, delta: z.union([z.literal(1), z.literal(-1)]) }),
           response: { 200: compteurSchema, 401: erreurSchema, 403: erreurSchema },
@@ -381,13 +386,53 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         schema: {
           tags: ['Administration'],
           summary: 'Saisir directement le total d’un compteur (ex. stock de départ du matin)',
-          security: securite,
+          security: securiteOpenapi,
           params: dateParam,
           body: z.object({ champ: champSchema, valeur: z.number().int().min(0).max(100000) }),
           response: { 200: compteurSchema, 401: erreurSchema, 403: erreurSchema },
         },
       },
       async (request) => compteurs.definir(app.prisma, request.params.date, request.body.champ, request.body.valeur),
+    );
+
+    // ---------- Journal de sécurité (OWASP A09) ----------
+
+    prive.get(
+      '/securite',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Journal des événements de sécurité, alertes actives et compteurs sur 24 h',
+          description: `Événements conservés ${securite.CONSERVATION_JOURS} jours. Une alerte est active quand un type d’événement dépasse son seuil sur la dernière heure.`,
+          security: securiteOpenapi,
+          querystring: z.object({
+            type: z.enum(Object.keys(securite.TYPES_EVENEMENT) as [securite.TypeEvenement, ...securite.TypeEvenement[]]).optional(),
+            page: z.coerce.number().int().min(1).default(1),
+            parPage: z.coerce.number().int().min(1).max(200).default(50),
+          }),
+          response: {
+            200: z.object({
+              alertes: z.array(z.object({ type: z.string(), nombre: z.number().int(), message: z.string() })),
+              dernieres24h: z.array(z.object({ type: z.string(), niveau: z.string(), nombre: z.number().int() })),
+              total: z.number().int(),
+              page: z.number().int(),
+              parPage: z.number().int(),
+              evenements: z.array(
+                z.object({
+                  type: z.string(),
+                  niveau: z.string(),
+                  ip: z.string().nullable(),
+                  details: z.record(z.string(), z.unknown()).nullable(),
+                  createdAt: z.iso.datetime(),
+                }),
+              ),
+            }),
+            401: erreurSchema,
+            403: erreurSchema,
+          },
+        },
+      },
+      async (request) => securite.tableau(app.prisma, request.query),
     );
 
     prive.get(
@@ -399,7 +444,7 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
           description:
             'Jeux : participants, bilans, engagements, suivis, quotidien, quiz. ' +
             'Les participants n’y figurent que par leur identifiant aléatoire (ni pseudo, ni code).',
-          security: securite,
+          security: securiteOpenapi,
           params: z.object({ jeu: z.enum(service.JEUX_EXPORT) }),
         },
       },
