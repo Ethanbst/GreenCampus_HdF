@@ -9,7 +9,8 @@ const EXPORTS = [
   { jeu: 'suivis', titre: 'Questionnaires de suivi', aide: 'Réponses J+7 et J+14, une colonne par question.' },
   { jeu: 'participants', titre: 'Participants', aide: 'Filière, année, date d’inscription et nombre de bilans, défis et suivis.' },
   { jeu: 'quiz', titre: 'Quiz IA', aide: 'Une réponse par ligne : partie (anonyme), question, choix, bonne ou mauvaise réponse.' },
-  { jeu: 'stand', titre: 'Compteurs du jour J', aide: 'Un jour d’événement par ligne : personnes venues, vêtements récupérés et donnés.' },
+  { jeu: 'stand', titre: 'Personnes venues (jour J)', aide: 'Un jour d’événement par ligne : nombre de personnes venues.' },
+  { jeu: 'vetements', titre: 'Vêtements récoltés et donnés', aide: 'Une ligne par jour/type/matière : quantités, poids moyen et facteur d’émission utilisés.' },
   { jeu: 'securite', titre: 'Journal de sécurité', aide: 'Événements de sécurité des 30 derniers jours (contient des adresses IP : ne pas diffuser).' },
 ];
 
@@ -248,13 +249,8 @@ async function afficherTableau(zone) {
   );
 }
 
-// ---------- Jour J : compteurs du stand ----------
+// ---------- Jour J : personnes venues ----------
 
-const COMPTEURS = [
-  ['personnesVenues', 'Personnes venues'],
-  ['vetementsRecuperes', 'Vêtements récupérés'],
-  ['vetementsDonnes', 'Vêtements donnés'],
-];
 let standDate = new Date().toISOString().slice(0, 10);
 
 async function afficherStand(zone) {
@@ -271,7 +267,7 @@ async function afficherStand(zone) {
 
   remplir(
     zone,
-    el('h2', {}, 'Jour J — compteurs du stand'),
+    el('h2', {}, 'Jour J — personnes venues'),
     el(
       'div',
       { class: 'carte' },
@@ -285,36 +281,276 @@ async function afficherStand(zone) {
     ),
     el(
       'div',
-      { class: 'chiffres' },
-      COMPTEURS.map(([champ, titre]) =>
-        el(
-          'div',
-          { class: 'carte' },
-          el('h3', {}, titre),
-          el('div', { class: 'gros-chiffre' }, c[champ]),
-          el(
-            'div',
-            { class: 'actions' },
-            el('button', {
-              class: 'secondaire',
-              disabled: c[champ] <= 0,
-              onclick: () => agir(() => api('POST', `/compteurs/${standDate}/incrementer`, { champ, delta: -1 })),
-            }, '−1'),
-            el('button', { onclick: () => agir(() => api('POST', `/compteurs/${standDate}/incrementer`, { champ, delta: 1 })) }, '+1'),
-            el('button', {
-              class: 'secondaire',
-              onclick: () => {
-                const saisie = prompt(`Nouveau total pour « ${titre} » :`, String(c[champ]));
-                if (saisie === null) return;
-                const valeur = Number(saisie);
-                if (!Number.isInteger(valeur) || valeur < 0) return alert('Nombre entier positif attendu.');
-                agir(() => api('PATCH', `/compteurs/${standDate}`, { champ, valeur }));
-              },
-            }, 'Modifier le total'),
-          ),
-        ),
+      { class: 'carte' },
+      el('h3', {}, 'Personnes venues'),
+      el('div', { class: 'gros-chiffre' }, c.personnesVenues),
+      el(
+        'div',
+        { class: 'actions' },
+        el('button', {
+          class: 'secondaire',
+          disabled: c.personnesVenues <= 0,
+          onclick: () => agir(() => api('POST', `/compteurs/${standDate}/incrementer`, { delta: -1 })),
+        }, '−1'),
+        el('button', { onclick: () => agir(() => api('POST', `/compteurs/${standDate}/incrementer`, { delta: 1 })) }, '+1'),
+        el('button', {
+          class: 'secondaire',
+          onclick: () => {
+            const saisie = prompt('Nouveau total de personnes venues :', String(c.personnesVenues));
+            if (saisie === null) return;
+            const valeur = Number(saisie);
+            if (!Number.isInteger(valeur) || valeur < 0) return alert('Nombre entier positif attendu.');
+            agir(() => api('PATCH', `/compteurs/${standDate}`, { valeur }));
+          },
+        }, 'Modifier le total'),
       ),
     ),
+  );
+}
+
+// ---------- Vêtements (récolte et don, par type et matière) ----------
+
+let vetementsDate = new Date().toISOString().slice(0, 10);
+let typeEnEdition = null;
+let matiereEnEdition = null;
+
+function bandeauBilanVetements(b) {
+  return el(
+    'div',
+    { class: 'carte' },
+    el('h3', {}, 'Bilan CO2 (cumulé depuis le début de la collecte)'),
+    b.donneesIncompletes
+      ? el('div', { class: 'alerte attention' }, 'Certains types ou matières utilisés n’ont pas encore de poids moyen ou de facteur d’émission renseigné ci-dessous : ce bilan est donc sous-estimé.')
+      : null,
+    el(
+      'div',
+      { class: 'chiffres' },
+      [
+        [kg(b.poidsRecupereKg), 'récupérés (kg)'],
+        [kg(b.poidsDonneKg), 'donnés (kg)'],
+        [kg(b.co2EviteRecupereKg), 'CO2 évité — récolte'],
+        [kg(b.co2EviteDonneKg), 'CO2 évité — don'],
+      ].map(([v, t]) => el('div', { class: 'carte' }, el('div', { class: 'gros-chiffre' }, v), el('small', {}, t))),
+    ),
+    b.parMatiere.length
+      ? el(
+          'table',
+          {},
+          el('thead', {}, el('tr', {}, ['Matière', 'kg récupérés', 'kg donnés', 'CO2 évité'].map((t, i) => el('th', { class: i ? 'nombre' : null }, t)))),
+          el('tbody', {}, b.parMatiere.map((m) => el('tr', {},
+            el('td', {}, m.matiere), el('td', { class: 'nombre' }, kg(m.kgRecupere)), el('td', { class: 'nombre' }, kg(m.kgDonne)), el('td', { class: 'nombre' }, kg(m.co2EviteKg)),
+          ))),
+        )
+      : el('p', { class: 'aide' }, 'Aucune quantité enregistrée pour le moment.'),
+  );
+}
+
+function formulaireSaisieQuantite(zone, typesActifs, matieresActives, agir) {
+  if (!typesActifs.length || !matieresActives.length) {
+    return el('div', { class: 'carte' }, el('p', { class: 'aide' }, 'Crée au moins un type et une matière actifs ci-dessous avant de pouvoir saisir des quantités.'));
+  }
+  return el(
+    'form',
+    {
+      class: 'carte',
+      onsubmit: (ev) => {
+        ev.preventDefault();
+        const donnees = new FormData(ev.target);
+        const typeId = Number(donnees.get('typeId'));
+        const matiereId = Number(donnees.get('matiereId'));
+        const sens = donnees.get('sens');
+        const quantite = Number(donnees.get('quantite'));
+        if (!quantite || quantite <= 0) return alert('Quantité positive attendue.');
+        agir(() => api('POST', `/vetements/quantites/${vetementsDate}/incrementer`, { typeId, matiereId, sens, delta: quantite }));
+      },
+    },
+    el('h3', {}, 'Ajouter une quantité'),
+    el(
+      'div',
+      { class: 'grille' },
+      el('div', {}, el('label', {}, 'Type'), el('select', { name: 'typeId' }, typesActifs.map((t) => el('option', { value: t.id }, t.nom)))),
+      el('div', {}, el('label', {}, 'Matière'), el('select', { name: 'matiereId' }, matieresActives.map((m) => el('option', { value: m.id }, m.nom)))),
+      el('div', {}, el('label', {}, 'Sens'), el('select', { name: 'sens' }, el('option', { value: 'recuperes' }, 'Récupéré (récolte)'), el('option', { value: 'donnes' }, 'Donné (don)'))),
+      el('div', {}, el('label', {}, 'Quantité'), el('input', { type: 'number', name: 'quantite', min: 1, step: 1, required: true })),
+    ),
+    el('div', { class: 'actions' }, el('button', {}, 'Ajouter')),
+  );
+}
+
+function tableQuantitesJour(quantites, agir) {
+  if (!quantites.length) return el('p', { class: 'aide' }, 'Rien de saisi pour cette journée.');
+  return el(
+    'table',
+    {},
+    el('thead', {}, el('tr', {}, ['Type', 'Matière', 'Récupérés', 'Donnés', ''].map((t, i) => el('th', { class: i === 2 || i === 3 ? 'nombre' : null }, t)))),
+    el('tbody', {}, quantites.map((q) => el('tr', {},
+      el('td', {}, q.type),
+      el('td', {}, q.matiere),
+      el('td', { class: 'nombre' }, q.recuperes),
+      el('td', { class: 'nombre' }, q.donnes),
+      el('td', {}, el('button', {
+        class: 'secondaire',
+        onclick: () => {
+          const sens = confirm('Corriger la quantité récupérée ? (Annuler pour corriger la quantité donnée)') ? 'recuperes' : 'donnes';
+          const actuel = sens === 'recuperes' ? q.recuperes : q.donnes;
+          const saisie = prompt(`Nouvelle quantité ${sens === 'recuperes' ? 'récupérée' : 'donnée'} pour « ${q.type} / ${q.matiere} » :`, String(actuel));
+          if (saisie === null) return;
+          const valeur = Number(saisie);
+          if (!Number.isInteger(valeur) || valeur < 0) return alert('Nombre entier positif attendu.');
+          agir(() => api('PATCH', `/vetements/quantites/${vetementsDate}`, { typeId: q.typeId, matiereId: q.matiereId, sens, valeur }));
+        },
+      }, 'Corriger')),
+    ))),
+  );
+}
+
+function formulaireType(edition, agir) {
+  return el(
+    'form',
+    {
+      class: 'carte',
+      onsubmit: (ev) => {
+        ev.preventDefault();
+        const donnees = new FormData(ev.target);
+        const corps = { nom: donnees.get('nom').trim(), poidsMoyenGrammes: donnees.get('poids') ? Number(donnees.get('poids')) : null };
+        agir(async () => {
+          if (edition) await api('PATCH', `/vetements/types/${edition.id}`, corps);
+          else await api('POST', '/vetements/types', corps);
+          typeEnEdition = null;
+        });
+      },
+    },
+    el('h3', {}, edition ? `Modifier « ${edition.nom} »` : 'Nouveau type de vêtement'),
+    el('label', {}, 'Nom'),
+    el('input', { name: 'nom', required: true, maxlength: 100, value: edition?.nom ?? '' }),
+    el('label', {}, 'Poids moyen (grammes, facultatif pour l’instant)'),
+    el('input', { type: 'number', name: 'poids', min: 1, max: 20000, value: edition?.poidsMoyenGrammes ?? '' }),
+    el('div', { class: 'actions' },
+      el('button', {}, edition ? 'Enregistrer' : 'Créer'),
+      edition ? el('button', { type: 'button', class: 'secondaire', onclick: () => { typeEnEdition = null; agir(async () => {}); } }, 'Annuler') : null,
+    ),
+  );
+}
+
+function formulaireMatiere(edition, agir) {
+  return el(
+    'form',
+    {
+      class: 'carte',
+      onsubmit: (ev) => {
+        ev.preventDefault();
+        const donnees = new FormData(ev.target);
+        const corps = {
+          nom: donnees.get('nom').trim(),
+          facteurEmissionKgCo2ParKg: donnees.get('facteur') ? Number(donnees.get('facteur')) : null,
+          source: donnees.get('source').trim() || null,
+        };
+        agir(async () => {
+          if (edition) await api('PATCH', `/vetements/matieres/${edition.id}`, corps);
+          else await api('POST', '/vetements/matieres', corps);
+          matiereEnEdition = null;
+        });
+      },
+    },
+    el('h3', {}, edition ? `Modifier « ${edition.nom} »` : 'Nouvelle matière'),
+    el('label', {}, 'Nom'),
+    el('input', { name: 'nom', required: true, maxlength: 100, value: edition?.nom ?? '' }),
+    el('label', {}, 'Facteur d’émission (kg CO2e par kg de matière, facultatif pour l’instant)'),
+    el('input', { type: 'number', name: 'facteur', min: 0, step: 0.1, max: 1000, value: edition?.facteurEmissionKgCo2ParKg ?? '' }),
+    el('label', {}, 'Source du chiffre (ex. « ADEME Base Empreinte, 2024 »)'),
+    el('input', { name: 'source', maxlength: 300, value: edition?.source ?? '' }),
+    el('div', { class: 'actions' },
+      el('button', {}, edition ? 'Enregistrer' : 'Créer'),
+      edition ? el('button', { type: 'button', class: 'secondaire', onclick: () => { matiereEnEdition = null; agir(async () => {}); } }, 'Annuler') : null,
+    ),
+  );
+}
+
+function tableCategories(lignes, colonneValeur, edition, onEditer, onSupprimer, onActif) {
+  return el(
+    'table',
+    {},
+    el('thead', {}, el('tr', {}, ['Nom', colonneValeur.titre, 'Actif', ''].map((t) => el('th', {}, t)))),
+    el('tbody', {}, lignes.map((l) => el('tr', {},
+      el('td', {}, l.nom),
+      el('td', {}, colonneValeur.texte(l)),
+      el('td', {}, el('input', {
+        type: 'checkbox',
+        checked: l.actif,
+        'aria-label': `Activer ${l.nom}`,
+        onchange: async (ev) => {
+          try {
+            await onActif(l, ev.target.checked);
+          } catch (e) {
+            ev.target.checked = !ev.target.checked;
+            alert(e.message);
+          }
+        },
+      })),
+      el('td', { class: 'actions' },
+        el('button', { class: 'secondaire', onclick: () => onEditer(l) }, 'Modifier'),
+        el('button', { class: 'danger', onclick: () => onSupprimer(l) }, 'Supprimer'),
+      ),
+    ))),
+  );
+}
+
+async function afficherVetements(zone) {
+  const [bilanData, types, matieres, quantites] = await Promise.all([
+    api('GET', '/vetements/bilan').then((r) => r.json()),
+    api('GET', '/vetements/types').then((r) => r.json()),
+    api('GET', '/vetements/matieres').then((r) => r.json()),
+    api('GET', `/vetements/quantites/${vetementsDate}`).then((r) => r.json()),
+  ]);
+
+  const agir = async (promesse) => {
+    try {
+      await promesse();
+      await afficherVetements(zone);
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+
+  const supprimer = (jeu, libelle) => (l) => {
+    if (!confirm(`Supprimer « ${l.nom} » ?`)) return;
+    agir(() => api('DELETE', `/vetements/${jeu}/${l.id}`));
+  };
+
+  remplir(
+    zone,
+    el('h2', {}, 'Vêtements — récolte et don'),
+    bandeauBilanVetements(bilanData),
+
+    el('h3', {}, 'Saisie du jour'),
+    el('div', { class: 'carte' },
+      el('label', {}, 'Journée'),
+      el('input', { type: 'date', value: vetementsDate, max: new Date().toISOString().slice(0, 10), onchange: (ev) => { vetementsDate = ev.target.value; afficherVetements(zone); } }),
+    ),
+    formulaireSaisieQuantite(zone, types.filter((t) => t.actif), matieres.filter((m) => m.actif), agir),
+    el('div', { class: 'carte' }, tableQuantitesJour(quantites, agir)),
+
+    el('h3', {}, 'Types de vêtements'),
+    formulaireType(typeEnEdition ? types.find((t) => t.id === typeEnEdition) : null, agir),
+    el('div', { class: 'carte' }, tableCategories(
+      types,
+      { titre: 'Poids moyen', texte: (t) => (t.poidsMoyenGrammes == null ? '—' : `${t.poidsMoyenGrammes} g`) },
+      typeEnEdition,
+      (t) => { typeEnEdition = t.id; afficherVetements(zone); },
+      supprimer('types', 'type'),
+      (t, actif) => api('PATCH', `/vetements/types/${t.id}`, { actif }),
+    )),
+
+    el('h3', {}, 'Matières'),
+    formulaireMatiere(matiereEnEdition ? matieres.find((m) => m.id === matiereEnEdition) : null, agir),
+    el('div', { class: 'carte' }, tableCategories(
+      matieres,
+      { titre: 'Facteur (kg CO2e/kg)', texte: (m) => (m.facteurEmissionKgCo2ParKg == null ? '—' : m.facteurEmissionKgCo2ParKg) },
+      matiereEnEdition,
+      (m) => { matiereEnEdition = m.id; afficherVetements(zone); },
+      supprimer('matieres', 'matière'),
+      (m, actif) => api('PATCH', `/vetements/matieres/${m.id}`, { actif }),
+    )),
   );
 }
 
@@ -526,6 +762,7 @@ const VUES = [
   ['ensemble', 'Vue d’ensemble'],
   ['evenements', 'Évènements'],
   ['stand', 'Jour J'],
+  ['vetements', 'Vêtements'],
   ['participants', 'Participants'],
   ['journal', 'Journal'],
   ['securite', 'Sécurité'],
@@ -543,7 +780,7 @@ async function afficherApp(vue = vueCourante) {
     zone,
   );
   try {
-    await { ensemble: afficherTableau, evenements: afficherEvenements, stand: afficherStand, participants: afficherParticipants, journal: afficherJournal, securite: afficherSecurite }[vue](zone);
+    await { ensemble: afficherTableau, evenements: afficherEvenements, stand: afficherStand, vetements: afficherVetements, participants: afficherParticipants, journal: afficherJournal, securite: afficherSecurite }[vue](zone);
   } catch (e) {
     if (jeton) remplir(zone, el('div', { class: 'alerte erreur' }, e.message));
   }
