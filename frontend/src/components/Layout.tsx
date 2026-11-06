@@ -1,34 +1,43 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import styles from './Layout.module.css'
 
-const ONGLETS = [
+const ONGLETS_PARTICIPANT = [
   { to: '/bilan', label: 'Bilan' },
   { to: '/defis', label: 'Défis' },
   { to: '/suivi', label: 'Suivi' },
   { to: '/tableau-de-bord', label: 'Tableau de bord' },
 ]
 
+const ONGLETS_PUBLIC = [{ to: '/tableau-de-bord', label: 'Tableau de bord' }]
+
 export function Layout() {
   const { participant, deconnecter } = useAuth()
+  const onglets = participant ? ONGLETS_PARTICIPANT : ONGLETS_PUBLIC
 
   return (
     <div>
       <header className={styles.header}>
-        <strong className={styles.wordmark}>
+        <Link to="/" className={styles.wordmark}>
           Green<span style={{ color: 'var(--brand)' }}>Campus</span>
-        </strong>
-        {participant && (
-          <div className={styles.session}>
-            <span>{participant.pseudo}</span>
-            <button type="button" className={styles.deconnexion} onClick={deconnecter}>
-              Se déconnecter
-            </button>
-          </div>
-        )}
+        </Link>
+        <div className={styles.session}>
+          {participant ? (
+            <>
+              <span>{participant.pseudo}</span>
+              <button type="button" className={styles.deconnexion} onClick={deconnecter}>
+                Se déconnecter
+              </button>
+            </>
+          ) : (
+            <Link to="/connexion" className={styles.connexion}>
+              Se connecter
+            </Link>
+          )}
+        </div>
       </header>
       <nav className={styles.nav}>
-        {ONGLETS.map((onglet) => (
+        {onglets.map((onglet) => (
           <NavLink
             key={onglet.to}
             to={onglet.to}

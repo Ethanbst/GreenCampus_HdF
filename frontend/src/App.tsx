@@ -14,9 +14,9 @@ function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Accueil />} />
           <Route path="/connexion" element={<Connexion />} />
           <Route element={<Layout />}>
+            <Route path="/" element={<Accueil />} />
             <Route path="/tableau-de-bord" element={<TableauDeBord />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/bilan" element={<Bilan />} />

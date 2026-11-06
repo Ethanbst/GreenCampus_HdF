@@ -1,12 +1,5 @@
-.cta {
-  display: flex;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-  margin-top: var(--sp-5);
-}
-
 .evenements {
-  margin-top: var(--sp-7);
+  margin-top: var(--sp-5);
 }
 
 .liste {
