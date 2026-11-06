@@ -36,7 +36,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Tableau de bord collectif (seuil d'anonymat, classement des filières) | Fonctionnel | Tests automatiques, essai manuel |
 | Documentation interactive de l'API (Swagger / OpenAPI) | Fonctionnel | `/docs` |
 | Interface de test (`/demo/`) | Fonctionnel | Essai manuel complet |
-| Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord | En construction | Essai manuel au fil du développement ; pas de suite de tests automatisés |
+| Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord, mon compte, protection des données | En construction | Essai manuel au fil du développement (captures d'écran Playwright) ; pas de suite de tests automatisés |
 | Image Docker de production | Écrite, compilation vérifiée | À faire : image pas encore construite ni déployée |
 | Interface d'administration `/admin/` (statistiques, activation des défis, 6 exports CSV) | Fonctionnel | Tests automatiques, essai manuel |
 | Modération : liste et fiche des participants, alertes de triche, exclusion des statistiques, blocage, suppression, annulation de défis, journal des actions | Fonctionnel | Tests automatiques, essai manuel |
@@ -214,12 +214,13 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 ## 4. Ce que le front doit faire
 
 > **État réel (2026-11-06)** : `frontend/` (React) couvre déjà Accueil (page d'accueil publique,
-> évènements), Connexion (inscription/reconnexion), Bilan, Défis, Suivi et Tableau de bord.
+> évènements), Connexion (inscription/reconnexion), Bilan, Défis, Suivi, Tableau de bord, Mon
+> compte (modifier filière/année, suppression RGPD) et Protection des données (`/confidentialite`).
 > Restent à construire : QR code sur le code de récupération (section « Compte et session »),
 > filtrage des sous-questions « applicables » et estimation en direct avec `publicodes` côté
 > client (section « Bilan carbone »), page « IA responsable », notifications Web Push (section
-> « Suivi et notifications »), rafraîchissement automatique du tableau de bord. Détail à jour
-> dans `CLAUDE.md`.
+> « Suivi et notifications »), rafraîchissement automatique du tableau de bord, page « équipe »
+> listant les membres du projet. Détail à jour dans `CLAUDE.md`.
 
 L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-dessous (`demo/app.js`). Elle sert de référence, pas de modèle de design.
 
@@ -240,7 +241,7 @@ L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-desso
 - Stocker le jeton (par exemple dans `localStorage`) et l'envoyer dans `Authorization: Bearer …`.
 - Sur une erreur `401 SESSION_INVALIDE` : effacer le jeton et proposer la reconnexion par code.
 - Sur une erreur `403 COMPTE_BLOQUE` : afficher le message renvoyé (compte suspendu par l'équipe) et ne pas proposer de reconnexion.
-- La case de consentement est obligatoire (`consentement: true`). Lier une page de mentions RGPD (voir [section 7](#7-sécurité-et-rgpd)).
+- La case de consentement est obligatoire (`consentement: true`), liée à la page `/confidentialite` (voir [section 7](#7-sécurité-et-rgpd)).
 
 ### Bilan carbone : point important
 - `GET /api/bilans/questions-stand` donne la liste, les textes, les types (`nombre`, `choix`, `oui-non`), les unités et les libellés des choix.
@@ -476,7 +477,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 - En-têtes de sécurité (Helmet), CORS limité au front.
 - Un participant ne peut ni voir ni modifier les engagements d'un autre (404 identique dans les deux cas).
 
-**RGPD** (à reprendre dans la page de mentions du front)
+**RGPD** (repris dans la page `/confidentialite` du front, `frontend/src/pages/ProtectionDonnees.tsx`)
 - **Données collectées** : pseudo et code générés, filière, année, réponses au bilan et au suivi, défis. **Aucune donnée personnelle** : ni nom, ni email, ni téléphone. Le suivi n'a pas de champ de texte libre.
 - **Finalité** : sensibilisation et mesure de l'impact de l'action GreenCampus (module UPHF).
 - **Droits** : consultation (`GET /api/me`), modification (`PATCH /api/me`) et effacement immédiat (`DELETE /api/me`).

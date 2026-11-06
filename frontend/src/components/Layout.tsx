@@ -55,6 +55,9 @@ export function Layout() {
         ))}
       </nav>
       <Outlet />
+      <footer className={styles.footer}>
+        <Link to="/confidentialite">Protection des données</Link>
+      </footer>
     </div>
   )
 }

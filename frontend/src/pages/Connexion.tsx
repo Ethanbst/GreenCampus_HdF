@@ -158,7 +158,14 @@ export function Connexion() {
 
             <label className={styles.consentement}>
               <input type="checkbox" name="consentement" required />
-              J'accepte que mes réponses anonymes servent aux statistiques collectives du campus.
+              <span>
+                J'accepte que mes réponses anonymes servent aux statistiques collectives du
+                campus (voir la{' '}
+                <Link to="/confidentialite" target="_blank" rel="noopener noreferrer">
+                  protection des données
+                </Link>
+                ).
+              </span>
             </label>
 
             <Button type="submit" disabled={enCours}>
