@@ -1,39 +1,80 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 
-const booleen = (defaut: 'true' | 'false') =>
-  z
-    .enum(['true', 'false'])
-    .default(defaut)
-    .transform((v) => v === 'true');
+// Booléen d'environnement facultatif : sa valeur par défaut dépend de l'environnement (voir plus bas).
+const booleenFacultatif = z
+  .enum(['true', 'false'])
+  .optional()
+  .transform((v) => (v === undefined ? undefined : v === 'true'));
 
-const schema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  HOST: z.string().default('0.0.0.0'),
-  PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().url(),
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET doit faire au moins 32 caractères'),
-  // Durée de validité d'une session (format @fastify/jwt : "60d", "12h"...).
-  TOKEN_TTL: z.string().default('60d'),
-  CORS_ORIGIN: z.string().default('http://localhost:5173'),
-  // Le campus sort souvent par une seule IP publique : limites volontairement larges.
-  RATE_LIMIT_INSCRIPTION_PAR_MIN: z.coerce.number().int().positive().default(60),
-  RATE_LIMIT_CONNEXION_PAR_MIN: z.coerce.number().int().positive().default(20),
-  DOCS_ENABLED: booleen('true'),
-  DEMO_ENABLED: booleen('true'),
-  SEUIL_ANONYMAT: z.coerce.number().int().min(1).default(5),
-  // Mot de passe de l'équipe pour /admin/ (vide = administration désactivée).
-  ADMIN_MOT_DE_PASSE: z
-    .string()
-    .default('')
-    .refine((v) => v === '' || v.length >= 12, 'ADMIN_MOT_DE_PASSE doit faire au moins 12 caractères'),
-  ADMIN_SESSION_TTL: z.string().default('12h'),
-  TABLEAU_CACHE_SECONDES: z.coerce.number().min(0).default(10),
-  VAPID_PUBLIC_KEY: z.string().default(''),
-  VAPID_PRIVATE_KEY: z.string().default(''),
-  VAPID_SUJET: z.string().default('mailto:contact@example.org'),
-  RELANCE_INTERVALLE_MIN: z.coerce.number().positive().default(60),
-});
+// Valeurs d'exemple de .env.example : refusées en production (OWASP A02, mauvaise configuration).
+const SECRETS_EXEMPLE = ['a-remplacer-par-un-secret-de-plus-de-32-caracteres'];
+const MOT_DE_PASSE_ADMIN_MIN_PRODUCTION = 16;
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    HOST: z.string().default('0.0.0.0'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    DATABASE_URL: z.string().url(),
+    JWT_SECRET: z.string().min(32, 'JWT_SECRET doit faire au moins 32 caractères'),
+    // Durée de validité d'une session (format @fastify/jwt : "60d", "12h"...).
+    TOKEN_TTL: z.string().default('60d'),
+    CORS_ORIGIN: z.string().default('http://localhost:5173'),
+    // Nombre de reverse proxys devant l'API (Caddy = 1). L'IP du client est lue dans X-Forwarded-For
+    // en ne faisant confiance qu'à ces proxys : sinon un client pourrait inventer son IP et contourner
+    // la limitation de débit. Par défaut : 1 en production, 0 (aucun proxy) ailleurs.
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).optional(),
+    // Le campus sort souvent par une seule IP publique : limites volontairement larges.
+    RATE_LIMIT_INSCRIPTION_PAR_MIN: z.coerce.number().int().positive().default(60),
+    RATE_LIMIT_CONNEXION_PAR_MIN: z.coerce.number().int().positive().default(20),
+    // Par défaut : activés en développement, désactivés en production.
+    DOCS_ENABLED: booleenFacultatif,
+    DEMO_ENABLED: booleenFacultatif,
+    SEUIL_ANONYMAT: z.coerce.number().int().min(1).default(5),
+    // Mot de passe de l'équipe pour /admin/ (vide = administration désactivée).
+    ADMIN_MOT_DE_PASSE: z
+      .string()
+      .default('')
+      .refine((v) => v === '' || v.length >= 12, 'ADMIN_MOT_DE_PASSE doit faire au moins 12 caractères'),
+    ADMIN_SESSION_TTL: z.string().default('12h'),
+    TABLEAU_CACHE_SECONDES: z.coerce.number().min(0).default(10),
+    VAPID_PUBLIC_KEY: z.string().default(''),
+    VAPID_PRIVATE_KEY: z.string().default(''),
+    VAPID_SUJET: z.string().default('mailto:contact@example.org'),
+    RELANCE_INTERVALLE_MIN: z.coerce.number().positive().default(60),
+  })
+  .superRefine((c, ctx) => {
+    const origines = c.CORS_ORIGIN.split(',').map((o) => o.trim());
+    if (origines.includes('*')) {
+      ctx.addIssue({ code: 'custom', path: ['CORS_ORIGIN'], message: 'CORS_ORIGIN ne doit pas contenir « * » : lister les origines autorisées.' });
+    }
+    if (c.NODE_ENV !== 'production') return;
+
+    // Garde-fous de production : mieux vaut refuser de démarrer que tourner avec une configuration faible.
+    if (SECRETS_EXEMPLE.includes(c.JWT_SECRET) || /remplacer|exemple|changeme/i.test(c.JWT_SECRET)) {
+      ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET est la valeur d’exemple : générer un vrai secret.' });
+    }
+    if (c.ADMIN_MOT_DE_PASSE && c.ADMIN_MOT_DE_PASSE.length < MOT_DE_PASSE_ADMIN_MIN_PRODUCTION) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ADMIN_MOT_DE_PASSE'],
+        message: `En production, ADMIN_MOT_DE_PASSE doit faire au moins ${MOT_DE_PASSE_ADMIN_MIN_PRODUCTION} caractères.`,
+      });
+    }
+    if (origines.some((o) => !o.startsWith('https://'))) {
+      ctx.addIssue({ code: 'custom', path: ['CORS_ORIGIN'], message: 'En production, les origines CORS doivent être en https://.' });
+    }
+  })
+  .transform((c) => {
+    const production = c.NODE_ENV === 'production';
+    return {
+      ...c,
+      TRUST_PROXY: c.TRUST_PROXY ?? (production ? 1 : 0),
+      DOCS_ENABLED: c.DOCS_ENABLED ?? !production,
+      DEMO_ENABLED: c.DEMO_ENABLED ?? !production,
+    };
+  });
 
 export type Config = z.infer<typeof schema>;
 

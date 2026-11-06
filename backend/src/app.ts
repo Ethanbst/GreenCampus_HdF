@@ -29,6 +29,7 @@ import auth from './plugins/auth.js';
 import ngc from './plugins/ngc.js';
 import prisma from './plugins/prisma.js';
 import relances from './plugins/relances.js';
+import securite from './plugins/securite.js';
 
 const DOSSIER_DEMO = fileURLToPath(new URL('../demo/', import.meta.url));
 const DOSSIER_ADMIN = fileURLToPath(new URL('../admin/', import.meta.url));
@@ -36,18 +37,47 @@ const DOSSIER_ADMIN = fileURLToPath(new URL('../admin/', import.meta.url));
 export async function buildApp(config: Config) {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: config.NODE_ENV === 'production' ? 'info' : 'debug' },
-    // Derrière le reverse proxy (Caddy), pour que la limitation par IP voie la vraie adresse.
-    trustProxy: config.NODE_ENV === 'production',
+    // Ne fait confiance qu'au nombre déclaré de reverse proxys (Caddy = 1) pour lire l'IP du client :
+    // avec « true », un client pourrait inventer son IP dans X-Forwarded-For et contourner la limitation de débit.
+    trustProxy: config.TRUST_PROXY > 0 ? (_adresse: string, saut: number) => saut < config.TRUST_PROXY : false,
+    // Aucune requête légitime ne dépasse quelques dizaines de Ko (un bilan complet fait moins de 30 Ko).
+    bodyLimit: 256 * 1024,
   }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   installerGestionErreurs(app);
 
-  await app.register(helmet, { contentSecurityPolicy: false });
+  // Politique de sécurité du contenu (CSP) : uniquement des ressources servies par l'application elle-même,
+  // aucun script ou style en ligne, pas d'intégration dans une iframe tierce (OWASP A02 et A05, XSS).
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:'],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        workerSrc: ["'self'"],
+        manifestSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+        // En local (http://localhost), forcer HTTPS casserait le chargement des ressources.
+        upgradeInsecureRequests: config.NODE_ENV === 'production' ? [] : null,
+      },
+    },
+  });
   await app.register(cors, { origin: config.CORS_ORIGIN.split(',').map((o) => o.trim()) });
   // Pas de limite globale : seules les routes sensibles (inscription, connexion) en déclarent une.
-  await app.register(rateLimit, { global: false });
+  // Chaque dépassement est tracé dans le journal de sécurité (OWASP A09).
+  await app.register(rateLimit, {
+    global: false,
+    onExceeded: (request) => void app.journalSecurite(request, 'TROP_DE_REQUETES', { route: request.routeOptions.url ?? request.url }),
+  });
 
   if (config.DOCS_ENABLED) {
     await app.register(swagger, {
@@ -57,10 +87,12 @@ export async function buildApp(config: Config) {
       },
       transform: jsonSchemaTransform,
     });
-    await app.register(swaggerUi, { routePrefix: '/docs' });
+    // staticCSP : Swagger UI fournit sa propre CSP compatible avec ses scripts (développement uniquement par défaut).
+    await app.register(swaggerUi, { routePrefix: '/docs', staticCSP: true });
   }
 
   await app.register(prisma);
+  await app.register(securite);
   await app.register(auth, { secret: config.JWT_SECRET, ttl: config.TOKEN_TTL, ttlAdmin: config.ADMIN_SESSION_TTL });
   await app.register(ngc);
   await app.register(relances, {
@@ -70,7 +102,19 @@ export async function buildApp(config: Config) {
     intervalleMin: config.RELANCE_INTERVALLE_MIN,
   });
 
-  app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));
+  // Sonde de supervision : vérifie réellement la base, pour qu'une panne ne passe pas inaperçue (OWASP A10).
+  app.get('/health', { schema: { hide: true } }, async (request, reply) => {
+    try {
+      await Promise.race([
+        app.prisma.$queryRaw`SELECT 1`,
+        new Promise((_, rejeter) => setTimeout(() => rejeter(new Error('Délai dépassé')), 2000).unref()),
+      ]);
+      return { status: 'ok', base: 'ok' };
+    } catch (e) {
+      request.log.error(e, 'Base de données injoignable');
+      return reply.status(503).send({ status: 'indisponible', base: 'injoignable' });
+    }
+  });
 
   await app.register(
     async (api) => {

@@ -45,7 +45,10 @@ export default fp<{ secret: string; ttl: string; ttlAdmin: string }>(async (app,
       select: { id: true, bloque: true },
     });
     if (!participant) throw new ErreurApi(401, 'SESSION_INVALIDE', 'Ce compte n’existe plus.');
-    if (participant.bloque) throw new ErreurApi(403, 'COMPTE_BLOQUE', 'Ce compte a été suspendu par l’équipe GreenCampus.');
+    if (participant.bloque) {
+      await app.journalSecurite(request, 'COMPTE_BLOQUE_TENTATIVE', { participantId: participant.id });
+      throw new ErreurApi(403, 'COMPTE_BLOQUE', 'Ce compte a été suspendu par l’équipe GreenCampus.');
+    }
     request.participantId = participant.id;
   });
 
@@ -53,9 +56,17 @@ export default fp<{ secret: string; ttl: string; ttlAdmin: string }>(async (app,
   app.decorate('authenticateAdmin', async (request: FastifyRequest) => {
     try {
       await request.jwtVerify();
-    } catch {
+    } catch (e) {
+      // Un jeton absent ou expiré est normal ; un jeton falsifié ou mal formé ne l'est pas.
+      const code = (e as { code?: string }).code;
+      if (code !== 'FST_JWT_NO_AUTHORIZATION_IN_HEADER' && code !== 'FST_JWT_AUTHORIZATION_TOKEN_EXPIRED') {
+        await app.journalSecurite(request, 'ADMIN_ACCES_REFUSE', { motif: 'jeton invalide' });
+      }
       throw new ErreurApi(401, 'SESSION_ADMIN_INVALIDE', 'Session d’administration absente ou expirée.');
     }
-    if (request.user.role !== 'admin') throw new ErreurApi(403, 'ACCES_REFUSE', 'Réservé à l’équipe GreenCampus.');
+    if (request.user.role !== 'admin') {
+      await app.journalSecurite(request, 'ADMIN_ACCES_REFUSE', { motif: 'jeton de participant' });
+      throw new ErreurApi(403, 'ACCES_REFUSE', 'Réservé à l’équipe GreenCampus.');
+    }
   });
 });

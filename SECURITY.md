@@ -1,0 +1,137 @@
+# Sécurité de GreenCampus HdF
+
+Ce document décrit le modèle de menaces de l'application, les mesures en place pour chaque catégorie du **Top 10 OWASP 2025**, les risques acceptés et la checklist de mise en production. Il est tenu à jour sur la branche `securite`.
+
+Dernière mise à jour : 18/10/2026.
+
+## Signaler une vulnérabilité
+
+Ne pas ouvrir d'issue publique. Prévenir directement un membre de l'équipe (Ethan J. pour le back-end, Ethan B. pour le front, Mahdi pour l'infrastructure), avec les étapes pour reproduire le problème.
+
+---
+
+## 1. Modèle de menaces
+
+### Ce qu'on protège
+
+| Bien | Sensibilité | Pourquoi |
+|---|---|---|
+| Réponses aux bilans, défis, suivis | Moyenne | Données pseudonymes sur les habitudes de vie (transport, alimentation, logement) |
+| Comptes participants (code de récupération, session) | Moyenne | Permettraient d'agir au nom d'un étudiant ou de voir ses réponses |
+| Accès administrateur | Élevée | Donne accès à toutes les données pseudonymes, à la modération et aux exports |
+| Fiabilité des statistiques | Moyenne | Le classement et les chiffres de la vidéo doivent être crédibles |
+| Journal de sécurité | Moyenne | Contient des adresses IP (donnée personnelle) |
+| Secrets (`JWT_SECRET`, mot de passe admin, clé VAPID) | Élevée | Leur fuite compromettrait toute l'application |
+
+L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email ni de téléphone. C'est la première mesure de sécurité : ce qui n'est pas collecté ne peut pas fuiter.
+
+### Qui pourrait attaquer, et comment
+
+| Acteur | Motivation | Scénarios principaux | Réponse |
+|---|---|---|---|
+| Étudiant « tricheur » | Faire gagner sa filière | Réponses fantaisistes au bilan, validations à la chaîne, multi-comptes | Calcul côté serveur, plafonds du modèle ADEME, 3 défis par semaine, alertes de modération, exclusion des statistiques |
+| Curieux ou « troll » | S'amuser, tester | Injection dans les formulaires, XSS, scripts automatisés | Validation stricte (Zod), requêtes paramétrées, échappement, CSP, limitation de débit |
+| Attaquant opportuniste | Prendre la main sur un serveur exposé | Scan de ports, force brute de l'admin, dépendances vulnérables | HTTPS, mot de passe admin long avec verrou, audit des dépendances en CI, image Docker non root |
+| Membre de l'équipe distrait | Erreur humaine | Secret commité, mauvaise configuration en production, fusion non relue | `.env` ignoré par Git, garde-fous au démarrage, CI obligatoire, journal des actions admin |
+
+---
+
+## 2. Mesures par catégorie du Top 10 OWASP 2025
+
+État : **Fait** = en place et testé ; **À faire** = prévu ; **Décision** = à trancher par le groupe.
+
+| Catégorie | Mesures | État |
+|---|---|---|
+| **A01 Contrôle d'accès défaillant** | Chaque requête de participant ne porte que sur ses propres données (filtre systématique par son identifiant ; un engagement d'un autre renvoie 404). Rôles admin et participant séparés : un jeton de participant est refusé sur l'admin, et inversement. Un compte bloqué perd tout accès, même avec son code. | Fait (tests `participants`, `bilans-defis`, `admin`, `moderation`) |
+| **A02 Mauvaise configuration de sécurité** | CSP stricte (aucun script ni style en ligne, pas d'iframe tierce), en-têtes Helmet (HSTS, nosniff…). `/docs`, `/demo/` et `/api/dev/*` désactivés par défaut en production. Refus de démarrer avec le secret d'exemple, un mot de passe admin de moins de 16 caractères ou une origine CORS non HTTPS ; `*` refusé. Confiance limitée au nombre réel de reverse proxys (`TRUST_PROXY`). | Fait (tests `securite`) |
+| | Même CSP sur le serveur qui héberge le front (voir section 5). | À faire (Mahdi) |
+| **A03 Défaillances de la chaîne d'approvisionnement** | `package-lock.json` versionnés, installation par `npm ci`. `npm audit` bloquant en CI (niveau « high »). Dependabot hebdomadaire (npm, GitHub Actions, Docker). Actions GitHub épinglées par empreinte de commit. Vulnérabilité de `deepmerge-ts` (CLI Prisma, GHSA-ggr8-5vv4-36mx) corrigée par un `override` npm vers la version 8 (voir section 3). | Fait |
+| | Épingler l'image de base Docker par empreinte et alléger l'image. | À faire (priorité 3) |
+| **A04 Défaillances cryptographiques** | Codes de récupération : 80 bits d'aléa, dont 50 pour la partie secrète, hachée avec argon2 (deviner un code est irréaliste avec la limitation de débit). Sessions JWT signées (secret de 32 caractères minimum). HTTPS obligatoire en production (HSTS). Mot de passe admin comparé à temps constant. | Fait |
+| | Sauvegardes de la base chiffrées ; procédure de rotation de `JWT_SECRET` (changer le secret invalide toutes les sessions). | À faire (priorité 3) |
+| **A05 Injection** | Requêtes SQL paramétrées (Prisma, gabarits `$queryRaw`). Toutes les entrées validées par des schémas Zod. Réponses du bilan filtrées avant le moteur publicodes (une chaîne y serait une formule). Exports CSV protégés contre l'injection de formules. Échappement systématique côté front (React) et dans `/admin/` (`textContent`). | Fait (tests `ngc`, `admin`) |
+| **A06 Conception non sécurisée** | Anonymat par conception (aucune donnée d'identité). Calcul du bilan uniquement côté serveur. Règles métier anti-triche (3 défis par semaine, gain figé à l'engagement, seuil d'anonymat de 5 au tableau de bord). Ce document. | Fait |
+| **A07 Échecs d'authentification** | Limitation de débit sur l'inscription, la reconnexion et la connexion admin. Verrou global de l'admin (20 échecs en 15 minutes, toutes IP confondues). Réponse en temps constant, que le code existe ou non. Sessions admin de 12 heures. | Fait (tests `securite`, `participants`) |
+| | Jeton participant dans un cookie `HttpOnly` plutôt que dans le `localStorage` (voir section 4). | Décision (Ethan B. et Ethan J.) |
+| **A08 Défaillances d'intégrité des logiciels et des données** | CI obligatoire (tests, types, audit, image Docker). Actions épinglées par empreinte. Aucune désérialisation de données non fiables (JSON validé uniquement). | Fait |
+| | Protéger la branche `main` : pull request et CI verte obligatoires (voir section 6). | À faire (propriétaire du dépôt) |
+| **A09 Défaillances de journalisation et d'alerte** | Journal de sécurité en base : connexions et échecs admin, verrouillage, accès admin refusés, codes invalides, dépassements de limite, tentatives de comptes bloqués. Alertes automatiques sur la dernière heure, affichées dans l'admin (onglet Sécurité et vue d'ensemble). Journal des actions de modération avec leur auteur. Conservation de 30 jours (adresses IP). | Fait (tests `journal-securite`) |
+| **A10 Mauvaise gestion des conditions exceptionnelles** | Gestionnaire d'erreurs global : aucun détail technique renvoyé au client (500 générique). `/health` vérifie la base (503 si elle ne répond pas sous 2 secondes). Taille des requêtes limitée à 256 Ko. Le journal de sécurité ne fait jamais échouer une requête. Authentification « fermée par défaut » (tout échec de vérification refuse l'accès). | Fait (tests `securite`, `journal-securite`) |
+
+---
+
+## 3. Risques acceptés
+
+| Risque | Pourquoi on l'accepte | Mesure de compensation |
+|---|---|---|
+| Validation des défis **déclarative** | Impossible de vérifier qu'un étudiant a vraiment mangé végétarien | Alertes de modération, exclusion des statistiques, chiffres présentés comme des estimations |
+| **Multi-comptes** | Aucune donnée d'identité, donc pas de moyen fiable de lier deux comptes | Seuil d'anonymat, modération, plafonds du modèle |
+| **Verrou de l'admin déclenchable** par un attaquant | Un attaquant peut volontairement provoquer 20 échecs pour bloquer la connexion 15 minutes | Les sessions déjà ouvertes continuent de fonctionner ; l'événement est tracé et lève une alerte |
+| **Une seule instance** de l'API | Limitation de débit, verrou admin et cache en mémoire | Suffisant pour la charge prévue (quelques centaines d'étudiants) |
+| **`override` de `deepmerge-ts`** en version 8 sous Prisma 6 | Évite une migration majeure vers Prisma 7 à quelques semaines de l'événement. Prisma n'utilise que la fonction `deepmerge`, inchangée en version 8 | Validé par `prisma validate`, `generate`, `migrate status` et les 102 tests. À retirer lors du passage à Prisma 7 |
+| Mot de passe admin **partagé** dans l'équipe | Pas de comptes individuels pour 5 personnes et quelques semaines | Prénom obligatoire, journal des actions, verrou, journal de sécurité |
+
+---
+
+## 4. Décision à prendre : où garder la session du participant ?
+
+**Aujourd'hui** : le front garde le jeton (valable 60 jours) dans le `localStorage`. Si une faille XSS existait un jour dans le front, un script malveillant pourrait le lire et l'envoyer ailleurs.
+
+| Option | Avantages | Inconvénients |
+|---|---|---|
+| **A. Garder le `localStorage`** | Rien à changer | Vol de session possible en cas de XSS. La CSP stricte et l'échappement de React rendent une XSS peu probable, sans l'exclure |
+| **B. Cookie `HttpOnly; Secure; SameSite=Strict`** posé par l'API | Le jeton devient illisible par JavaScript, donc impossible à voler par XSS | Front et API doivent être servis sur le **même domaine** (Caddy sert le front et redirige `/api`). L'API lit le cookie et ajoute une route de déconnexion. Côté front, on retire la gestion du jeton (ce qui simplifie le code). Protection CSRF assurée par `SameSite=Strict` et une vérification de l'en-tête `Origin` |
+
+**Recommandation** : l'option B, si Ethan B. est d'accord et si le déploiement prévoit bien un domaine unique. Côté back, c'est environ une demi-journée de travail, avec ses tests.
+
+---
+
+## 5. Checklist de mise en production
+
+- [ ] `NODE_ENV=production` (active les garde-fous ; l'API refuse de démarrer si la configuration est faible)
+- [ ] `JWT_SECRET` généré : `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+- [ ] `ADMIN_MOT_DE_PASSE` généré, 20 caractères ou plus, partagé en privé dans l'équipe
+- [ ] Clés VAPID générées pour la production (`npx web-push generate-vapid-keys`), différentes de celles de développement
+- [ ] `CORS_ORIGIN` = l'URL HTTPS du front ; `DOCS_ENABLED` et `DEMO_ENABLED` **non définis**
+- [ ] `TRUST_PROXY=1` si Caddy est le seul proxy devant l'API (valeur par défaut en production)
+- [ ] Base de données non exposée sur Internet (réseau Docker interne uniquement)
+- [ ] Sauvegardes automatiques de la base, testées au moins une fois
+- [ ] Sonde de santé du conteneur sur `GET /health`
+- [ ] En-têtes de sécurité du front dans Caddy, par exemple :
+
+```caddyfile
+header {
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "no-referrer"
+    Permissions-Policy "camera=(), microphone=(), geolocation=()"
+}
+```
+
+- [ ] Vider la base des comptes de test avant le stand
+- [ ] Après le projet (21/12) : supprimer les données (RGPD)
+
+---
+
+## 6. Protéger la branche `main`
+
+À faire par le **propriétaire du dépôt** (compte `Ethanbst`) : sur GitHub, ouvrir **Settings**, puis **Branches** (ou **Rules**), et ajouter une règle pour `main` :
+- exiger une pull request avant toute fusion, avec au moins une relecture ;
+- exiger que les vérifications de la CI passent (jobs « Backend », « Frontend », « Image Docker de production ») ;
+- interdire les « force push » et la suppression de la branche.
+
+Activer aussi, dans **Settings**, puis **Code security** : les alertes Dependabot et le **secret scanning**, qui détecte un secret commité par erreur.
+
+---
+
+## 7. Données personnelles et conservation
+
+| Données | Durée de conservation |
+|---|---|
+| Comptes, bilans, défis, suivis (pseudonymes) | Jusqu'à la fin du projet (21/12/2026), puis suppression |
+| Réponses au quiz (anonymes) | Jusqu'à la fin du projet |
+| Journal de sécurité (adresses IP) | 30 jours, suppression automatique |
+| Journal des actions admin | Jusqu'à la fin du projet |
+
+Chaque participant peut consulter, modifier et supprimer immédiatement son compte et toutes ses données (`GET`, `PATCH`, `DELETE /api/me`).

@@ -1,0 +1,91 @@
+# Intégration continue : tests, vérification des types, audit des dépendances et construction.
+# Les actions sont épinglées par empreinte de commit (SHA) et non par tag, qui peut être déplacé
+# (OWASP A03 et A08 : chaîne d'approvisionnement et intégrité). Dependabot les met à jour.
+name: CI
+
+on:
+  push:
+    branches: [main, securite]
+  pull_request:
+    branches: [main]
+
+# Droits minimaux : le workflow ne fait que lire le dépôt.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (tests, types, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: greencampus
+          POSTGRES_PASSWORD: greencampus
+          POSTGRES_DB: greencampus_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U greencampus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://greencampus:greencampus@localhost:5432/greencampus_test
+      # Prisma lit DATABASE_URL pour générer le client ; les tests utilisent TEST_DATABASE_URL.
+      DATABASE_URL: postgresql://greencampus:greencampus@localhost:5432/greencampus_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npm test
+      - name: Audit des dépendances (échoue sur une vulnérabilité « high » ou plus)
+        run: npm audit --audit-level=high
+      - run: npm run build
+
+  frontend:
+    name: Frontend (lint, build, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - name: Audit des dépendances (échoue sur une vulnérabilité « high » ou plus)
+        run: npm audit --audit-level=high
+      - run: npm run build
+
+  docker:
+    name: Image Docker de production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construction de l'image
+        run: docker build -t greencampus-backend:ci backend

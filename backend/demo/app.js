@@ -36,6 +36,8 @@ function el(tag, attributs = {}, ...enfants) {
     if (v === undefined || v === null || v === false) continue;
     if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else if (k === 'class') e.className = v;
+    // Via le CSSOM : autorisé par la CSP, contrairement à un attribut style en ligne.
+    else if (k === 'style') e.style.cssText = v;
     else e.setAttribute(k, v === true ? '' : v);
   }
   for (const enfant of enfants.flat()) {
