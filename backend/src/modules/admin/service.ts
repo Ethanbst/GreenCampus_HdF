@@ -119,7 +119,7 @@ export async function changerActivationDefi(prisma: PrismaClient, id: number, ac
 // ---------- exports CSV ----------
 // Les participants n'y apparaissent que par leur identifiant aléatoire (pas de pseudo, aucune donnée personnelle).
 
-export const JEUX_EXPORT = ['participants', 'bilans', 'engagements', 'suivis', 'quotidien', 'quiz', 'stand', 'securite'] as const;
+export const JEUX_EXPORT = ['participants', 'bilans', 'engagements', 'suivis', 'quotidien', 'quiz', 'stand', 'vetements', 'securite'] as const;
 export type JeuExport = (typeof JEUX_EXPORT)[number];
 
 export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<string> {
@@ -228,8 +228,26 @@ export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<st
     case 'stand': {
       const lignes = await prisma.compteurJour.findMany({ orderBy: { date: 'asc' } });
       return versCsv(
-        ['date', 'personnes_venues', 'vetements_recuperes', 'vetements_donnes'],
-        lignes.map((j) => [versDateIso(j.date), j.personnesVenues, j.vetementsRecuperes, j.vetementsDonnes]),
+        ['date', 'personnes_venues'],
+        lignes.map((j) => [versDateIso(j.date), j.personnesVenues]),
+      );
+    }
+    case 'vetements': {
+      const lignes = await prisma.quantiteVetement.findMany({
+        orderBy: [{ date: 'asc' }],
+        include: { type: true, matiere: true },
+      });
+      return versCsv(
+        ['date', 'type', 'matiere', 'recuperes', 'donnes', 'poids_moyen_g', 'facteur_emission_kg_co2_par_kg'],
+        lignes.map((l) => [
+          versDateIso(l.date),
+          l.type.nom,
+          l.matiere.nom,
+          l.recuperes,
+          l.donnes,
+          l.type.poidsMoyenGrammes,
+          l.matiere.facteurEmissionKgCo2ParKg,
+        ]),
       );
     }
     case 'securite': {

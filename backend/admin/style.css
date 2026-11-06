@@ -1,15 +1,68 @@
+/* Identité GreenCampus HdF (même palette/typo/rayons que frontend/src/styles/tokens.css),
+   appliquée ici directement en CSS brut : /admin/ n'a pas d'étape de build. Polices
+   auto-hébergées (fichiers copiés depuis les paquets @fontsource du front) pour ne pas
+   dépendre d'internet. */
+
+@font-face {
+  font-family: 'Unbounded';
+  src: url('fonts/unbounded-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Unbounded';
+  src: url('fonts/unbounded-latin-900-normal.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('fonts/plus-jakarta-sans-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  src: url('fonts/plus-jakarta-sans-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --vert: #2e7d4f;
-  --vert-clair: #e6f2ea;
-  --texte: #1d2a22;
-  --gris: #6b7a70;
-  --bord: #d5ddd7;
-  --fond: #f7f9f7;
-  --rouge: #b3261e;
-  --orange: #c77700;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: var(--texte);
-  background: var(--fond);
+  --bg: #eff4ea;
+  --surface: #ffffff;
+  --surface-sunken: #e3ecdd;
+  --ink: #16261e;
+  --muted: #5b6b60;
+  --border: #d9e3d4;
+
+  --brand: #ff6b52;
+  --brand-strong: #e14e36;
+  --eco: #1b8065;
+  --eco-tint: #dcefe6;
+  --pop: #ffc845;
+  --pop-ink: #6b4a00;
+
+  --danger: #dc2626;
+  --danger-tint: #fbe3e1;
+  --warning: #c2650d;
+  --warning-tint: #fbe8d4;
+
+  --font-display: 'Unbounded', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  --r-sm: 10px;
+  --r-md: 18px;
+  --r-lg: 28px;
+  --r-pill: 999px;
+
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--bg);
 }
 
 * { box-sizing: border-box; }
@@ -17,80 +70,90 @@ body { margin: 0; padding-bottom: 4rem; }
 
 header {
   display: flex; justify-content: space-between; align-items: center; gap: 1rem;
-  padding: 0.8rem 1rem; background: var(--vert); color: white; flex-wrap: wrap;
+  padding: 1rem max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap;
 }
-header button { background: transparent; border: 1px solid white; color: white; }
-.badge { font-size: 0.75rem; background: rgba(255,255,255,.2); padding: 2px 8px; border-radius: 99px; margin-left: .5rem; }
+header strong { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
+header .accent { color: var(--brand); }
+header button { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 0; }
+.badge { font-size: .75rem; font-weight: 600; background: var(--eco-tint); color: var(--eco); padding: 3px 10px; border-radius: var(--r-pill); margin-left: .5rem; }
 
-nav { display: flex; gap: .25rem; padding: .5rem 1rem 0; border-bottom: 1px solid var(--bord); overflow-x: auto; background: white; }
-nav button { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--gris); padding: .6rem .8rem; }
-nav button.actif { color: var(--vert); border-bottom-color: var(--vert); font-weight: 600; }
+nav { display: flex; gap: .3rem; padding: .75rem max(1rem, env(safe-area-inset-left, 0px)) 0; border-bottom: 1px solid var(--border); overflow-x: auto; background: var(--surface); }
+nav button { font-weight: 600; border: none; border-radius: var(--r-pill); background: none; color: var(--muted); padding: .5rem 1rem; white-space: nowrap; }
+nav button.actif { color: var(--brand-strong); background: var(--eco-tint); }
+/* Les onglets ne sont pas des boutons d'action : on désactive explicitement le style de survol
+   générique des boutons ici (sinon il l'emporte sur .actif par spécificité CSS et rend l'onglet
+   actif illisible, texte corail sur fond corail, quand la souris passe dessus). */
+nav button:hover:not(:disabled) { background: var(--surface-sunken); }
+nav button.actif:hover:not(:disabled) { background: var(--eco-tint); }
 
-main { max-width: 900px; margin: 0 auto; padding: 1rem; }
-h2 { margin: 1.2rem 0 .6rem; font-size: 1.15rem; }
-h3 { margin: 1rem 0 .4rem; font-size: 1rem; }
-p.aide { color: var(--gris); font-size: .9rem; margin: .2rem 0 .8rem; }
+main { max-width: 1100px; margin: 0 auto; padding: 1rem max(1rem, env(safe-area-inset-left, 0px)); }
+h2 { font-family: var(--font-display); font-weight: 700; margin: 1.2rem 0 .6rem; font-size: 1.2rem; }
+h3 { font-family: var(--font-display); font-weight: 700; margin: 1rem 0 .4rem; font-size: 1.05rem; }
+p.aide { color: var(--muted); font-size: .9rem; margin: .2rem 0 .8rem; }
 
-.carte { background: white; border: 1px solid var(--bord); border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+.carte { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 1.2rem; margin-bottom: 1rem; }
 .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
 
-label { display: block; font-size: .9rem; margin: .6rem 0 .2rem; }
-input, select, textarea { font: inherit; padding: .45rem .5rem; border: 1px solid var(--bord); border-radius: 6px; width: 100%; background: white; }
+label { display: block; font-size: .85rem; font-weight: 600; color: var(--muted); margin: .6rem 0 .3rem; }
+input, select, textarea { font: inherit; padding: .6rem .8rem; border: 1.5px solid var(--border); border-radius: var(--r-sm); width: 100%; background: var(--surface); color: var(--ink); }
 input[type=checkbox], input[type=radio] { width: auto; margin-right: .4rem; }
 textarea { min-height: 4rem; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); }
+
 button {
-  font: inherit; cursor: pointer; padding: .5rem .9rem; border-radius: 6px;
-  border: 1px solid var(--vert); background: var(--vert); color: white;
+  font: inherit; font-weight: 700; cursor: pointer; padding: .55rem 1.1rem; border-radius: var(--r-pill);
+  border: 2px solid transparent; background: var(--brand); color: #fff6f3;
 }
-button.secondaire { background: white; color: var(--vert); }
-button.danger { background: white; color: var(--rouge); border-color: var(--rouge); }
+button:hover:not(:disabled) { background: var(--brand-strong); }
+button.secondaire { background: transparent; border-color: var(--ink); color: var(--ink); }
+button.secondaire:hover:not(:disabled) { background: var(--surface-sunken); }
+button.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+button.danger:hover:not(:disabled) { background: var(--danger-tint); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .8rem; }
 
-.code { font-family: ui-monospace, monospace; font-size: 1.6rem; letter-spacing: .1em; background: var(--vert-clair); padding: .6rem 1rem; border-radius: 8px; display: inline-block; }
-.alerte { padding: .7rem 1rem; border-radius: 8px; margin: .8rem 0; }
-.alerte.erreur { background: #fdecea; color: var(--rouge); }
-.alerte.info { background: var(--vert-clair); }
-.alerte.attention { background: #fff4e0; color: var(--orange); }
+.code { font-family: ui-monospace, monospace; font-size: 1.6rem; letter-spacing: .1em; background: var(--eco-tint); color: var(--eco); padding: .6rem 1rem; border-radius: var(--r-sm); display: inline-block; }
+.alerte { padding: .7rem 1rem; border-radius: var(--r-sm); margin: .8rem 0; }
+.alerte.erreur { background: var(--danger-tint); color: var(--danger); }
+.alerte.info { background: var(--eco-tint); color: var(--eco); }
+.alerte.attention { background: var(--warning-tint); color: var(--warning); }
 
-.question { border-bottom: 1px dashed var(--bord); padding-bottom: .6rem; }
-.question small { color: var(--gris); }
+.question { border-bottom: 1px dashed var(--border); padding-bottom: .6rem; }
+.question small { color: var(--muted); }
 
 .barre { display: grid; grid-template-columns: 9rem 1fr 6rem; align-items: center; gap: .5rem; margin: .3rem 0; font-size: .9rem; }
-.barre .jauge { height: 14px; background: var(--vert-clair); border-radius: 7px; overflow: hidden; }
-.barre .jauge > div { height: 100%; background: var(--vert); }
+.barre .jauge { height: 14px; background: var(--eco-tint); border-radius: var(--r-pill); overflow: hidden; }
+.barre .jauge > div { height: 100%; background: var(--eco); }
 .barre .valeur { text-align: right; font-variant-numeric: tabular-nums; }
 
-.gros-chiffre { font-size: 2rem; font-weight: 700; color: var(--vert); }
+.gros-chiffre { font-family: var(--font-display); font-size: 2rem; font-weight: 700; color: var(--brand-strong); }
 .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .8rem; }
 .chiffres .carte { text-align: center; margin: 0; }
-.chiffres small { color: var(--gris); }
+.chiffres small { color: var(--muted); }
 
-.defi { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--bord); }
-.defi .gain { font-weight: 600; color: var(--vert); white-space: nowrap; }
-.defi small { color: var(--gris); display: block; }
-.etoile { color: var(--orange); }
-.statut { font-size: .8rem; padding: 2px 8px; border-radius: 99px; background: var(--vert-clair); }
-.statut.NON_TENU { background: #fdecea; color: var(--rouge); }
-.statut.EN_COURS { background: #fff4e0; color: var(--orange); }
+.defi { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--border); }
+.defi .gain { font-weight: 700; color: var(--eco); white-space: nowrap; }
+.defi small { color: var(--muted); display: block; }
+.etoile { color: var(--pop-ink); }
+
+.statut { font-size: .78rem; font-weight: 600; padding: 3px 10px; border-radius: var(--r-pill); background: var(--eco-tint); color: var(--eco); margin-right: .3rem; white-space: nowrap; }
+.statut.NON_TENU { background: var(--danger-tint); color: var(--danger); }
+.statut.EN_COURS { background: var(--warning-tint); color: var(--warning); }
+.statut.alerte { background: var(--warning-tint); color: var(--warning); margin-left: .3rem; }
 
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-th, td { text-align: left; padding: .4rem; border-bottom: 1px solid var(--bord); }
+th, td { text-align: left; padding: .5rem .4rem; border-bottom: 1px solid var(--border); }
 td.nombre, th.nombre { text-align: right; font-variant-numeric: tabular-nums; }
+table button { padding: .3rem .7rem; font-size: .85rem; }
 
-#journal { position: fixed; bottom: 0; left: 0; right: 0; background: #1d2a22; color: #d6e5da; font-size: .8rem; max-height: 45vh; overflow: auto; }
+#journal { position: fixed; bottom: 0; left: 0; right: 0; background: var(--ink); color: var(--surface-sunken); font-size: .8rem; max-height: 45vh; overflow: auto; }
 #journal summary { padding: .5rem 1rem; cursor: pointer; }
 #journal pre { margin: 0; padding: 0 1rem 1rem; white-space: pre-wrap; word-break: break-word; }
 
-/* Administration : modération */
-.statut.alerte { background: #fff4e0; color: var(--orange); margin-left: .3rem; }
-.statut { margin-right: .3rem; white-space: nowrap; }
 form.filtres { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 form.filtres input, form.filtres select { width: auto; flex: 1 1 10rem; }
-table button { padding: .25rem .6rem; font-size: .85rem; }
-main { max-width: 1100px; }
 
-/* Journal de sécurité */
-.statut.niveau-info { background: var(--vert-clair); color: var(--texte); }
-.statut.niveau-alerte { background: #fff4e0; color: var(--orange); }
-.statut.niveau-critique { background: #fdecea; color: var(--rouge); }
+.statut.niveau-info { background: var(--eco-tint); color: var(--eco); }
+.statut.niveau-alerte { background: var(--warning-tint); color: var(--warning); }
+.statut.niveau-critique { background: var(--danger-tint); color: var(--danger); }

@@ -187,11 +187,52 @@ model ActionAdmin {
 
 // Compteurs manuels saisis par l'équipe sur le stand (jour J), un enregistrement par journée d'événement.
 model CompteurJour {
-  date               DateTime @id @db.Date
-  personnesVenues    Int      @default(0)
-  vetementsRecuperes Int      @default(0)
-  vetementsDonnes    Int      @default(0)
-  updatedAt          DateTime @updatedAt
+  date            DateTime @id @db.Date
+  personnesVenues Int      @default(0)
+  updatedAt       DateTime @updatedAt
+}
+
+// Référentiel admin-gérable des types de vêtements (T-shirt, Jean, ...). poidsMoyenGrammes sert
+// à convertir une quantité en kg pour le bilan CO2 — vide tant que l'équipe ne l'a pas renseigné
+// (valeur sourcée, voir CLAUDE.md), jamais inventé.
+model TypeVetement {
+  id                Int                @id @default(autoincrement())
+  nom               String             @unique
+  poidsMoyenGrammes Int?
+  actif             Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  quantites         QuantiteVetement[]
+}
+
+// Référentiel admin-gérable des matières (coton, polyester, ...). facteurEmissionKgCo2ParKg sert
+// au bilan CO2 (kg CO2e par kg de matière) — vide tant que l'équipe ne l'a pas renseigné, avec
+// sa source tracée pour rester vérifiable.
+model Matiere {
+  id                        Int                @id @default(autoincrement())
+  nom                       String             @unique
+  facteurEmissionKgCo2ParKg Float?
+  source                    String?
+  actif                     Boolean            @default(true)
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+  quantites                 QuantiteVetement[]
+}
+
+// Quantités de vêtements récupérés/donnés, par journée × type × matière (jour de récolte et
+// jour de don sont deux dates distinctes du même modèle). Remplace les anciens compteurs plats
+// vetementsRecuperes/vetementsDonnes de CompteurJour.
+model QuantiteVetement {
+  date       DateTime     @db.Date
+  typeId     Int
+  matiereId  Int
+  recuperes  Int          @default(0)
+  donnes     Int          @default(0)
+  updatedAt  DateTime     @updatedAt
+  type       TypeVetement @relation(fields: [typeId], references: [id])
+  matiere    Matiere      @relation(fields: [matiereId], references: [id])
+
+  @@id([date, typeId, matiereId])
 }
 
 // Journal des événements de sécurité (OWASP A09). Contient des adresses IP : conservé 30 jours au plus.

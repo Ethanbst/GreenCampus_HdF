@@ -109,8 +109,8 @@ describe('exports CSV', () => {
     expect(res.body).not.toContain(p.code.slice(0, 9));
   });
 
-  it('propose les 5 jeux et refuse les autres', async () => {
-    for (const jeu of ['participants', 'bilans', 'engagements', 'suivis', 'quotidien', 'stand']) {
+  it('propose tous les jeux et refuse les autres', async () => {
+    for (const jeu of ['participants', 'bilans', 'engagements', 'suivis', 'quotidien', 'stand', 'vetements']) {
       const res = await app.inject({ method: 'GET', url: `/api/admin/export/${jeu}`, headers: admin });
       expect(res.statusCode, jeu).toBe(200);
       expect(res.body.startsWith('﻿')).toBe(true);
