@@ -3,13 +3,17 @@ import { useAuth } from '../lib/AuthContext'
 import styles from './Layout.module.css'
 
 const ONGLETS_PARTICIPANT = [
+  { to: '/', label: 'Accueil', end: true },
   { to: '/bilan', label: 'Bilan' },
   { to: '/defis', label: 'Défis' },
   { to: '/suivi', label: 'Suivi' },
   { to: '/tableau-de-bord', label: 'Tableau de bord' },
 ]
 
-const ONGLETS_PUBLIC = [{ to: '/tableau-de-bord', label: 'Tableau de bord' }]
+const ONGLETS_PUBLIC = [
+  { to: '/', label: 'Accueil', end: true },
+  { to: '/tableau-de-bord', label: 'Tableau de bord' },
+]
 
 export function Layout() {
   const { participant, deconnecter } = useAuth()
@@ -41,6 +45,7 @@ export function Layout() {
           <NavLink
             key={onglet.to}
             to={onglet.to}
+            end={onglet.end}
             className={({ isActive }) => `${styles.lien}${isActive ? ` ${styles.actif}` : ''}`}
           >
             {onglet.label}
