@@ -36,7 +36,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Tableau de bord collectif (seuil d'anonymat, classement des filières) | Fonctionnel | Tests automatiques, essai manuel |
 | Documentation interactive de l'API (Swagger / OpenAPI) | Fonctionnel | `/docs` |
 | Interface de test (`/demo/`) | Fonctionnel | Essai manuel complet |
-| Interface étudiante (`frontend/`, React) : connexion, bilan, défis, suivi, tableau de bord | En construction | Essai manuel au fil du développement ; pas de suite de tests automatisés |
+| Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord | En construction | Essai manuel au fil du développement ; pas de suite de tests automatisés |
 | Image Docker de production | Écrite, compilation vérifiée | À faire : image pas encore construite ni déployée |
 | Interface d'administration `/admin/` (statistiques, activation des défis, 6 exports CSV) | Fonctionnel | Tests automatiques, essai manuel |
 | Modération : liste et fiche des participants, alertes de triche, exclusion des statistiques, blocage, suppression, annulation de défis, journal des actions | Fonctionnel | Tests automatiques, essai manuel |
@@ -68,7 +68,7 @@ npm run dev                   # API sur http://localhost:4000
 
 | Adresse | Contenu |
 |---|---|
-| http://localhost:5173 | **Interface étudiante** (React, `frontend/`) : compte, bilan, défis, suivi, tableau de bord |
+| http://localhost:5173 | **Interface étudiante** (React, `frontend/`) : accueil, compte, bilan, défis, suivi, tableau de bord |
 | http://localhost:4000/demo/ | Interface de test : compte, bilan, défis, suivi, tableau de bord |
 | http://localhost:4000/admin/ | Interface d'administration de l'équipe (mot de passe `ADMIN_MOT_DE_PASSE` du `.env`) |
 | http://localhost:4000/docs | Documentation interactive de l'API (Swagger), avec un bouton « Try it out » sur chaque route |
@@ -213,12 +213,13 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 
 ## 4. Ce que le front doit faire
 
-> **État réel (2026-10-16)** : `frontend/` (React) couvre déjà Connexion (inscription/reconnexion),
-> Bilan, Défis, Suivi et Tableau de bord. Restent à construire : QR code sur le code de
-> récupération (section « Compte et session »), filtrage des sous-questions « applicables » et
-> estimation en direct avec `publicodes` côté client (section « Bilan carbone »), page « IA
-> responsable », notifications Web Push (section « Suivi et notifications »), rafraîchissement
-> automatique du tableau de bord. Détail à jour dans `CLAUDE.md`.
+> **État réel (2026-11-06)** : `frontend/` (React) couvre déjà Accueil (page d'accueil publique,
+> évènements), Connexion (inscription/reconnexion), Bilan, Défis, Suivi et Tableau de bord.
+> Restent à construire : QR code sur le code de récupération (section « Compte et session »),
+> filtrage des sous-questions « applicables » et estimation en direct avec `publicodes` côté
+> client (section « Bilan carbone »), page « IA responsable », notifications Web Push (section
+> « Suivi et notifications »), rafraîchissement automatique du tableau de bord. Détail à jour
+> dans `CLAUDE.md`.
 
 L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-dessous (`demo/app.js`). Elle sert de référence, pas de modèle de design.
 
@@ -393,7 +394,7 @@ redéploie indépendamment (changer le front ne redémarre pas l'API, et inverse
 
 ### Administration
 - **Accès** : mot de passe d'équipe (`ADMIN_MOT_DE_PASSE`), comparé à temps constant, 5 essais par minute. Il donne un jeton portant le rôle `admin`, valable 12 h. Un jeton admin n'ouvre pas les routes des participants, et inversement (403).
-- **Page `/admin/`** : chiffres clés, bilans par jour, tableau des défis (choisis, validés, non tenus, CO2 évité) avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export.
+- **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Jour J* (compteurs du stand) ; *Participants* (modération) ; *Journal* (actions de l'équipe) ; *Sécurité* (journal et alertes, OWASP A09).
 - **Exports CSV** pour Excel ou LibreOffice en français : séparateur `;`, virgule décimale, BOM UTF-8, dates à l'heure de Paris. Les cellules commençant par `= + - @` sont neutralisées (**injection de formules**). Les participants n'y figurent que par leur identifiant aléatoire (ni pseudo, ni code) : ce sont des données pseudonymes, à ne pas publier telles quelles.
 
 | Export | Contenu |
@@ -448,6 +449,9 @@ Le tableau de bord public étant mis en cache 10 s, une exclusion y apparaît au
 | `Relance` | Notifications déjà envoyées |
 | `QuizReponse` | Réponses anonymes au quiz (partie, question, choix, correct) |
 | `ActionAdmin` | Journal des actions de modération (auteur, action, cible, détails) |
+| `CompteurJour` | Compteurs manuels du stand (jour J) : personnes venues, vêtements récupérés/donnés |
+| `EvenementSecurite` | Journal des événements de sécurité (OWASP A09), contient des IP, purgé à 30 jours |
+| `Evenement` | Évènements de la page d'accueil publique, statut brouillon/publié |
 
 Toutes les données d'un participant sont supprimées en cascade avec son compte.
 
@@ -491,7 +495,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 npm test
 ```
 
-69 tests, répartis en 8 fichiers :
+112 tests, répartis en 12 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -503,6 +507,10 @@ npm test
 | `ia.test.ts` | Guide (chaque chiffre a une source), quiz (aucune réponse divulguée avant de jouer, correction, refus des choix inconnus, anonymat), tableau de bord, admin et export du quiz, question J+14 |
 | `moderation.test.ts` | Détection des alertes, liste filtrée et recherche, fiche, exclusion (effet sur le tableau de bord public), blocage (session et reconnexion), annulation de défi, suppression, journal avec auteur et motif |
 | `admin.test.ts` | Format CSV et **neutralisation des formules**, mot de passe, séparation des rôles, statistiques, activation des défis, exports sans pseudo ni code |
+| `compteurs.test.ts` | Compteurs du jour J : auth, valeurs par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, indépendance des champs, historique, export CSV |
+| `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs, comparaisons à temps constant, en-têtes de sécurité |
+| `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
+| `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, CRUD admin, 404, auth requise |
 
 Les tests utilisent la base `greencampus_test`. Ils y appliquent les migrations puis vident ses tables, et **refusent de tourner sur une base dont le nom ne finit pas par `_test`**.
 
@@ -524,8 +532,8 @@ backend/
 │   ├── lib/                   modèle Nos Gestes Climat (ngc.ts), codes, pseudos, semaines, erreurs
 │   ├── plugins/               Prisma, authentification JWT, modèle NGC, minuteur des relances
 │   └── modules/<domaine>/     routes.ts (HTTP et schémas Zod) + service.ts (logique métier)
-│       ├── participants/  filieres/  bilans/  defis/
-│       ├── suivis/  tableau-de-bord/  admin/
+│       ├── participants/  filieres/  bilans/  defis/  evenements/
+│       ├── suivis/  tableau-de-bord/  admin/  securite/
 │       ├── guide-ia/  quiz/   IA responsable (contenu, sources, quiz)
 │       └── dev/               outils de test (hors production)
 ├── admin/                     interface d'administration servie sur /admin/

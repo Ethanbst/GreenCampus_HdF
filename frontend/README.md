@@ -1,7 +1,7 @@
 # Frontend GreenCampus HdF
 
-Interface étudiante : connexion anonyme, bilan carbone, défis hebdomadaires, suivi J+7/J+14,
-tableau de bord collectif. React + Vite + TypeScript.
+Interface étudiante : page d'accueil publique (évènements), connexion anonyme, bilan carbone,
+défis hebdomadaires, suivi J+7/J+14, tableau de bord collectif. React + Vite + TypeScript.
 
 Démarrage, architecture de déploiement et détail de l'API consommée : voir
 [`backend/README.md`](../backend/README.md), sections 2 (« Démarrer en local ») et 5
@@ -20,10 +20,15 @@ npm run dev   # http://localhost:5173, nécessite le backend lancé sur :4000
 src/
 ├── components/   Button, Badge, Card, Field (CSS Modules) + Layout, ProtectedRoute
 ├── lib/           client API (api.ts), contexte d'authentification (AuthContext.tsx)
-├── pages/         un écran par fichier : Connexion, Bilan, Defis, Suivi, TableauDeBord
+├── pages/         un écran par fichier : Accueil, Connexion, Bilan, Defis, Suivi, TableauDeBord
 ├── styles/        tokens.css (identité : couleurs, typo, rayons) + base.css (reset)
 ├── App.tsx        routage (React Router)
 └── main.tsx       point d'entrée, imports des polices auto-hébergées
 ```
 
 Identité visuelle : [charte graphique](https://claude.ai/artifact/8TXAdKZXBFRKRc94AGTESE).
+
+## Routage
+
+`/` est la page d'accueil publique (`Accueil`, aucune session requise). La connexion
+(inscription/reconnexion) est sur `/connexion`, pas sur `/`.
