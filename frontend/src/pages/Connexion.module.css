@@ -1,3 +1,21 @@
+.retour {
+  display: inline-block;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.retour:hover {
+  color: var(--ink);
+}
+
+.centre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: var(--sp-5);
+}
+
 .onglets {
   display: flex;
   gap: var(--sp-2);
@@ -22,6 +40,7 @@
   flex-direction: column;
   gap: var(--sp-3);
   margin-top: var(--sp-5);
+  width: 100%;
   max-width: 24rem;
 }
 
@@ -57,6 +76,8 @@
   border-radius: var(--r-sm);
   padding: var(--sp-3);
   margin-top: var(--sp-4);
+  width: 100%;
+  max-width: 24rem;
 }
 
 .code {

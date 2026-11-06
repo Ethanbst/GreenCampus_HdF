@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
@@ -112,79 +112,85 @@ export function Connexion() {
 
   return (
     <main className="page">
-      <h1>
-        Green<span style={{ color: 'var(--brand)' }}>Campus</span>
-      </h1>
-      <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-2)' }}>
-        Ton bilan carbone étudiant, tes défis de la semaine, en totale anonymité.
-      </p>
+      <Link to="/" className={styles.retour}>
+        ← Retour à l'accueil
+      </Link>
 
-      <div className={styles.onglets}>
-        <button
-          type="button"
-          className={mode === 'inscription' ? styles.actif : undefined}
-          onClick={() => setMode('inscription')}
-        >
-          Créer un compte
-        </button>
-        <button
-          type="button"
-          className={mode === 'connexion' ? styles.actif : undefined}
-          onClick={() => setMode('connexion')}
-        >
-          J'ai déjà un code
-        </button>
-      </div>
-
-      {erreur && (
-        <p role="alert" className={styles.erreur}>
-          {erreur}
+      <div className={styles.centre}>
+        <h1>
+          Green<span style={{ color: 'var(--brand)' }}>Campus</span>
+        </h1>
+        <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-2)' }}>
+          Ton bilan carbone étudiant, tes défis de la semaine, en totale anonymité.
         </p>
-      )}
 
-      {mode === 'inscription' ? (
-        <form onSubmit={soumettreInscription} className={styles.form}>
-          <label className={styles.label} htmlFor="filiereId">
-            Filière
-          </label>
-          <select id="filiereId" name="filiereId" required className={styles.select}>
-            <option value="">Choisis ta filière</option>
-            {filieres.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.libelle}
-              </option>
-            ))}
-          </select>
+        <div className={styles.onglets}>
+          <button
+            type="button"
+            className={mode === 'inscription' ? styles.actif : undefined}
+            onClick={() => setMode('inscription')}
+          >
+            Créer un compte
+          </button>
+          <button
+            type="button"
+            className={mode === 'connexion' ? styles.actif : undefined}
+            onClick={() => setMode('connexion')}
+          >
+            J'ai déjà un code
+          </button>
+        </div>
 
-          <label className={styles.label} htmlFor="annee">
-            Année
-          </label>
-          <select id="annee" name="annee" required className={styles.select}>
-            <option value="">Choisis ton année</option>
-            {ANNEES.map((a) => (
-              <option key={a.valeur} value={a.valeur}>
-                {a.libelle}
-              </option>
-            ))}
-          </select>
+        {erreur && (
+          <p role="alert" className={styles.erreur}>
+            {erreur}
+          </p>
+        )}
 
-          <label className={styles.consentement}>
-            <input type="checkbox" name="consentement" required />
-            J'accepte que mes réponses anonymes servent aux statistiques collectives du campus.
-          </label>
+        {mode === 'inscription' ? (
+          <form onSubmit={soumettreInscription} className={styles.form}>
+            <label className={styles.label} htmlFor="filiereId">
+              Filière
+            </label>
+            <select id="filiereId" name="filiereId" required className={styles.select}>
+              <option value="">Choisis ta filière</option>
+              {filieres.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.libelle}
+                </option>
+              ))}
+            </select>
 
-          <Button type="submit" disabled={enCours}>
-            {enCours ? 'Création...' : 'Créer mon compte'}
-          </Button>
-        </form>
-      ) : (
-        <form onSubmit={soumettreConnexion} className={styles.form}>
-          <Field label="Code de récupération" name="codeRecuperation" placeholder="XXXX-XXXX-XXXX-XXXX" required />
-          <Button type="submit" disabled={enCours}>
-            {enCours ? 'Connexion...' : 'Me reconnecter'}
-          </Button>
-        </form>
-      )}
+            <label className={styles.label} htmlFor="annee">
+              Année
+            </label>
+            <select id="annee" name="annee" required className={styles.select}>
+              <option value="">Choisis ton année</option>
+              {ANNEES.map((a) => (
+                <option key={a.valeur} value={a.valeur}>
+                  {a.libelle}
+                </option>
+              ))}
+            </select>
+
+            <label className={styles.consentement}>
+              <input type="checkbox" name="consentement" required />
+              J'accepte que mes réponses anonymes servent aux statistiques collectives du campus.
+            </label>
+
+            <Button type="submit" disabled={enCours}>
+              {enCours ? 'Création...' : 'Créer mon compte'}
+            </Button>
+          </form>
+        ) : (
+          <form onSubmit={soumettreConnexion} className={styles.form}>
+            <Field label="Code de récupération" name="codeRecuperation" placeholder="XXXX-XXXX-XXXX-XXXX" required />
+            <Button type="submit" disabled={enCours}>
+              {enCours ? 'Connexion...' : 'Me reconnecter'}
+            </Button>
+          </form>
+        )}
+      </div>
     </main>
   )
 }
