@@ -6,6 +6,7 @@ import { ErreurApi } from '../../lib/errors.js';
 import { VerrouEchecs } from '../../lib/verrou.js';
 import { erreurSchema } from '../../lib/schemas.js';
 import * as compteurs from './compteurs.js';
+import * as evenements from './evenements.js';
 import * as moderation from './moderation.js';
 import * as service from './service.js';
 import * as securite from '../securite/service.js';
@@ -393,6 +394,98 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         },
       },
       async (request) => compteurs.definir(app.prisma, request.params.date, request.body.champ, request.body.valeur),
+    );
+
+    // ---------- Évènements (page d'accueil publique) ----------
+
+    const statutEvenementSchema = z.enum(['BROUILLON', 'PUBLIE']);
+    const evenementAdminSchema = z.object({
+      id: z.uuid(),
+      titre: z.string(),
+      description: z.string().nullable(),
+      lieu: z.string().nullable(),
+      dateDebut: z.iso.datetime(),
+      dateFin: z.iso.datetime().nullable(),
+      statut: statutEvenementSchema,
+      createdAt: z.iso.datetime(),
+      updatedAt: z.iso.datetime(),
+    });
+    const idEvenement = z.object({ id: z.uuid() });
+    const champsEvenementSchema = {
+      titre: z.string().trim().min(1).max(200),
+      description: z.string().trim().max(2000).nullable().optional(),
+      lieu: z.string().trim().max(200).nullable().optional(),
+      dateDebut: z.coerce.date(),
+      dateFin: z.coerce.date().nullable().optional(),
+      statut: statutEvenementSchema.optional(),
+    };
+
+    prive.get(
+      '/evenements',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Tous les évènements (brouillons et publiés)',
+          security: securiteOpenapi,
+          response: { 200: z.array(evenementAdminSchema), 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async () => evenements.lister(app.prisma),
+    );
+
+    prive.post(
+      '/evenements',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Créer un évènement (brouillon par défaut, invisible du public jusqu’à publication)',
+          security: securiteOpenapi,
+          body: z.object(champsEvenementSchema),
+          response: { 201: evenementAdminSchema, 400: erreurSchema, 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async (request, reply) => reply.status(201).send(await evenements.creer(app.prisma, request.body)),
+    );
+
+    prive.patch(
+      '/evenements/:id',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Modifier un évènement, y compris son statut (publier/dépublier)',
+          security: securiteOpenapi,
+          params: idEvenement,
+          body: z
+            .object(champsEvenementSchema)
+            .partial()
+            .refine((b) => Object.keys(b).length > 0, 'Aucun changement demandé.'),
+          response: { 200: evenementAdminSchema, 400: erreurSchema, 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
+        },
+      },
+      async (request) => {
+        const existe = await app.prisma.evenement.findUnique({ where: { id: request.params.id }, select: { id: true } });
+        if (!existe) throw new ErreurApi(404, 'EVENEMENT_INCONNU', 'Cet évènement n’existe pas.');
+        return evenements.modifier(app.prisma, request.params.id, request.body);
+      },
+    );
+
+    prive.delete(
+      '/evenements/:id',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Supprimer définitivement un évènement',
+          security: securiteOpenapi,
+          params: idEvenement,
+          response: { 204: z.null(), 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
+        },
+      },
+      async (request, reply) => {
+        const existe = await app.prisma.evenement.findUnique({ where: { id: request.params.id }, select: { id: true } });
+        if (!existe) throw new ErreurApi(404, 'EVENEMENT_INCONNU', 'Cet évènement n’existe pas.');
+        await evenements.supprimer(app.prisma, request.params.id);
+        return reply.status(204).send(null);
+      },
     );
 
     // ---------- Journal de sécurité (OWASP A09) ----------

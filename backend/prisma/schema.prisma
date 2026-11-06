@@ -206,3 +206,24 @@ model EvenementSecurite {
   @@index([createdAt])
   @@index([type, createdAt])
 }
+
+enum StatutEvenement {
+  BROUILLON
+  PUBLIE
+}
+
+// Évènements affichés sur la page d'accueil publique (dates du/des événements campus).
+// Un brouillon n'est visible que dans l'administration, jamais sur la page publique.
+model Evenement {
+  id          String          @id @default(uuid()) @db.Uuid
+  titre       String
+  description String?
+  lieu        String?
+  dateDebut   DateTime
+  dateFin     DateTime?
+  statut      StatutEvenement @default(BROUILLON)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([statut, dateDebut])
+}

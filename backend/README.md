@@ -43,8 +43,10 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Guide « IA responsable » (chiffres clés, 8 conseils, idées reçues, outils, 9 sources) | Fonctionnel | Tests automatiques, essai manuel |
 | Quiz IA du stand (6 questions sourcées, réponses anonymes, taux de réussite) | Fonctionnel | Tests automatiques, essai manuel |
 | Question « usage de l'IA » dans le questionnaire J+14 | Fonctionnel | Tests automatiques |
+| Sécurité (OWASP Top 10 2025, priorités 1 et 2) : journal d'événements, alertes, verrouillage anti-brute-force, CI | Fonctionnel | Tests automatiques, essai manuel ; voir `SECURITY.md` |
+| Page d'accueil publique (évènements) et publication côté admin | Fonctionnel côté API et admin ; page `frontend/` à construire | Tests automatiques, essai manuel admin |
 
-**69 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**112 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -156,6 +158,8 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | POST | `/api/quiz/reponses` | `{ reponses: { "<question>": "<choix>" } }` → score, corrections, explications, sources, taux de réussite des autres joueurs |
 | **Tableau de bord** | | |
 | GET | `/api/tableau-de-bord` | Statistiques collectives anonymes (public) |
+| **Page d'accueil** (public) | | |
+| GET | `/api/evenements` | Évènements publiés, triés par date de début (dates du/des évènements campus) |
 | **Administration** (si `ADMIN_MOT_DE_PASSE` est défini) | | |
 | POST | `/api/admin/session` | `{ motDePasse, nom }` → jeton admin (12 h) ; le prénom sert au journal. 5 essais par minute |
 | GET (admin) | `/api/admin/stats` | Activité jour par jour, statistiques par défi, répartition des réponses au suivi |
@@ -166,7 +170,11 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | DELETE (admin) | `/api/admin/participants/:id` | Supprimer le compte et ses données, `{ motif? }` |
 | DELETE (admin) | `/api/admin/engagements/:id` | Annuler un défi (validation frauduleuse), `{ motif? }` |
 | GET (admin) | `/api/admin/journal` | 200 dernières actions de l'équipe (qui, quoi, quand, motif) |
-| GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `engagements`, `suivis`, `participants`, `quiz` |
+| GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `engagements`, `suivis`, `participants`, `quiz`, `stand`, `securite` |
+| GET (admin) | `/api/admin/evenements` | Tous les évènements de la page d'accueil, brouillons compris |
+| POST (admin) | `/api/admin/evenements` | Créer un évènement (`BROUILLON` par défaut) : `{ titre, description?, lieu?, dateDebut, dateFin?, statut? }` |
+| PATCH (admin) | `/api/admin/evenements/:id` | Modifier un évènement, y compris `statut` (publier/dépublier) |
+| DELETE (admin) | `/api/admin/evenements/:id` | Supprimer définitivement un évènement |
 | **Développement uniquement** (absent en production) | | |
 | POST (participant) | `/api/dev/vieillir-bilans` | Reculer mes bilans de N jours : `{ jours }` |
 | POST | `/api/dev/relances` | Envoyer les notifications tout de suite |
@@ -194,7 +202,7 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `COMPTE_BLOQUE` | 403 | Compte suspendu par l'équipe (sur toutes les routes du participant et à la reconnexion) |
 | `PARTICIPANT_INCONNU` | 404 | Administration : participant inexistant ou supprimé |
 | `SESSION_INVALIDE` | 401 | Jeton absent, expiré, ou compte supprimé → renvoyer vers la reconnexion |
-| `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
+| `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `EVENEMENT_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE` | 409 | Règle des défis non respectée |
 | `SUIVI_PAS_ENCORE_DISPONIBLE`, `SUIVI_DEJA_REMPLI` | 409 | Questionnaire trop tôt ou déjà rempli |
 | `TROP_DE_REQUETES` | 429 | Limite de débit atteinte |
@@ -217,6 +225,14 @@ L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-desso
 ### Configuration
 - Le front tourne sur `http://localhost:5173` (Vite) : c'est l'origine autorisée par défaut (`CORS_ORIGIN`). Pour une autre adresse, l'ajouter dans `.env` (plusieurs origines séparées par des virgules).
 - Générer les types TypeScript depuis `http://localhost:4000/docs/json` (par exemple avec `openapi-typescript`) pour rester synchronisé avec l'API.
+
+### Page d'accueil
+- C'est la route `/` : remplace l'ancien écran de connexion direct. Accessible **sans compte**.
+  Affiche les évènements publiés (`GET /api/evenements`, public, triés par date de début) et un
+  bouton vers `/connexion` (inscription/reconnexion) — et vers l'espace participant si déjà connecté.
+- Pas de évènement publié : afficher un message neutre, pas une erreur (la liste peut être vide).
+- Publication côté équipe : un évènement créé en brouillon (`/admin/`, onglet « Évènements »)
+  n'apparaît sur cette page qu'une fois son statut passé à `publié`.
 
 ### Compte et session
 - **Afficher le code de récupération une seule fois**, en grand, avec un **QR code** (bibliothèque côté front, par exemple `qrcode`) et un bouton « copier ». L'API ne le renverra jamais. Insister pour qu'il soit gardé (capture d'écran).

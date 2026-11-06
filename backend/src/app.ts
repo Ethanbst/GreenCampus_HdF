@@ -19,6 +19,7 @@ import adminRoutes from './modules/admin/routes.js';
 import bilansRoutes from './modules/bilans/routes.js';
 import defisRoutes from './modules/defis/routes.js';
 import devRoutes from './modules/dev/routes.js';
+import evenementsRoutes from './modules/evenements/routes.js';
 import filieresRoutes from './modules/filieres/routes.js';
 import guideIaRoutes from './modules/guide-ia/routes.js';
 import participantsRoutes from './modules/participants/routes.js';
@@ -119,6 +120,7 @@ export async function buildApp(config: Config) {
   await app.register(
     async (api) => {
       await api.register(filieresRoutes);
+      await api.register(evenementsRoutes);
       await api.register(participantsRoutes, {
         limiteInscription: config.RATE_LIMIT_INSCRIPTION_PAR_MIN,
         limiteConnexion: config.RATE_LIMIT_CONNEXION_PAR_MIN,

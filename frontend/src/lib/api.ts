@@ -125,6 +125,15 @@ export type TableauDeBord = {
   misAJourA: string
 }
 
+export type Evenement = {
+  id: string
+  titre: string
+  description: string | null
+  lieu: string | null
+  dateDebut: string
+  dateFin: string | null
+}
+
 const CLE_TOKEN = 'greencampus-token'
 
 export function lireToken(): string | null {
@@ -185,6 +194,8 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 }
 
 export const listerFilieres = () => apiFetch<Filiere[]>('/filieres')
+
+export const listerEvenements = () => apiFetch<Evenement[]>('/evenements')
 
 export const tableauDeBord = () => apiFetch<TableauDeBord>('/tableau-de-bord')
 

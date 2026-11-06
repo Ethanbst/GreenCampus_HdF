@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider } from './lib/AuthContext'
+import { Accueil } from './pages/Accueil'
 import { Bilan } from './pages/Bilan'
 import { Connexion } from './pages/Connexion'
 import { Defis } from './pages/Defis'
@@ -13,7 +14,8 @@ function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Connexion />} />
+          <Route path="/" element={<Accueil />} />
+          <Route path="/connexion" element={<Connexion />} />
           <Route element={<Layout />}>
             <Route path="/tableau-de-bord" element={<TableauDeBord />} />
             <Route element={<ProtectedRoute />}>

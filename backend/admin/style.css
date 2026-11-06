@@ -35,8 +35,9 @@ p.aide { color: var(--gris); font-size: .9rem; margin: .2rem 0 .8rem; }
 .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
 
 label { display: block; font-size: .9rem; margin: .6rem 0 .2rem; }
-input, select { font: inherit; padding: .45rem .5rem; border: 1px solid var(--bord); border-radius: 6px; width: 100%; background: white; }
+input, select, textarea { font: inherit; padding: .45rem .5rem; border: 1px solid var(--bord); border-radius: 6px; width: 100%; background: white; }
 input[type=checkbox], input[type=radio] { width: auto; margin-right: .4rem; }
+textarea { min-height: 4rem; resize: vertical; }
 button {
   font: inherit; cursor: pointer; padding: .5rem .9rem; border-radius: 6px;
   border: 1px solid var(--vert); background: var(--vert); color: white;
