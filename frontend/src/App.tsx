@@ -6,6 +6,7 @@ import { Accueil } from './pages/Accueil'
 import { Bilan } from './pages/Bilan'
 import { Connexion } from './pages/Connexion'
 import { Defis } from './pages/Defis'
+import { MonCompte } from './pages/MonCompte'
 import { Suivi } from './pages/Suivi'
 import { TableauDeBord } from './pages/TableauDeBord'
 
@@ -22,6 +23,7 @@ function App() {
               <Route path="/bilan" element={<Bilan />} />
               <Route path="/defis" element={<Defis />} />
               <Route path="/suivi" element={<Suivi />} />
+              <Route path="/mon-compte" element={<MonCompte />} />
             </Route>
           </Route>
         </Routes>

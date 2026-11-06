@@ -24,6 +24,15 @@
   color: var(--muted);
 }
 
+.pseudo {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.pseudo:hover {
+  text-decoration: underline;
+}
+
 .deconnexion {
   background: none;
   border: none;

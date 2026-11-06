@@ -9,6 +9,8 @@ type AuthState = {
   inscrire: (data: { filiereId: number; annee: Annee }) => Promise<{ codeRecuperation: string }>
   connecter: (codeRecuperation: string) => Promise<void>
   deconnecter: () => void
+  modifierProfil: (data: { filiereId?: number; annee?: Annee }) => Promise<void>
+  supprimerCompte: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -42,6 +44,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setParticipant(resultat.participant)
     },
     deconnecter() {
+      api.deconnecter()
+      setParticipant(null)
+    },
+    async modifierProfil(data) {
+      const resultat = await api.modifierProfil(data)
+      setParticipant(resultat)
+    },
+    async supprimerCompte() {
+      await api.supprimerCompte()
       api.deconnecter()
       setParticipant(null)
     },

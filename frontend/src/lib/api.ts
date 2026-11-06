@@ -219,6 +219,11 @@ export async function connecter(codeRecuperation: string) {
 
 export const monProfil = () => apiFetch<Participant>('/me')
 
+export const modifierProfil = (data: { filiereId?: number; annee?: Annee }) =>
+  apiFetch<Participant>('/me', { method: 'PATCH', body: JSON.stringify(data) })
+
+export const supprimerCompte = () => apiFetch<void>('/me', { method: 'DELETE' })
+
 export function deconnecter() {
   memoriserToken(null)
 }

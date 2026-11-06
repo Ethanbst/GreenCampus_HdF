@@ -28,7 +28,9 @@ export function Layout() {
         <div className={styles.session}>
           {participant ? (
             <>
-              <span>{participant.pseudo}</span>
+              <Link to="/mon-compte" className={styles.pseudo}>
+                {participant.pseudo}
+              </Link>
               <button type="button" className={styles.deconnexion} onClick={deconnecter}>
                 Se déconnecter
               </button>
