@@ -73,8 +73,10 @@
 }
 
 .footer {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-4);
   padding: var(--sp-5) max(1rem, env(safe-area-inset-left, 0px));
-  text-align: center;
 }
 .footer a {
   color: var(--muted);
