@@ -2,7 +2,7 @@
 
 Ce document décrit le modèle de menaces de l'application, les mesures en place pour chaque catégorie du **Top 10 OWASP 2025**, les risques acceptés et la checklist de mise en production. Il est tenu à jour sur la branche `securite`.
 
-Dernière mise à jour : 18/10/2026.
+Dernière mise à jour : 07/11/2026.
 
 ## Signaler une vulnérabilité
 
@@ -43,7 +43,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | Catégorie | Mesures | État |
 |---|---|---|
 | **A01 Contrôle d'accès défaillant** | Chaque requête de participant ne porte que sur ses propres données (filtre systématique par son identifiant ; un engagement d'un autre renvoie 404). Rôles admin et participant séparés : un jeton de participant est refusé sur l'admin, et inversement. Un compte bloqué perd tout accès, même avec son code. | Fait (tests `participants`, `bilans-defis`, `admin`, `moderation`) |
-| **A02 Mauvaise configuration de sécurité** | CSP stricte (aucun script ni style en ligne, pas d'iframe tierce), en-têtes Helmet (HSTS, nosniff…). `/docs`, `/demo/` et `/api/dev/*` désactivés par défaut en production. Refus de démarrer avec le secret d'exemple, un mot de passe admin de moins de 16 caractères ou une origine CORS non HTTPS ; `*` refusé. Confiance limitée au nombre réel de reverse proxys (`TRUST_PROXY`). | Fait (tests `securite`) |
+| **A02 Mauvaise configuration de sécurité** | CSP stricte (aucun script ni style en ligne, pas d'iframe tierce), en-têtes Helmet (HSTS, nosniff…). `/docs`, `/demo/` et `/api/dev/*` désactivés par défaut en production, `/admin/` désactivée par défaut (`ADMIN_ENABLED`). Refus de démarrer avec le secret d'exemple ou une origine CORS non HTTPS ; `*` refusé. Confiance limitée au nombre réel de reverse proxys (`TRUST_PROXY`). | Fait (tests `securite`) |
 | | Même CSP sur le serveur qui héberge le front (voir section 5). | À faire (Mahdi) |
 | **A03 Défaillances de la chaîne d'approvisionnement** | `package-lock.json` versionnés, installation par `npm ci`. `npm audit` bloquant en CI (niveau « high »). Dependabot hebdomadaire (npm, GitHub Actions, Docker). Actions GitHub épinglées par empreinte de commit. Vulnérabilité de `deepmerge-ts` (CLI Prisma, GHSA-ggr8-5vv4-36mx) corrigée par un `override` npm vers la version 8 (voir section 3). | Fait |
 | | Épingler l'image de base Docker par empreinte et alléger l'image. | À faire (priorité 3) |
@@ -51,7 +51,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | | Sauvegardes de la base chiffrées ; procédure de rotation de `JWT_SECRET` (changer le secret invalide toutes les sessions). | À faire (priorité 3) |
 | **A05 Injection** | Requêtes SQL paramétrées (Prisma, gabarits `$queryRaw`). Toutes les entrées validées par des schémas Zod. Réponses du bilan filtrées avant le moteur publicodes (une chaîne y serait une formule). Exports CSV protégés contre l'injection de formules. Échappement systématique côté front (React) et dans `/admin/` (`textContent`). | Fait (tests `ngc`, `admin`) |
 | **A06 Conception non sécurisée** | Anonymat par conception (aucune donnée d'identité). Calcul du bilan uniquement côté serveur. Règles métier anti-triche (3 défis par semaine, gain figé à l'engagement, seuil d'anonymat de 5 au tableau de bord). Ce document. | Fait |
-| **A07 Échecs d'authentification** | Limitation de débit sur l'inscription, la reconnexion et la connexion admin. Verrou global de l'admin (20 échecs en 15 minutes, toutes IP confondues). Réponse en temps constant, que le code existe ou non. Sessions admin de 12 heures. | Fait (tests `securite`, `participants`) |
+| **A07 Échecs d'authentification** | Limitation de débit sur l'inscription, la reconnexion et la connexion admin. Comptes admin nominatifs (prénom + mot de passe généré par l'application, jamais choisi) ; verrou par compte (20 échecs en 15 minutes sur un même prénom, pas global). Réponse en temps constant, que le code/prénom existe ou non (hash factice). Sessions admin de 12 heures, revérifiées en base à chaque requête (un compte bloqué perd l'accès immédiatement). | Fait (tests `securite`, `participants`, `comptes-admin`) |
 | | Jeton participant dans un cookie `HttpOnly` plutôt que dans le `localStorage` (voir section 4). | Décision (Ethan B. et Ethan J.) |
 | **A08 Défaillances d'intégrité des logiciels et des données** | CI obligatoire (tests, types, audit, image Docker). Actions épinglées par empreinte. Aucune désérialisation de données non fiables (JSON validé uniquement). | Fait |
 | | Protéger la branche `main` : pull request et CI verte obligatoires (voir section 6). | À faire (propriétaire du dépôt) |
@@ -66,10 +66,10 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 |---|---|---|
 | Validation des défis **déclarative** | Impossible de vérifier qu'un étudiant a vraiment mangé végétarien | Alertes de modération, exclusion des statistiques, chiffres présentés comme des estimations |
 | **Multi-comptes** | Aucune donnée d'identité, donc pas de moyen fiable de lier deux comptes | Seuil d'anonymat, modération, plafonds du modèle |
-| **Verrou de l'admin déclenchable** par un attaquant | Un attaquant peut volontairement provoquer 20 échecs pour bloquer la connexion 15 minutes | Les sessions déjà ouvertes continuent de fonctionner ; l'événement est tracé et lève une alerte |
+| **Verrou de l'admin déclenchable** par un attaquant | Un attaquant qui connaît un prénom peut volontairement provoquer 20 échecs pour bloquer la connexion de ce compte 15 minutes (le verrou est par prénom, pas global : les autres comptes restent utilisables) | Les sessions déjà ouvertes continuent de fonctionner ; l'événement est tracé et lève une alerte |
 | **Une seule instance** de l'API | Limitation de débit, verrou admin et cache en mémoire | Suffisant pour la charge prévue (quelques centaines d'étudiants) |
 | **`override` de `deepmerge-ts`** en version 8 sous Prisma 6 | Évite une migration majeure vers Prisma 7 à quelques semaines de l'événement. Prisma n'utilise que la fonction `deepmerge`, inchangée en version 8 | Validé par `prisma validate`, `generate`, `migrate status` et les 102 tests. À retirer lors du passage à Prisma 7 |
-| Mot de passe admin **partagé** dans l'équipe | Pas de comptes individuels pour 5 personnes et quelques semaines | Prénom obligatoire, journal des actions, verrou, journal de sécurité |
+| Limite de **3 comptes admin** par défaut (`ADMIN_LIMITE_COMPTES`) | Dimensionnée pour l'équipe actuelle, pas un nombre arbitrairement grand | Configurable ; un super-admin peut bloquer/supprimer un compte inutilisé pour en créer un autre |
 
 ---
 
@@ -90,7 +90,10 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 
 - [ ] `NODE_ENV=production` (active les garde-fous ; l'API refuse de démarrer si la configuration est faible)
 - [ ] `JWT_SECRET` généré : `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
-- [ ] `ADMIN_MOT_DE_PASSE` généré, 20 caractères ou plus, partagé en privé dans l'équipe
+- [ ] `ADMIN_ENABLED=true`, premier compte amorcé via `ADMIN_SUPER_PRENOM`/`ADMIN_SUPER_MOT_DE_PASSE`
+      (mot de passe temporaire ≥ 12 caractères) puis `npm run db:seed` **une seule fois** ; ces
+      deux variables retirées du `.env` juste après, le compte réinitialisant son propre mot de
+      passe depuis l'onglet « Comptes admin »
 - [ ] Clés VAPID générées pour la production (`npx web-push generate-vapid-keys`), différentes de celles de développement
 - [ ] `CORS_ORIGIN` = l'URL HTTPS du front ; `DOCS_ENABLED` et `DEMO_ENABLED` **non définis**
 - [ ] `TRUST_PROXY=1` si Caddy est le seul proxy devant l'API (valeur par défaut en production)

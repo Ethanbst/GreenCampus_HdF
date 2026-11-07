@@ -59,6 +59,21 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 
 Prérequis : **Node.js 22+** et **Docker Desktop** (lancé).
 
+### Option rapide (Windows) : `scripts/dev.ps1`
+
+Depuis la racine du dépôt :
+
+```powershell
+./scripts/dev.ps1
+```
+
+Le script vérifie la position git (branche, retard/avance sur `origin`), démarre Postgres
+(`docker compose up -d db`), applique les migrations, régénère le client Prisma, lance le seed,
+puis ouvre le backend et le frontend chacun dans sa propre fenêtre. Il ne configure pas
+l'administration (voir ci-dessous) : à faire une fois à la main, même avec ce script.
+
+### Option manuelle (tous systèmes)
+
 ```bash
 # Depuis la racine du dépôt : base PostgreSQL de développement (crée aussi les bases de test)
 docker compose up -d
@@ -71,11 +86,28 @@ npm run db:seed               # insère les 16 filières et les 22 défis
 npm run dev                   # API sur http://localhost:4000
 ```
 
+### Activer l'administration et créer le premier compte
+
+L'interface `/admin/` est désactivée par défaut. Pour l'activer et créer ton premier compte
+(super-admin), avant de lancer `npm run db:seed` :
+
+1. Dans `.env`, mettre `ADMIN_ENABLED=true` et définir `ADMIN_SUPER_PRENOM` (ton prénom) +
+   `ADMIN_SUPER_MOT_DE_PASSE` (12 caractères minimum, un mot de passe temporaire choisi par toi).
+2. Lancer `npm run db:seed` (ou relancer `scripts/dev.ps1`, qui l'exécute aussi) : le compte
+   super-admin est créé **uniquement si aucun compte admin n'existe encore en base** — relancer
+   le seed ensuite ne recrée rien et n'écrase rien.
+3. Se connecter sur http://localhost:4000/admin/ avec ce prénom et ce mot de passe.
+4. Depuis l'onglet **« Comptes admin »**, cliquer sur « Réinitialiser le mot de passe » de ton
+   propre compte pour ne plus dépendre du mot de passe temporaire de l'`.env`, puis retirer
+   `ADMIN_SUPER_MOT_DE_PASSE` du `.env` (il ne sert plus et ne doit pas traîner en clair).
+5. Les comptes suivants (coéquipiers) se créent ensuite depuis cet onglet, pas depuis l'`.env` —
+   voir section 7 pour le détail (rôles, blocage, limite de comptes).
+
 | Adresse | Contenu |
 |---|---|
-| http://localhost:5173 | **Interface étudiante** (React, `frontend/`) : accueil, compte, mon compte, bilan, défis, suivi, tableau de bord, protection des données |
+| http://localhost:5173 | **Interface étudiante** (React, `frontend/`) : accueil, compte, mon compte, bilan, défis, suivi, tableau de bord, protection des données, équipe |
 | http://localhost:4000/demo/ | Interface de test : compte, bilan, défis, suivi, tableau de bord |
-| http://localhost:4000/admin/ | Interface d'administration de l'équipe (comptes nominatifs, `ADMIN_ENABLED=true` dans le `.env`) |
+| http://localhost:4000/admin/ | Interface d'administration de l'équipe (comptes nominatifs, voir ci-dessus) |
 | http://localhost:4000/docs | Documentation interactive de l'API (Swagger), avec un bouton « Try it out » sur chaque route |
 | http://localhost:4000/docs/json | Spécification OpenAPI brute, pour générer les types côté front |
 | `npx prisma studio` | Interface pour parcourir la base sur http://localhost:5555 |
