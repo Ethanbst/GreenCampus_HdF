@@ -2,16 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { detecterAlertes, SEUILS } from '../src/modules/admin/moderation.js';
+import { connecterAdmin } from './aide-admin.js';
 
-const MOT_DE_PASSE = 'mot-de-passe-de-test-123';
 const HEURE = 60 * 60 * 1000;
 let app: Awaited<ReturnType<typeof buildApp>>;
-let admin: Record<string, string>;
+let admin: Awaited<ReturnType<typeof connecterAdmin>>;
 
 beforeAll(async () => {
-  app = await buildApp(loadConfig({ ...process.env, ADMIN_MOT_DE_PASSE: MOT_DE_PASSE }));
-  const res = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: MOT_DE_PASSE, nom: 'Camille' } });
-  admin = { authorization: `Bearer ${res.json().token}` };
+  app = await buildApp(loadConfig({ ...process.env, ADMIN_ENABLED: 'true' }));
+  admin = await connecterAdmin(app, { prenom: 'Camille' });
 });
 
 afterAll(() => app.close());
@@ -167,7 +166,7 @@ describe('actions de modération', () => {
     const journal = (await app.inject({ method: 'GET', url: '/api/admin/journal', headers: admin })).json();
     const pourLui = journal.filter((a: { cible: string }) => a.cible === t.pseudo);
     expect(pourLui.map((a: { action: string }) => a.action).sort()).toEqual(['BLOQUER', 'EXCLURE_DES_STATISTIQUES', 'SUPPRIMER_PARTICIPANT']);
-    expect(pourLui.every((a: { auteur: string }) => a.auteur === 'Camille')).toBe(true);
+    expect(pourLui.every((a: { auteur: string }) => a.auteur === admin.prenom)).toBe(true);
     expect(pourLui.find((a: { action: string }) => a.action === 'SUPPRIMER_PARTICIPANT').details).toEqual({ motif: 'Bilans fantaisistes' });
   });
 });

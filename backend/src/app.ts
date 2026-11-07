@@ -131,8 +131,12 @@ export async function buildApp(config: Config) {
       await api.register(suivisRoutes, { clePublique: config.VAPID_PUBLIC_KEY });
       await api.register(guideIaRoutes);
       await api.register(quizRoutes);
-      if (config.ADMIN_MOT_DE_PASSE) {
-        await api.register(adminRoutes, { prefix: '/admin', motDePasse: config.ADMIN_MOT_DE_PASSE });
+      if (config.ADMIN_ENABLED) {
+        await api.register(adminRoutes, {
+          prefix: '/admin',
+          limiteComptes: config.ADMIN_LIMITE_COMPTES,
+          limiteConnexionParMin: config.ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN,
+        });
       }
       // Outils de test (vieillir ses bilans, déclencher les relances) : jamais en production.
       if (config.NODE_ENV !== 'production' && config.DEMO_ENABLED) await api.register(devRoutes, { prefix: '/dev' });
@@ -140,8 +144,8 @@ export async function buildApp(config: Config) {
     { prefix: '/api' },
   );
 
-  // Interface d'administration de l'équipe : active dès qu'un mot de passe est configuré, y compris en production.
-  const adminActive = Boolean(config.ADMIN_MOT_DE_PASSE) && existsSync(DOSSIER_ADMIN);
+  // Interface d'administration de l'équipe : active via ADMIN_ENABLED, y compris en production.
+  const adminActive = config.ADMIN_ENABLED && existsSync(DOSSIER_ADMIN);
   if (adminActive) await app.register(fastifyStatic, { root: DOSSIER_ADMIN, prefix: '/admin/' });
 
   // Interface de test minimale (en attendant le vrai front).

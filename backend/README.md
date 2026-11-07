@@ -48,8 +48,10 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page d'accueil publique (évènements) et publication côté admin | Fonctionnel | Tests automatiques, essai manuel |
 | Page « Mon compte » (modifier filière/année, suppression RGPD) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Page « Protection des données » (`/confidentialite`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
+| Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
+| Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**126 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**136 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -73,7 +75,7 @@ npm run dev                   # API sur http://localhost:4000
 |---|---|
 | http://localhost:5173 | **Interface étudiante** (React, `frontend/`) : accueil, compte, mon compte, bilan, défis, suivi, tableau de bord, protection des données |
 | http://localhost:4000/demo/ | Interface de test : compte, bilan, défis, suivi, tableau de bord |
-| http://localhost:4000/admin/ | Interface d'administration de l'équipe (mot de passe `ADMIN_MOT_DE_PASSE` du `.env`) |
+| http://localhost:4000/admin/ | Interface d'administration de l'équipe (comptes nominatifs, `ADMIN_ENABLED=true` dans le `.env`) |
 | http://localhost:4000/docs | Documentation interactive de l'API (Swagger), avec un bouton « Try it out » sur chaque route |
 | http://localhost:4000/docs/json | Spécification OpenAPI brute, pour générer les types côté front |
 | `npx prisma studio` | Interface pour parcourir la base sur http://localhost:5555 |
@@ -163,8 +165,14 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | GET | `/api/tableau-de-bord` | Statistiques collectives anonymes (public) |
 | **Page d'accueil** (public) | | |
 | GET | `/api/evenements` | Évènements publiés, triés par date de début (dates du/des évènements campus) |
-| **Administration** (si `ADMIN_MOT_DE_PASSE` est défini) | | |
-| POST | `/api/admin/session` | `{ motDePasse, nom }` → jeton admin (12 h) ; le prénom sert au journal. 5 essais par minute |
+| **Administration** (si `ADMIN_ENABLED=true`) | | |
+| POST | `/api/admin/session` | `{ motDePasse, nom }` (prénom = identifiant du compte) → jeton admin (12 h). Compte inconnu/bloqué/mauvais mot de passe → même erreur générique. 5 essais par minute et par IP, verrou de 15 min après 20 échecs sur un même prénom |
+| GET (admin) | `/api/admin/moi` | Prénom et rôle (`ADMIN`/`SUPER_ADMIN`) du compte connecté |
+| GET (super-admin) | `/api/admin/comptes-admin` | Liste des comptes admin |
+| POST (super-admin) | `/api/admin/comptes-admin` | `{ prenom, role? }` → crée un compte, mot de passe généré renvoyé **une seule fois**. Refusé (409) au-delà de `ADMIN_LIMITE_COMPTES` ou si le prénom existe déjà |
+| PATCH (super-admin) | `/api/admin/comptes-admin/:id` | `{ bloque }` : bloquer/débloquer un compte (sauf soi-même, et sauf le dernier super-admin actif) |
+| POST (super-admin) | `/api/admin/comptes-admin/:id/reinitialiser-mot-de-passe` | Nouveau mot de passe généré, renvoyé une seule fois |
+| DELETE (super-admin) | `/api/admin/comptes-admin/:id` | Supprime définitivement un compte (sauf soi-même, et sauf le dernier super-admin actif) |
 | GET (admin) | `/api/admin/stats` | Activité jour par jour, statistiques par défi, répartition des réponses au suivi |
 | PATCH (admin) | `/api/admin/defis/:id` | `{ actif }` : retirer ou remettre un défi dans le catalogue |
 | GET (admin) | `/api/admin/participants` | Liste filtrable (`recherche`, `filtre=tous\|suspects\|exclus\|bloques`, `tri=recents\|alertes\|co2\|bilans`, `page`) avec activité et alertes |
@@ -323,7 +331,10 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | à générer, la clé privée est **secrète** | Notifications (`npx web-push generate-vapid-keys`). Vide = notifications désactivées |
 | `VAPID_SUJET` | `mailto:` d'un contact du groupe | Exigé par le protocole Web Push |
 | `DEMO_ENABLED` | ne pas définir (désactivé par défaut) | Interface `/demo/` et routes `/api/dev/*` |
-| `ADMIN_MOT_DE_PASSE` | ≥ 16 caractères en production, **secret**, partagé dans l'équipe uniquement | Active `/admin/` et `/api/admin/*`. Vide = administration désactivée |
+| `ADMIN_ENABLED` | `true` pour activer | Active `/admin/` et `/api/admin/*`. Les comptes eux-mêmes vivent en base (`CompteAdmin`), pas dans l'env |
+| `ADMIN_LIMITE_COMPTES` | `3` | Nombre maximum de comptes admin simultanés |
+| `ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN` | `5` | Tentatives de connexion admin autorisées par minute et par IP |
+| `ADMIN_SUPER_PRENOM` / `ADMIN_SUPER_MOT_DE_PASSE` | à retirer après le premier `db:seed` | Amorce le tout premier compte (`SUPER_ADMIN`), lu une seule fois si la table `CompteAdmin` est vide |
 | `ADMIN_SESSION_TTL` | `12h` | Durée d'une session d'administration |
 | `DOCS_ENABLED` | ne pas définir (désactivé par défaut) | Swagger sur `/docs` |
 | `SEUIL_ANONYMAT` | `5` | Seuil d'affichage des filières |
@@ -335,7 +346,7 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 - **Une seule instance** de l'API : la limitation de débit, le cache du tableau de bord et le minuteur des relances sont en mémoire. Avec plusieurs instances, les relances partiraient en double.
 - **Sauvegardes** quotidiennes de PostgreSQL (`pg_dump`).
 - **Supervision** : `GET /health` vérifie la base de données. Réponse `200 { "status": "ok", "base": "ok" }`, ou `503 { "status": "indisponible" }` si la base ne répond pas sous 2 s. À utiliser comme sonde de santé du conteneur.
-- **Garde-fous de production** : avec `NODE_ENV=production`, l'API **refuse de démarrer** si `JWT_SECRET` est la valeur d'exemple, si `ADMIN_MOT_DE_PASSE` fait moins de 16 caractères, ou si une origine CORS n'est pas en `https://`. `*` est refusé partout.
+- **Garde-fous de production** : avec `NODE_ENV=production`, l'API **refuse de démarrer** si `JWT_SECRET` est la valeur d'exemple, ou si une origine CORS n'est pas en `https://`. `*` est refusé partout.
 - **CSP du front** : la CSP de l'API ne s'applique qu'à ce qu'elle sert (`/admin/`, JSON). Le serveur qui héberge le front (Caddy) doit envoyer la même politique : `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`. Les polices du front sont déjà auto-hébergées, donc compatibles.
 - **Ressources** : environ 150 Mo de RAM. Le modèle Nos Gestes Climat est chargé une fois au démarrage (environ 0,2 s).
 - `docker-compose.yml` à la racine ne sert qu'au **développement** (PostgreSQL seul).
@@ -442,8 +453,25 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
   facteur qu'un t-shirt en coton) — à garder en tête en les saisissant.
 
 ### Administration
-- **Accès** : mot de passe d'équipe (`ADMIN_MOT_DE_PASSE`), comparé à temps constant, 5 essais par minute. Il donne un jeton portant le rôle `admin`, valable 12 h. Un jeton admin n'ouvre pas les routes des participants, et inversement (403).
-- **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Jour J* (nombre de personnes venues) ; *Vêtements* (catégories, quantités récupérées/données, bilan CO2 — voir ci-dessous) ; *Participants* (modération) ; *Journal* (actions de l'équipe) ; *Sécurité* (journal et alertes, OWASP A09). Même identité visuelle que le site public (`admin/style.css`, `admin/fonts/`).
+- **Accès** : comptes nominatifs (`CompteAdmin` : prénom unique + mot de passe généré aléatoirement
+  par l'application, jamais choisi par la personne). Connexion `{ motDePasse, nom }` → jeton
+  portant le rôle `admin` + le rôle du compte (`ADMIN`/`SUPER_ADMIN`), valable 12 h. Un jeton
+  admin n'ouvre pas les routes des participants, et inversement (403). Comparaison toujours à
+  temps constant (argon2 + hash factice si le prénom est inconnu, pour ne pas laisser deviner
+  les prénoms par le temps de réponse), 5 essais par minute et par IP, verrou applicatif de
+  15 min après 20 échecs sur un même prénom (`VerrouEchecs`, un par prénom). Un compte revérifié
+  à **chaque requête** (pas seulement à la connexion) : un compte bloqué perd l'accès
+  immédiatement, même avec un jeton encore valide.
+- **Comptes admin** (onglet « Comptes admin », visible seulement par un `SUPER_ADMIN`) : un
+  super-admin peut créer un compte (prénom + rôle, mot de passe généré affiché **une seule
+  fois**), le bloquer/débloquer, réinitialiser son mot de passe (nouveau mot de passe affiché
+  une seule fois) ou le supprimer définitivement. Nombre de comptes limité par
+  `ADMIN_LIMITE_COMPTES` (défaut 3). Garde-fous : un super-admin ne peut ni se bloquer ni se
+  supprimer lui-même, et il est impossible de bloquer/supprimer le dernier super-admin actif
+  (sinon plus personne ne pourrait gérer les comptes). Le tout premier compte (super-admin)
+  s'amorce via `npm run db:seed` et `ADMIN_SUPER_PRENOM`/`ADMIN_SUPER_MOT_DE_PASSE` (voir
+  section 5) : les comptes suivants se créent ensuite depuis cet onglet, pas depuis l'env.
+- **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Jour J* (nombre de personnes venues) ; *Vêtements* (catégories, quantités récupérées/données, bilan CO2 — voir ci-dessous) ; *Participants* (modération) ; *Journal* (actions de l'équipe, y compris la gestion des comptes admin) ; *Sécurité* (journal et alertes, OWASP A09) ; *Comptes admin* (super-admin seulement, voir ci-dessus). Même identité visuelle que le site public (`admin/style.css`, `admin/fonts/`).
 - **Exports CSV** pour Excel ou LibreOffice en français : séparateur `;`, virgule décimale, BOM UTF-8, dates à l'heure de Paris. Les cellules commençant par `= + - @` sont neutralisées (**injection de formules**). Les participants n'y figurent que par leur identifiant aléatoire (ni pseudo, ni code) : ce sont des données pseudonymes, à ne pas publier telles quelles.
 
 | Export | Contenu |
@@ -550,7 +578,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 npm test
 ```
 
-126 tests, répartis en 13 fichiers :
+136 tests, répartis en 14 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -561,7 +589,8 @@ npm test
 | `tableau-relances.test.ts` | Seuil d'anonymat, cumul du CO2 évité, questionnaires J+7 / J+14, abonnements, envoi unique des relances, abonnements expirés |
 | `ia.test.ts` | Guide (chaque chiffre a une source), quiz (aucune réponse divulguée avant de jouer, correction, refus des choix inconnus, anonymat), tableau de bord, admin et export du quiz, question J+14 |
 | `moderation.test.ts` | Détection des alertes, liste filtrée et recherche, fiche, exclusion (effet sur le tableau de bord public), blocage (session et reconnexion), annulation de défi, suppression, journal avec auteur et motif |
-| `admin.test.ts` | Format CSV et **neutralisation des formules**, mot de passe, séparation des rôles, statistiques, activation des défis, exports sans pseudo ni code |
+| `admin.test.ts` | Format CSV et **neutralisation des formules**, connexion (bon/mauvais mot de passe, prénom inconnu), séparation des rôles, statistiques, activation des défis, exports sans pseudo ni code |
+| `comptes-admin.test.ts` | Accès réservé aux super-admins, création (mot de passe affiché une fois, prénom unique, limite de comptes), blocage (perte d'accès immédiate), garde-fous anti-auto-action et dernier super-admin, réinitialisation de mot de passe, suppression |
 | `compteurs.test.ts` | Jour J (personnes venues) : auth, valeur par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, historique, export CSV |
 | `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), export CSV |
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs, comparaisons à temps constant, en-têtes de sécurité |

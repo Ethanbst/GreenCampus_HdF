@@ -3,12 +3,12 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { QUESTIONS_QUIZ } from '../src/modules/quiz/questions.js';
 import { QUESTIONNAIRES } from '../src/modules/suivis/questionnaire.js';
+import { connecterAdmin } from './aide-admin.js';
 
-const MOT_DE_PASSE = 'mot-de-passe-de-test-123';
 let app: Awaited<ReturnType<typeof buildApp>>;
 
 beforeAll(async () => {
-  app = await buildApp(loadConfig({ ...process.env, ADMIN_MOT_DE_PASSE: MOT_DE_PASSE }));
+  app = await buildApp(loadConfig({ ...process.env, ADMIN_ENABLED: 'true' }));
 });
 
 afterAll(() => app.close());
@@ -78,8 +78,7 @@ describe('quiz du stand', () => {
   });
 
   it('remonte dans l’administration (statistiques et export CSV)', async () => {
-    const jeton = (await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: MOT_DE_PASSE, nom: 'Testeur' } })).json().token;
-    const headers = { authorization: `Bearer ${jeton}` };
+    const headers = await connecterAdmin(app);
     const stats = (await app.inject({ method: 'GET', url: '/api/admin/stats', headers })).json();
     expect(stats.quiz.parties).toBeGreaterThan(0);
     const q = stats.quiz.questions.find((x: { id: string }) => x.id === 'ia-raisonnement');

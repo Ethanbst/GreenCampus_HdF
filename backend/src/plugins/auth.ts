@@ -1,12 +1,13 @@
 import jwt from '@fastify/jwt';
+import type { RoleAdmin } from '@prisma/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { ErreurApi } from '../lib/errors.js';
 
 declare module '@fastify/jwt' {
   interface FastifyJWT {
-    payload: { sub: string; role?: 'admin'; nom?: string };
-    user: { sub: string; role?: 'admin'; nom?: string };
+    payload: { sub: string; role?: 'admin'; nom?: string; roleAdmin?: RoleAdmin };
+    user: { sub: string; role?: 'admin'; nom?: string; roleAdmin?: RoleAdmin };
   }
 }
 
@@ -15,10 +16,11 @@ declare module 'fastify' {
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     authenticateAdmin: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     signerSession: (participantId: string) => string;
-    signerSessionAdmin: (nom: string) => string;
+    signerSessionAdmin: (compte: { id: string; prenom: string; role: RoleAdmin }) => string;
   }
   interface FastifyRequest {
     participantId: string;
+    compteAdmin: { id: string; prenom: string; role: RoleAdmin } | null;
   }
 }
 
@@ -26,9 +28,10 @@ export default fp<{ secret: string; ttl: string; ttlAdmin: string }>(async (app,
   await app.register(jwt, { secret: opts.secret, sign: { expiresIn: opts.ttl } });
 
   app.decorateRequest('participantId', '');
+  app.decorateRequest('compteAdmin', null);
   app.decorate('signerSession', (participantId: string) => app.jwt.sign({ sub: participantId }));
-  app.decorate('signerSessionAdmin', (nom: string) =>
-    app.jwt.sign({ sub: 'admin', role: 'admin', nom }, { expiresIn: opts.ttlAdmin }),
+  app.decorate('signerSessionAdmin', (compte: { id: string; prenom: string; role: RoleAdmin }) =>
+    app.jwt.sign({ sub: compte.id, role: 'admin', nom: compte.prenom, roleAdmin: compte.role }, { expiresIn: opts.ttlAdmin }),
   );
 
   // preHandler des routes protégées : jeton valide ET participant toujours existant (il a pu supprimer son compte).
@@ -68,5 +71,17 @@ export default fp<{ secret: string; ttl: string; ttlAdmin: string }>(async (app,
       await app.journalSecurite(request, 'ADMIN_ACCES_REFUSE', { motif: 'jeton de participant' });
       throw new ErreurApi(403, 'ACCES_REFUSE', 'Réservé à l’équipe GreenCampus.');
     }
+    // Le compte a pu être bloqué ou supprimé depuis l'émission du jeton (session admin longue, 12h) :
+    // on revérifie en base à chaque requête, comme pour un participant.
+    const compte = await app.prisma.compteAdmin.findUnique({
+      where: { id: request.user.sub },
+      select: { id: true, prenom: true, role: true, bloque: true },
+    });
+    if (!compte) throw new ErreurApi(401, 'SESSION_ADMIN_INVALIDE', 'Session d’administration absente ou expirée.');
+    if (compte.bloque) {
+      await app.journalSecurite(request, 'ADMIN_COMPTE_BLOQUE_TENTATIVE', { compteId: compte.id });
+      throw new ErreurApi(403, 'COMPTE_ADMIN_BLOQUE', 'Ce compte administrateur a été bloqué.');
+    }
+    request.compteAdmin = { id: compte.id, prenom: compte.prenom, role: compte.role };
   });
 });

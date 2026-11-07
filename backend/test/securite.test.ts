@@ -3,6 +3,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { VerrouEchecs } from '../src/lib/verrou.js';
 import { VERROU_ADMIN } from '../src/modules/admin/routes.js';
+import { connecterAdmin, MOT_DE_PASSE_ADMIN_TEST } from './aide-admin.js';
 
 // Variables dont la valeur par défaut dépend de l'environnement : retirées pour tester ces valeurs par défaut
 // (le .env local de développement les définit).
@@ -15,7 +16,6 @@ const PRODUCTION = {
   NODE_ENV: 'production',
   JWT_SECRET: 'Zq8sK2vN4pR7tW1xY5bC9dF3gH6jL0mQ-secret-solide',
   CORS_ORIGIN: 'https://greencampus.example.org',
-  ADMIN_MOT_DE_PASSE: 'un-mot-de-passe-tres-long-2026',
 };
 
 const apps: Awaited<ReturnType<typeof buildApp>>[] = [];
@@ -48,10 +48,6 @@ describe('A02 : configuration de production', () => {
     expect(() => loadConfig({ ...PRODUCTION, JWT_SECRET: 'a-remplacer-par-un-secret-de-plus-de-32-caracteres' })).toThrow(/JWT_SECRET/);
   });
 
-  it('exige un mot de passe admin d’au moins 16 caractères en production', () => {
-    expect(() => loadConfig({ ...PRODUCTION, ADMIN_MOT_DE_PASSE: 'douze-caract' })).toThrow(/16 caractères/);
-  });
-
   it('exige des origines CORS en https:// en production, et refuse « * » partout', () => {
     expect(() => loadConfig({ ...PRODUCTION, CORS_ORIGIN: 'http://greencampus.example.org' })).toThrow(/https/);
     expect(() => loadConfig({ ...process.env, CORS_ORIGIN: '*' })).toThrow(/\*/);
@@ -65,7 +61,7 @@ describe('A02 : configuration de production', () => {
 
 describe('A02 / A05 : en-têtes de sécurité et CSP', () => {
   it('envoie une CSP stricte sur l’API et les pages', async () => {
-    const a = await app({ ADMIN_MOT_DE_PASSE: 'mot-de-passe-de-test-123' });
+    const a = await app({ ADMIN_ENABLED: 'true' });
     for (const url of ['/api/filieres', '/admin/']) {
       const res = await a.inject({ method: 'GET', url });
       const csp = res.headers['content-security-policy'] as string;
@@ -115,7 +111,8 @@ describe('A02 / A07 : IP du client derrière le reverse proxy', () => {
 
 describe('A07 : connexion à l’administration', () => {
   it('verrouille la connexion admin après trop d’échecs, même depuis des IP différentes', async () => {
-    const a = await app({ TRUST_PROXY: '1', ADMIN_MOT_DE_PASSE: 'mot-de-passe-de-test-123' });
+    const a = await app({ TRUST_PROXY: '1', ADMIN_ENABLED: 'true' });
+    await connecterAdmin(a, { prenom: 'Test' });
     const connexion = (ip: string, motDePasse: string) =>
       a.inject({ method: 'POST', url: '/api/admin/session', headers: { 'x-forwarded-for': ip }, payload: { motDePasse, nom: 'Test' } });
 
@@ -123,7 +120,7 @@ describe('A07 : connexion à l’administration', () => {
       expect((await connexion(`198.51.100.${i}`, 'mauvais')).statusCode).toBe(401);
     }
     // Même le bon mot de passe est refusé pendant le verrou.
-    const bloque = await connexion('198.51.100.250', 'mot-de-passe-de-test-123');
+    const bloque = await connexion('198.51.100.250', MOT_DE_PASSE_ADMIN_TEST);
     expect(bloque.statusCode).toBe(429);
     expect(bloque.json().code).toBe('ADMIN_VERROUILLE');
   });

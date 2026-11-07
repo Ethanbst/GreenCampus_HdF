@@ -3,16 +3,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { alertesActives, enregistrer, purger } from '../src/modules/securite/service.js';
+import { connecterAdmin } from './aide-admin.js';
 
-const MOT_DE_PASSE = 'mot-de-passe-de-test-123';
 let app: Awaited<ReturnType<typeof buildApp>>;
-let admin: Record<string, string>;
+let admin: Awaited<ReturnType<typeof connecterAdmin>>;
 
 beforeAll(async () => {
   // TRUST_PROXY=1 : chaque test se donne sa propre IP via X-Forwarded-For pour retrouver ses événements.
-  app = await buildApp(loadConfig({ ...process.env, ADMIN_MOT_DE_PASSE: MOT_DE_PASSE, TRUST_PROXY: '1', RATE_LIMIT_CONNEXION_PAR_MIN: '3' }));
-  const res = await app.inject({ method: 'POST', url: '/api/admin/session', headers: { 'x-forwarded-for': '192.0.2.1' }, payload: { motDePasse: MOT_DE_PASSE, nom: 'Camille' } });
-  admin = { authorization: `Bearer ${res.json().token}` };
+  app = await buildApp(loadConfig({ ...process.env, ADMIN_ENABLED: 'true', TRUST_PROXY: '1', RATE_LIMIT_CONNEXION_PAR_MIN: '3' }));
+  admin = await connecterAdmin(app, { prenom: 'Camille', headers: { 'x-forwarded-for': '192.0.2.1' } });
 });
 
 afterAll(() => app.close());
@@ -25,7 +24,7 @@ describe('journal des événements de sécurité', () => {
   it('trace les connexions admin réussies, avec le prénom', async () => {
     const e = await evenements('192.0.2.1');
     expect(e.map((x) => x.type)).toContain('ADMIN_CONNEXION');
-    expect(e.find((x) => x.type === 'ADMIN_CONNEXION')!.details).toEqual({ nom: 'Camille' });
+    expect(e.find((x) => x.type === 'ADMIN_CONNEXION')!.details).toEqual({ nom: admin.prenom });
   });
 
   it('trace les échecs de connexion admin', async () => {

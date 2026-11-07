@@ -6,6 +6,8 @@ export const TYPES_EVENEMENT = {
   ADMIN_ECHEC_CONNEXION: 'alerte',
   ADMIN_VERROUILLE: 'critique',
   ADMIN_ACCES_REFUSE: 'alerte',
+  ADMIN_ACCES_SUPER_REFUSE: 'alerte',
+  ADMIN_COMPTE_BLOQUE_TENTATIVE: 'info',
   CODE_INVALIDE: 'info',
   TROP_DE_REQUETES: 'alerte',
   COMPTE_BLOQUE_TENTATIVE: 'info',
@@ -17,6 +19,7 @@ export const REGLES_ALERTE: { type: TypeEvenement; seuil: number; message: (n: n
   { type: 'ADMIN_VERROUILLE', seuil: 1, message: () => 'La connexion à l’administration a été verrouillée après trop d’échecs (attaque par force brute possible).' },
   { type: 'ADMIN_ECHEC_CONNEXION', seuil: 10, message: (n) => `${n} échecs de connexion à l’administration en une heure.` },
   { type: 'ADMIN_ACCES_REFUSE', seuil: 5, message: (n) => `${n} tentatives d’accès à l’administration avec un jeton non autorisé en une heure.` },
+  { type: 'ADMIN_ACCES_SUPER_REFUSE', seuil: 5, message: (n) => `${n} tentatives d’un compte admin non super-admin d’accéder à la gestion des comptes en une heure.` },
   { type: 'CODE_INVALIDE', seuil: 100, message: (n) => `${n} codes de récupération invalides en une heure (essais de codes au hasard ?).` },
   { type: 'TROP_DE_REQUETES', seuil: 50, message: (n) => `${n} dépassements de limite de débit en une heure.` },
 ];

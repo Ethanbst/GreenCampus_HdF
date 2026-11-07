@@ -9,7 +9,6 @@ const booleenFacultatif = z
 
 // Valeurs d'exemple de .env.example : refusées en production (OWASP A02, mauvaise configuration).
 const SECRETS_EXEMPLE = ['a-remplacer-par-un-secret-de-plus-de-32-caracteres'];
-const MOT_DE_PASSE_ADMIN_MIN_PRODUCTION = 16;
 
 const schema = z
   .object({
@@ -32,11 +31,11 @@ const schema = z
     DOCS_ENABLED: booleenFacultatif,
     DEMO_ENABLED: booleenFacultatif,
     SEUIL_ANONYMAT: z.coerce.number().int().min(1).default(5),
-    // Mot de passe de l'équipe pour /admin/ (vide = administration désactivée).
-    ADMIN_MOT_DE_PASSE: z
-      .string()
-      .default('')
-      .refine((v) => v === '' || v.length >= 12, 'ADMIN_MOT_DE_PASSE doit faire au moins 12 caractères'),
+    // Interface /admin/ désactivée par défaut (opt-in explicite). Les comptes eux-mêmes vivent en
+    // base (CompteAdmin) : voir ADMIN_SUPER_PRENOM/ADMIN_SUPER_MOT_DE_PASSE pour amorcer le premier.
+    ADMIN_ENABLED: booleenFacultatif.transform((v) => v ?? false),
+    ADMIN_LIMITE_COMPTES: z.coerce.number().int().positive().default(3),
+    ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN: z.coerce.number().int().positive().default(5),
     ADMIN_SESSION_TTL: z.string().default('12h'),
     TABLEAU_CACHE_SECONDES: z.coerce.number().min(0).default(10),
     VAPID_PUBLIC_KEY: z.string().default(''),
@@ -54,13 +53,6 @@ const schema = z
     // Garde-fous de production : mieux vaut refuser de démarrer que tourner avec une configuration faible.
     if (SECRETS_EXEMPLE.includes(c.JWT_SECRET) || /remplacer|exemple|changeme/i.test(c.JWT_SECRET)) {
       ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET est la valeur d’exemple : générer un vrai secret.' });
-    }
-    if (c.ADMIN_MOT_DE_PASSE && c.ADMIN_MOT_DE_PASSE.length < MOT_DE_PASSE_ADMIN_MIN_PRODUCTION) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['ADMIN_MOT_DE_PASSE'],
-        message: `En production, ADMIN_MOT_DE_PASSE doit faire au moins ${MOT_DE_PASSE_ADMIN_MIN_PRODUCTION} caractères.`,
-      });
     }
     if (origines.some((o) => !o.startsWith('https://'))) {
       ctx.addIssue({ code: 'custom', path: ['CORS_ORIGIN'], message: 'En production, les origines CORS doivent être en https://.' });

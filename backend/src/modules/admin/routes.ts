@@ -1,10 +1,12 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import argon2 from 'argon2';
 import { CategorieDefi, EtapeSuivi } from '@prisma/client';
+import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { ErreurApi } from '../../lib/errors.js';
 import { VerrouEchecs } from '../../lib/verrou.js';
 import { erreurSchema } from '../../lib/schemas.js';
+import * as comptes from './comptes.js';
 import * as compteurs from './compteurs.js';
 import * as evenements from './evenements.js';
 import * as moderation from './moderation.js';
@@ -12,12 +14,10 @@ import * as service from './service.js';
 import * as securite from '../securite/service.js';
 import * as vetements from './vetements.js';
 
-// Comparaison à temps constant (sur des empreintes de même longueur).
-function memeMotDePasse(saisi: string, attendu: string) {
-  const a = createHash('sha256').update(saisi).digest();
-  const b = createHash('sha256').update(attendu).digest();
-  return timingSafeEqual(a, b);
-}
+// Hash factice calculé une fois, utilisé quand le prénom saisi ne correspond à aucun compte :
+// évite qu'une connexion sur un prénom inconnu réponde plus vite qu'une connexion sur un prénom
+// existant mais un mauvais mot de passe (ce qui permettrait de deviner les prénoms des comptes).
+const hashFactice = argon2.hash('mot-de-passe-factice-pour-comparaison-a-temps-constant');
 
 const statsSchema = z.object({
   participants: z.number().int(),
@@ -82,36 +82,53 @@ const securiteOpenapi = [{ bearerAuth: [] }];
 // Au-delà de 20 mots de passe faux en 15 minutes (toutes IP confondues), la connexion admin est verrouillée 15 minutes.
 export const VERROU_ADMIN = { seuil: 20, fenetreMs: 15 * 60_000, dureeMs: 15 * 60_000 };
 
-const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) => {
-  const verrou = new VerrouEchecs(VERROU_ADMIN.seuil, VERROU_ADMIN.fenetreMs, VERROU_ADMIN.dureeMs);
+const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParMin: number }> = async (app, opts) => {
+  // Un verrou par prénom (et non global) : les échecs sur un compte n'en verrouillent pas un autre.
+  const verrous = new Map<string, VerrouEchecs>();
+  const verrouDe = (prenom: string) => {
+    const cle = prenom.toLowerCase();
+    let v = verrous.get(cle);
+    if (!v) {
+      v = new VerrouEchecs(VERROU_ADMIN.seuil, VERROU_ADMIN.fenetreMs, VERROU_ADMIN.dureeMs);
+      verrous.set(cle, v);
+    }
+    return v;
+  };
 
   app.post(
     '/session',
     {
-      config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
+      config: { rateLimit: { max: opts.limiteConnexionParMin, timeWindow: '1 minute' } },
       schema: {
         tags: ['Administration'],
-        summary: 'Ouvrir une session d’administration (mot de passe de l’équipe)',
-        description: 'Le prénom est enregistré dans le journal des actions.',
+        summary: 'Ouvrir une session d’administration (compte nominatif)',
+        description: 'Le prénom identifie le compte admin, créé et géré par un super-admin (voir /admin/comptes-admin).',
         body: z.object({ motDePasse: z.string().min(1).max(200), nom: z.string().trim().min(2).max(40) }),
         response: { 200: z.object({ token: z.string() }), 401: erreurSchema, 429: erreurSchema },
       },
     },
     async (request) => {
+      const prenom = request.body.nom.trim();
+      const verrou = verrouDe(prenom);
       if (verrou.estVerrouille()) {
         throw new ErreurApi(429, 'ADMIN_VERROUILLE', `Trop d’échecs de connexion : réessaie dans ${verrou.minutesRestantes()} min.`);
       }
-      if (!memeMotDePasse(request.body.motDePasse, opts.motDePasse)) {
+      const compte = await app.prisma.compteAdmin.findUnique({ where: { prenom } });
+      // Toujours vérifier un hash (réel ou factice) : un prénom inconnu ne doit pas répondre plus
+      // vite qu'un prénom existant avec un mauvais mot de passe (évite de deviner les prénoms).
+      const motDePasseValide = await argon2.verify(compte?.motDePasseHash ?? (await hashFactice), request.body.motDePasse).catch(() => false);
+      if (!compte || compte.bloque || !motDePasseValide) {
         const recents = verrou.echec();
-        await app.journalSecurite(request, 'ADMIN_ECHEC_CONNEXION', { nom: request.body.nom });
+        await app.journalSecurite(request, 'ADMIN_ECHEC_CONNEXION', { nom: prenom });
         if (verrou.estVerrouille()) {
-          await app.journalSecurite(request, 'ADMIN_VERROUILLE', { dureeMinutes: verrou.minutesRestantes() });
+          await app.journalSecurite(request, 'ADMIN_VERROUILLE', { nom: prenom, dureeMinutes: verrou.minutesRestantes() });
         }
         request.log.warn({ ip: request.ip, echecsRecents: recents }, 'Échec de connexion admin');
-        throw new ErreurApi(401, 'MOT_DE_PASSE_INVALIDE', 'Mot de passe incorrect.');
+        throw new ErreurApi(401, 'IDENTIFIANTS_INVALIDES', 'Prénom ou mot de passe incorrect.');
       }
-      await app.journalSecurite(request, 'ADMIN_CONNEXION', { nom: request.body.nom });
-      return { token: app.signerSessionAdmin(request.body.nom) };
+      await app.prisma.compteAdmin.update({ where: { id: compte.id }, data: { derniereConnexionAt: new Date() } });
+      await app.journalSecurite(request, 'ADMIN_CONNEXION', { nom: prenom });
+      return { token: app.signerSessionAdmin(compte) };
     },
   );
 
@@ -119,6 +136,27 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
   await app.register(async (contexte) => {
     const prive = contexte.withTypeProvider<ZodTypeProvider>();
     prive.addHook('preHandler', app.authenticateAdmin);
+
+    // Réservé aux comptes SUPER_ADMIN : à ajouter en plus de authenticateAdmin sur une route.
+    async function exigerSuperAdmin(request: FastifyRequest) {
+      if (request.compteAdmin?.role !== 'SUPER_ADMIN') {
+        await app.journalSecurite(request, 'ADMIN_ACCES_SUPER_REFUSE', { compteId: request.compteAdmin?.id });
+        throw new ErreurApi(403, 'ACCES_REFUSE', 'Réservé aux super-admins.');
+      }
+    }
+
+    prive.get(
+      '/moi',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Identité et rôle du compte admin connecté',
+          security: securiteOpenapi,
+          response: { 200: z.object({ prenom: z.string(), role: z.enum(['ADMIN', 'SUPER_ADMIN']) }), 401: erreurSchema },
+        },
+      },
+      async (request) => ({ prenom: request.compteAdmin!.prenom, role: request.compteAdmin!.role }),
+    );
 
     prive.get(
       '/stats',
@@ -327,6 +365,112 @@ const routes: FastifyPluginAsyncZod<{ motDePasse: string }> = async (app, opts) 
         },
       },
       async () => moderation.journal(app.prisma),
+    );
+
+    // ---------- Comptes admin (réservé aux super-admins) ----------
+
+    const compteAdminSchema = z.object({
+      id: z.uuid(),
+      prenom: z.string(),
+      role: z.enum(['ADMIN', 'SUPER_ADMIN']),
+      bloque: z.boolean(),
+      createdAt: z.iso.datetime(),
+      derniereConnexionAt: z.iso.datetime().nullable(),
+    });
+    const idCompteAdmin = z.object({ id: z.uuid() });
+
+    prive.get(
+      '/comptes-admin',
+      {
+        preHandler: exigerSuperAdmin,
+        schema: {
+          tags: ['Administration'],
+          summary: 'Liste des comptes admin',
+          security: securiteOpenapi,
+          response: { 200: z.array(compteAdminSchema), 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async () => comptes.lister(app.prisma),
+    );
+
+    prive.post(
+      '/comptes-admin',
+      {
+        preHandler: exigerSuperAdmin,
+        schema: {
+          tags: ['Administration'],
+          summary: 'Créer un compte admin (mot de passe généré, affiché une seule fois dans la réponse)',
+          security: securiteOpenapi,
+          body: z.object({ prenom: z.string().trim().min(2).max(40), role: z.enum(['ADMIN', 'SUPER_ADMIN']).default('ADMIN') }),
+          response: {
+            201: compteAdminSchema.extend({ motDePasse: z.string() }),
+            401: erreurSchema,
+            403: erreurSchema,
+            409: erreurSchema,
+          },
+        },
+      },
+      async (request, reply) =>
+        reply
+          .status(201)
+          .send(await comptes.creer(app.prisma, request.compteAdmin!.prenom, request.body.prenom, request.body.role, opts.limiteComptes)),
+    );
+
+    prive.patch(
+      '/comptes-admin/:id',
+      {
+        preHandler: exigerSuperAdmin,
+        schema: {
+          tags: ['Administration'],
+          summary: 'Bloquer ou débloquer un compte admin',
+          security: securiteOpenapi,
+          params: idCompteAdmin,
+          body: z.object({ bloque: z.boolean() }),
+          response: { 200: compteAdminSchema, 401: erreurSchema, 403: erreurSchema, 404: erreurSchema, 409: erreurSchema },
+        },
+      },
+      async (request) => {
+        if (request.body.bloque && request.params.id === request.compteAdmin!.id) {
+          throw new ErreurApi(409, 'ACTION_SUR_SOI_MEME', 'Impossible de bloquer son propre compte.');
+        }
+        return comptes.bloquer(app.prisma, request.compteAdmin!.prenom, request.params.id, request.body.bloque);
+      },
+    );
+
+    prive.post(
+      '/comptes-admin/:id/reinitialiser-mot-de-passe',
+      {
+        preHandler: exigerSuperAdmin,
+        schema: {
+          tags: ['Administration'],
+          summary: 'Générer un nouveau mot de passe pour un compte admin (affiché une seule fois)',
+          security: securiteOpenapi,
+          params: idCompteAdmin,
+          response: { 200: z.object({ motDePasse: z.string() }), 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
+        },
+      },
+      async (request) => comptes.reinitialiserMotDePasse(app.prisma, request.compteAdmin!.prenom, request.params.id),
+    );
+
+    prive.delete(
+      '/comptes-admin/:id',
+      {
+        preHandler: exigerSuperAdmin,
+        schema: {
+          tags: ['Administration'],
+          summary: 'Supprimer définitivement un compte admin',
+          security: securiteOpenapi,
+          params: idCompteAdmin,
+          response: { 204: z.null(), 401: erreurSchema, 403: erreurSchema, 404: erreurSchema, 409: erreurSchema },
+        },
+      },
+      async (request, reply) => {
+        if (request.params.id === request.compteAdmin!.id) {
+          throw new ErreurApi(409, 'ACTION_SUR_SOI_MEME', 'Impossible de supprimer son propre compte.');
+        }
+        await comptes.supprimer(app.prisma, request.compteAdmin!.prenom, request.params.id);
+        return reply.status(204).send(null);
+      },
     );
 
     // ---------- Compteurs du stand (jour J) ----------

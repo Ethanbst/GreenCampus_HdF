@@ -76,6 +76,7 @@ header {
 header strong { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
 header .accent { color: var(--brand); }
 header button { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 0; }
+#session { display: flex; align-items: center; gap: .9rem; font-size: .85rem; color: var(--muted); }
 .badge { font-size: .75rem; font-weight: 600; background: var(--eco-tint); color: var(--eco); padding: 3px 10px; border-radius: var(--r-pill); margin-left: .5rem; }
 
 nav { display: flex; gap: .3rem; padding: .75rem max(1rem, env(safe-area-inset-left, 0px)) 0; border-bottom: 1px solid var(--border); overflow-x: auto; background: var(--surface); }

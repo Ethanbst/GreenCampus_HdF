@@ -2,15 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { versCsv } from '../src/lib/csv.js';
+import { connecterAdmin, MOT_DE_PASSE_ADMIN_TEST } from './aide-admin.js';
 
-const MOT_DE_PASSE = 'mot-de-passe-de-test-123';
 let app: Awaited<ReturnType<typeof buildApp>>;
 let admin: Record<string, string>;
 
 beforeAll(async () => {
-  app = await buildApp(loadConfig({ ...process.env, ADMIN_MOT_DE_PASSE: MOT_DE_PASSE }));
-  const res = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: MOT_DE_PASSE, nom: 'Testeur' } });
-  admin = { authorization: `Bearer ${res.json().token}` };
+  app = await buildApp(loadConfig({ ...process.env, ADMIN_ENABLED: 'true' }));
+  admin = await connecterAdmin(app);
 });
 
 afterAll(() => app.close());
@@ -43,7 +42,13 @@ describe('accès à l’administration', () => {
   it('refuse un mauvais mot de passe', async () => {
     const res = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: 'mauvais', nom: 'Testeur' } });
     expect(res.statusCode).toBe(401);
-    expect(res.json().code).toBe('MOT_DE_PASSE_INVALIDE');
+    expect(res.json().code).toBe('IDENTIFIANTS_INVALIDES');
+  });
+
+  it('refuse un prénom inconnu', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: MOT_DE_PASSE_ADMIN_TEST, nom: 'Inconnu' } });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().code).toBe('IDENTIFIANTS_INVALIDES');
   });
 
   it('sépare strictement les rôles admin et participant', async () => {
@@ -54,15 +59,11 @@ describe('accès à l’administration', () => {
     expect((await app.inject({ method: 'GET', url: '/api/me', headers: admin })).statusCode).toBe(401);
   });
 
-  it('n’existe pas quand aucun mot de passe n’est configuré', async () => {
-    const sansAdmin = await buildApp(loadConfig({ ...process.env, ADMIN_MOT_DE_PASSE: '' }));
+  it('n’existe pas quand ADMIN_ENABLED n’est pas activé', async () => {
+    const sansAdmin = await buildApp(loadConfig({ ...process.env, ADMIN_ENABLED: 'false' }));
     const res = await sansAdmin.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: 'x', nom: 'Testeur' } });
     await sansAdmin.close();
     expect(res.statusCode).toBe(404);
-  });
-
-  it('exige un mot de passe d’au moins 12 caractères', () => {
-    expect(() => loadConfig({ ...process.env, ADMIN_MOT_DE_PASSE: 'court' })).toThrow(/12 caractères/);
   });
 });
 

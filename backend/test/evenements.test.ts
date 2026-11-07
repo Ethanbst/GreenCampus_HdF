@@ -1,15 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { connecterAdmin } from './aide-admin.js';
 
-const MOT_DE_PASSE = 'mot-de-passe-de-test-123';
 let app: Awaited<ReturnType<typeof buildApp>>;
 let admin: Record<string, string>;
 
 beforeAll(async () => {
-  app = await buildApp(loadConfig({ ...process.env, ADMIN_MOT_DE_PASSE: MOT_DE_PASSE }));
-  const res = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse: MOT_DE_PASSE, nom: 'Testeur' } });
-  admin = { authorization: `Bearer ${res.json().token}` };
+  app = await buildApp(loadConfig({ ...process.env, ADMIN_ENABLED: 'true' }));
+  admin = await connecterAdmin(app);
 });
 
 afterAll(() => app.close());

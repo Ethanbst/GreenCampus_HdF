@@ -235,6 +235,24 @@ model QuantiteVetement {
   @@id([date, typeId, matiereId])
 }
 
+enum RoleAdmin {
+  ADMIN
+  SUPER_ADMIN
+}
+
+// Compte admin nominatif (prénom + mot de passe généré, voir lib/mot-de-passe.ts). Remplace l'ancien
+// mot de passe unique partagé. Un SUPER_ADMIN peut créer/bloquer/réinitialiser/supprimer les autres
+// comptes (modules/admin/comptes.ts) ; au moins un SUPER_ADMIN actif doit toujours subsister.
+model CompteAdmin {
+  id                  String    @id @default(uuid()) @db.Uuid
+  prenom              String    @unique
+  motDePasseHash      String
+  role                RoleAdmin @default(ADMIN)
+  bloque              Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  derniereConnexionAt DateTime?
+}
+
 // Journal des événements de sécurité (OWASP A09). Contient des adresses IP : conservé 30 jours au plus.
 model EvenementSecurite {
   id        String   @id @default(uuid()) @db.Uuid

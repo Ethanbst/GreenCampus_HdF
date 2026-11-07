@@ -75,7 +75,12 @@ async function api(methode, url, corps) {
 function afficherSession() {
   remplir(
     document.getElementById('session'),
-    jeton ? el('button', { onclick: () => { memoriser(null); afficherConnexion(); } }, 'Se déconnecter') : null,
+    jeton
+      ? [
+          moi ? el('span', { class: 'aide' }, `${moi.prenom} (${moi.role === 'SUPER_ADMIN' ? 'super-admin' : 'admin'})`) : null,
+          el('button', { onclick: () => { memoriser(null); moi = null; afficherConnexion(); } }, 'Se déconnecter'),
+        ]
+      : null,
   );
 }
 
@@ -98,12 +103,12 @@ function afficherConnexion(message) {
         }
       },
     },
-    el('h2', {}, 'Connexion de l’équipe'),
+    el('h2', {}, 'Connexion'),
     message ? el('div', { class: 'alerte attention' }, message) : null,
     erreur,
-    el('label', {}, 'Ton prénom (apparaît dans le journal des actions)'),
-    el('input', { name: 'nom', autocomplete: 'given-name', required: true, minlength: 2, maxlength: 40 }),
-    el('label', {}, 'Mot de passe'),
+    el('label', {}, 'Ton prénom'),
+    el('input', { name: 'nom', autocomplete: 'username', required: true, minlength: 2, maxlength: 40 }),
+    el('label', {}, 'Ton mot de passe personnel'),
     el('input', { type: 'password', name: 'motDePasse', autocomplete: 'current-password', required: true }),
     el('div', { class: 'actions' }, el('button', {}, 'Se connecter')),
   );
@@ -693,6 +698,8 @@ const LIBELLES_EVENEMENTS = {
   ADMIN_ECHEC_CONNEXION: 'Échec de connexion admin',
   ADMIN_VERROUILLE: 'Connexion admin verrouillée',
   ADMIN_ACCES_REFUSE: 'Accès admin refusé',
+  ADMIN_ACCES_SUPER_REFUSE: 'Accès à la gestion des comptes refusé (pas super-admin)',
+  ADMIN_COMPTE_BLOQUE_TENTATIVE: 'Tentative d’un compte admin bloqué',
   CODE_INVALIDE: 'Code de récupération invalide',
   TROP_DE_REQUETES: 'Limite de débit atteinte',
   COMPTE_BLOQUE_TENTATIVE: 'Tentative d’un compte bloqué',
@@ -756,9 +763,145 @@ async function afficherSecurite(zone) {
   );
 }
 
+// ---------- Comptes admin (réservé aux super-admins) ----------
+
+// Mot de passe généré par une création/réinitialisation, affiché une seule fois puis effacé.
+let motDePasseGenere = null;
+
+function bandeauMotDePasse(zone) {
+  if (!motDePasseGenere) return null;
+  const { prenom, motDePasse } = motDePasseGenere;
+  return el(
+    'div',
+    { class: 'alerte info' },
+    el('strong', {}, `Mot de passe de « ${prenom} » : `),
+    el('code', {}, motDePasse),
+    ' — note-le maintenant, il ne sera plus affiché.',
+    el('div', { class: 'actions' }, el('button', { type: 'button', class: 'secondaire', onclick: () => { motDePasseGenere = null; afficherComptesAdmin(zone); } }, 'C’est noté')),
+  );
+}
+
+async function afficherComptesAdmin(zone) {
+  const comptes = await (await api('GET', '/comptes-admin')).json();
+
+  const form = el(
+    'form',
+    {
+      class: 'carte',
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        const donnees = new FormData(ev.target);
+        try {
+          const compte = await (await api('POST', '/comptes-admin', { prenom: donnees.get('prenom').trim(), role: donnees.get('role') })).json();
+          motDePasseGenere = { prenom: compte.prenom, motDePasse: compte.motDePasse };
+          await afficherComptesAdmin(zone);
+        } catch (e) {
+          alert(e.message);
+        }
+      },
+    },
+    el('h3', {}, 'Nouveau compte'),
+    el('label', {}, 'Prénom'),
+    el('input', { name: 'prenom', required: true, minlength: 2, maxlength: 40 }),
+    el('label', {}, 'Rôle'),
+    el('select', { name: 'role' }, el('option', { value: 'ADMIN', selected: true }, 'Admin'), el('option', { value: 'SUPER_ADMIN' }, 'Super-admin')),
+    el('div', { class: 'actions' }, el('button', {}, 'Créer')),
+  );
+
+  remplir(
+    zone,
+    el('h2', {}, 'Comptes admin'),
+    el('p', { class: 'aide' }, `${comptes.length} compte(s). Un compte bloqué perd l’accès immédiatement, même avec une session déjà ouverte.`),
+    bandeauMotDePasse(zone),
+    form,
+    el(
+      'div',
+      { class: 'carte' },
+      el(
+        'table',
+        {},
+        el('thead', {}, el('tr', {}, ['Prénom', 'Rôle', 'Bloqué', 'Créé le', 'Dernière connexion', ''].map((t) => el('th', {}, t)))),
+        el(
+          'tbody',
+          {},
+          comptes.map((c) => {
+            const soiMeme = c.prenom === moi?.prenom;
+            return el(
+              'tr',
+              {},
+              el('td', {}, c.prenom),
+              el('td', {}, c.role === 'SUPER_ADMIN' ? 'Super-admin' : 'Admin'),
+              el(
+                'td',
+                {},
+                el('input', {
+                  type: 'checkbox',
+                  checked: c.bloque,
+                  disabled: soiMeme,
+                  title: soiMeme ? 'Impossible de se bloquer soi-même' : undefined,
+                  'aria-label': `Bloquer ${c.prenom}`,
+                  onchange: async (ev) => {
+                    try {
+                      await api('PATCH', `/comptes-admin/${c.id}`, { bloque: ev.target.checked });
+                      await afficherComptesAdmin(zone);
+                    } catch (e) {
+                      ev.target.checked = !ev.target.checked;
+                      alert(e.message);
+                    }
+                  },
+                }),
+              ),
+              el('td', {}, date(c.createdAt)),
+              el('td', {}, date(c.derniereConnexionAt)),
+              el(
+                'td',
+                { class: 'actions' },
+                el(
+                  'button',
+                  {
+                    class: 'secondaire',
+                    onclick: async () => {
+                      try {
+                        const res = await (await api('POST', `/comptes-admin/${c.id}/reinitialiser-mot-de-passe`)).json();
+                        motDePasseGenere = { prenom: c.prenom, motDePasse: res.motDePasse };
+                        await afficherComptesAdmin(zone);
+                      } catch (e) {
+                        alert(e.message);
+                      }
+                    },
+                  },
+                  'Réinitialiser le mot de passe',
+                ),
+                soiMeme
+                  ? null
+                  : el(
+                      'button',
+                      {
+                        class: 'danger',
+                        onclick: async () => {
+                          if (!confirm(`Supprimer définitivement le compte de « ${c.prenom} » ?`)) return;
+                          try {
+                            await api('DELETE', `/comptes-admin/${c.id}`);
+                            await afficherComptesAdmin(zone);
+                          } catch (e) {
+                            alert(e.message);
+                          }
+                        },
+                      },
+                      'Supprimer',
+                    ),
+              ),
+            );
+          }),
+        ),
+      ),
+    ),
+  );
+}
+
 // ---------- Navigation ----------
 
-const VUES = [
+const VUES_BASE = [
   ['ensemble', 'Vue d’ensemble'],
   ['evenements', 'Évènements'],
   ['stand', 'Jour J'],
@@ -768,19 +911,39 @@ const VUES = [
   ['securite', 'Sécurité'],
 ];
 let vueCourante = 'ensemble';
+// Identité du compte connecté ({ prenom, role }), chargée une fois après connexion : conditionne
+// l'affichage de l'onglet « Comptes admin », réservé aux super-admins.
+let moi = null;
+const onglets = () => (moi?.role === 'SUPER_ADMIN' ? [...VUES_BASE, ['comptes-admin', 'Comptes admin']] : VUES_BASE);
 const date = (d) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
 async function afficherApp(vue = vueCourante) {
   vueCourante = vue;
+  if (!moi) {
+    try {
+      moi = await (await api('GET', '/moi')).json();
+    } catch {
+      moi = null;
+    }
+  }
   afficherSession();
   const zone = el('div');
   remplir(
     contenu,
-    el('nav', { id: 'onglets' }, VUES.map(([id, titre]) => el('button', { class: id === vue ? 'actif' : null, onclick: () => afficherApp(id) }, titre))),
+    el('nav', { id: 'onglets' }, onglets().map(([id, titre]) => el('button', { class: id === vue ? 'actif' : null, onclick: () => afficherApp(id) }, titre))),
     zone,
   );
   try {
-    await { ensemble: afficherTableau, evenements: afficherEvenements, stand: afficherStand, vetements: afficherVetements, participants: afficherParticipants, journal: afficherJournal, securite: afficherSecurite }[vue](zone);
+    await {
+      ensemble: afficherTableau,
+      evenements: afficherEvenements,
+      stand: afficherStand,
+      vetements: afficherVetements,
+      participants: afficherParticipants,
+      journal: afficherJournal,
+      securite: afficherSecurite,
+      'comptes-admin': afficherComptesAdmin,
+    }[vue](zone);
   } catch (e) {
     if (jeton) remplir(zone, el('div', { class: 'alerte erreur' }, e.message));
   }
@@ -949,6 +1112,11 @@ const LIBELLES_ACTIONS = {
   DEBLOQUER: 'Déblocage',
   SUPPRIMER_PARTICIPANT: 'Suppression du compte',
   ANNULER_DEFI: 'Annulation d’un défi',
+  CREATION_COMPTE_ADMIN: 'Création d’un compte admin',
+  BLOCAGE_COMPTE_ADMIN: 'Blocage d’un compte admin',
+  DEBLOCAGE_COMPTE_ADMIN: 'Déblocage d’un compte admin',
+  REINITIALISATION_MOT_DE_PASSE_ADMIN: 'Réinitialisation du mot de passe d’un compte admin',
+  SUPPRESSION_COMPTE_ADMIN: 'Suppression d’un compte admin',
 };
 
 async function afficherJournal(zone) {
