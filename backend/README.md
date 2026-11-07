@@ -137,7 +137,8 @@ interface de test, toujours passer par `http://localhost:4000/admin/` ou `/demo/
 | `npm run typecheck` | Vérification des types (src, tests, prisma) |
 | `npm run build` puis `npm start` | Compilation dans `dist/`, puis démarrage en production |
 | `npm run db:migrate` | Nouvelle migration après une modification de `prisma/schema.prisma` (terminal interactif) |
-| `npm run db:seed` | (Ré)insère les filières et le catalogue de défis, sans doublon |
+| `npm run db:deploy` | Applique les migrations existantes sans prompt (`prisma migrate deploy`), utilisé par `scripts/dev.ps1` et le Dockerfile |
+| `npm run db:seed` | (Ré)insère les filières et le catalogue de défis, sans doublon ; amorce aussi le premier compte super-admin si `CompteAdmin` est vide (voir « Activer l'administration » ci-dessus) |
 
 > Sous Windows avec Git Bash, `curl` envoie mal les accents passés en ligne de commande (erreur « Content-Length »). Pour tester à la main, utiliser `/demo/` ou `/docs`.
 
@@ -213,6 +214,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | DELETE (admin) | `/api/admin/participants/:id` | Supprimer le compte et ses données, `{ motif? }` |
 | DELETE (admin) | `/api/admin/engagements/:id` | Annuler un défi (validation frauduleuse), `{ motif? }` |
 | GET (admin) | `/api/admin/journal` | 200 dernières actions de l'équipe (qui, quoi, quand, motif) |
+| GET (admin) | `/api/admin/securite` | Journal de sécurité (OWASP A09) : alertes actives, compteurs des dernières 24 h, événements paginés (`type?`, `page`, `parPage`) |
 | GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `engagements`, `suivis`, `participants`, `quiz`, `stand`, `vetements`, `securite` |
 | GET (admin) | `/api/admin/evenements` | Tous les évènements de la page d'accueil, brouillons compris |
 | POST (admin) | `/api/admin/evenements` | Créer un évènement (`BROUILLON` par défaut) : `{ titre, description?, lieu?, dateDebut, dateFin?, statut? }` |
@@ -254,14 +256,16 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `SITUATION_INVALIDE` | 400 | Réponse de bilan invalide (avec `details`) |
 | `REPONSES_INVALIDES` | 400 | Réponse de suivi invalide (avec `details`) |
 | `CODE_INVALIDE` | 401 | Mauvais code de récupération |
-| `MOT_DE_PASSE_INVALIDE`, `SESSION_ADMIN_INVALIDE` | 401 | Administration : mauvais mot de passe, session absente ou expirée |
-| `ACCES_REFUSE` | 403 | Jeton de participant sur une route d'administration |
+| `IDENTIFIANTS_INVALIDES`, `SESSION_ADMIN_INVALIDE` | 401 | Administration : prénom/mot de passe incorrect, session absente ou expirée |
+| `ACCES_REFUSE` | 403 | Jeton de participant sur une route d'administration, ou compte admin sans le rôle super-admin requis |
 | `COMPTE_BLOQUE` | 403 | Compte suspendu par l'équipe (sur toutes les routes du participant et à la reconnexion) |
+| `COMPTE_ADMIN_BLOQUE` | 403 | Compte admin bloqué par un super-admin (revérifié à chaque requête, pas seulement à la connexion) |
 | `PARTICIPANT_INCONNU` | 404 | Administration : participant inexistant ou supprimé |
 | `SESSION_INVALIDE` | 401 | Jeton absent, expiré, ou compte supprimé → renvoyer vers la reconnexion |
-| `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `EVENEMENT_INCONNU`, `TYPE_INCONNU`, `MATIERE_INCONNUE`, `INTROUVABLE` | 404 | Ressource absente |
+| `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `EVENEMENT_INCONNU`, `TYPE_INCONNU`, `MATIERE_INCONNUE`, `COMPTE_ADMIN_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE` | 409 | Règle des défis non respectée |
 | `NOM_DEJA_UTILISE`, `TYPE_UTILISE`, `MATIERE_UTILISEE` | 409 | Type/matière de vêtement : nom déjà pris, ou suppression refusée car déjà utilisé (désactiver plutôt) |
+| `PRENOM_DEJA_UTILISE`, `LIMITE_COMPTES_ATTEINTE`, `ACTION_SUR_SOI_MEME`, `DERNIER_SUPER_ADMIN` | 409 | Comptes admin : prénom déjà pris, `ADMIN_LIMITE_COMPTES` atteinte, auto-blocage/auto-suppression refusé, dernier super-admin actif |
 | `SUIVI_PAS_ENCORE_DISPONIBLE`, `SUIVI_DEJA_REMPLI` | 409 | Questionnaire trop tôt ou déjà rempli |
 | `TROP_DE_REQUETES` | 429 | Limite de débit atteinte |
 | `ADMIN_VERROUILLE` | 429 | Connexion admin verrouillée après trop d'échecs (15 minutes) |
@@ -271,14 +275,14 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 
 ## 4. Ce que le front doit faire
 
-> **État réel (2026-11-06)** : `frontend/` (React) couvre déjà Accueil (page d'accueil publique,
+> **État réel (2026-11-07)** : `frontend/` (React) couvre déjà Accueil (page d'accueil publique,
 > évènements), Connexion (inscription/reconnexion), Bilan, Défis, Suivi, Tableau de bord, Mon
-> compte (modifier filière/année, suppression RGPD) et Protection des données (`/confidentialite`).
-> Restent à construire : QR code sur le code de récupération (section « Compte et session »),
-> filtrage des sous-questions « applicables » et estimation en direct avec `publicodes` côté
-> client (section « Bilan carbone »), page « IA responsable », notifications Web Push (section
-> « Suivi et notifications »), rafraîchissement automatique du tableau de bord, page « équipe »
-> listant les membres du projet. Détail à jour dans `CLAUDE.md`.
+> compte (modifier filière/année, suppression RGPD), Protection des données (`/confidentialite`)
+> et Équipe (`/equipe`). Restent à construire : QR code sur le code de récupération (section
+> « Compte et session »), filtrage des sous-questions « applicables » et estimation en direct
+> avec `publicodes` côté client (section « Bilan carbone »), page « IA responsable »,
+> notifications Web Push (section « Suivi et notifications »), rafraîchissement automatique du
+> tableau de bord.
 
 L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-dessous (`demo/app.js`). Elle sert de référence, pas de modèle de design.
 
@@ -641,12 +645,14 @@ backend/
 │   ├── schema.prisma          modèle de données
 │   ├── migrations/            migrations SQL versionnées (init, défis, relances)
 │   ├── filieres.ts, defis.ts  données initiales (catalogue de défis)
-│   └── seed.ts
+│   ├── seed.ts
+│   └── seed-super-admin.ts    amorce le premier compte admin (ADMIN_SUPER_PRENOM/MOT_DE_PASSE)
 ├── src/
 │   ├── server.ts              point d'entrée
 │   ├── app.ts                 assemblage (plugins, routes, démo)
 │   ├── config.ts              variables d'environnement validées
-│   ├── lib/                   modèle Nos Gestes Climat (ngc.ts), codes, pseudos, semaines, erreurs
+│   ├── lib/                   modèle Nos Gestes Climat (ngc.ts), codes de récupération, mots de
+│   │                           passe admin générés, pseudos, semaines, erreurs
 │   ├── plugins/               Prisma, authentification JWT, modèle NGC, minuteur des relances
 │   └── modules/<domaine>/     routes.ts (HTTP et schémas Zod) + service.ts (logique métier)
 │       ├── participants/  filieres/  bilans/  defis/  evenements/
@@ -683,12 +689,6 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
 - [ ] **Renseigner les poids moyens et facteurs d'émission des vêtements** (onglet admin
       « Vêtements ») : voir section 6, piste Ecobalyse à finaliser (jeton d'API déjà obtenu par
       l'un de nous, pas encore exploité pour remplir les vraies valeurs en base).
-- [ ] **Limiter le nombre de comptes admin** (idée de sécurité supplémentaire) : actuellement
-      l'admin utilise un seul mot de passe partagé sans comptes individuels (n'importe qui tape
-      un prénom libre à la connexion, ce n'est qu'une étiquette pour le journal) — il faudrait
-      d'abord construire un vrai système de comptes nominatifs avant de pouvoir en limiter le
-      nombre à la création. Pas commencé, à discuter en groupe (mécanisme d'authentification à
-      choisir).
 
 **Limites connues**
 - La validation des défis est **déclarative** : le CO2 évité est une estimation.

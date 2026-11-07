@@ -8,6 +8,7 @@ Application web étudiante pour mesurer et réduire son empreinte carbone : bila
 | `backend/` | API REST (Node.js, TypeScript, Fastify, Prisma, PostgreSQL) et interface de test : voir [backend/README.md](backend/README.md) |
 | `frontend/` | Application étudiante (React, Vite, TypeScript) : voir [frontend/README.md](frontend/README.md) |
 | `docker-compose.yml` | Base PostgreSQL de développement (`docker compose up -d`) |
+| `docker/` | Script d'initialisation Postgres (`postgres-init.sql`, crée aussi la base de test) |
 | `scripts/dev.ps1` | Démarrage simplifié du dev local (vérifie la position git, lance Postgres, migrations, backend et frontend) |
 | `SECURITY.md` | Sécurité : modèle de menaces, Top 10 OWASP 2025, checklist de mise en production |
 | `.github/` | Intégration continue (tests, audit, image Docker) et Dependabot |
