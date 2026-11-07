@@ -6,11 +6,38 @@ interface Developpeur {
   nom: string
 }
 
-// TODO: compléter avec la liste réelle des développeurs.
-const DEVELOPPEURS: Developpeur[] = [{ prenom: 'Ethan', nom: 'Basti' }]
+const DEVELOPPEURS: Developpeur[] = [
+  { prenom: 'Ethan', nom: 'Bastien' },
+  { prenom: 'Ethan', nom: 'Joets' },
+  { prenom: 'Mahdi', nom: 'Fahs' },
+]
 
-// TODO: compléter avec les prénoms des autres membres du groupe (pas de nom de famille).
-const AUTRES_MEMBRES: string[] = []
+const AUTRES_MEMBRES: string[] = [
+  'Gyhane',
+  'Yanis',
+  'Conscience Fredlain',
+  'Evan',
+  'Romain',
+  'Thea',
+  'Theo',
+  'Nathan',
+  'Lilou',
+  'Léo',
+  'Vicky',
+  'Kessy',
+  'Noa',
+  'Glodie',
+  'Samia',
+  'Mélissande',
+  'Ayoub',
+  'Oceane',
+  'Florian',
+  'Pierre',
+  'Pauline',
+  'Valentin',
+  'Victor',
+  'Arthur',
+]
 
 export function Equipe() {
   return (
