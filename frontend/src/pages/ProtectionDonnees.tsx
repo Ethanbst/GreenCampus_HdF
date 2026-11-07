@@ -17,7 +17,7 @@ export function ProtectionDonnees() {
           <h2>Aucune donnée d'identité</h2>
           <p>
             Ton compte n'est associé à aucun nom, email ou numéro de téléphone. À l'inscription,
-            un pseudo et un code de récupération sont générés automatiquement — c'est tout ce qui
+            un pseudo et un code de récupération sont générés automatiquement : c'est tout ce qui
             t'identifie. Personne, pas même l'équipe du projet, ne peut relier ton compte à ton
             identité réelle.
           </p>
@@ -43,7 +43,7 @@ export function ProtectionDonnees() {
           <p>
             Ces données servent uniquement à te proposer un bilan et des défis personnalisés, et
             à construire les statistiques collectives et anonymes affichées sur le{' '}
-            <Link to="/tableau-de-bord">tableau de bord</Link> — aucune revente, aucun usage
+            <Link to="/tableau-de-bord">tableau de bord</Link>, sans aucune revente, aucun usage
             publicitaire, aucun traceur ni outil de mesure d'audience.
           </p>
         </Card>
@@ -62,7 +62,7 @@ export function ProtectionDonnees() {
           <h2>Anonymat du tableau de bord</h2>
           <p>
             Le classement public par filière n'affiche une moyenne qu'à partir d'un nombre
-            minimum de participants. En dessous de ce seuil, rien n'est affiché — pour qu'une
+            minimum de participants. En dessous de ce seuil, rien n'est affiché, pour qu'une
             moyenne ne puisse jamais être rattachée à une poignée de personnes identifiables.
           </p>
         </Card>

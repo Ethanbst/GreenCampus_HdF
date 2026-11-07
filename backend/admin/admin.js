@@ -230,7 +230,7 @@ async function afficherTableau(zone) {
       el('h3', {}, `Quiz IA (${s.quiz.parties} partie${s.quiz.parties > 1 ? 's' : ''})`),
       s.quiz.questions.map((q) => {
         const max = Math.max(1, ...q.repartition.map((r) => r.nombre));
-        return el('div', { class: 'question' }, el('label', {}, `${q.question} — ${q.tauxReussite} % de bonnes réponses`),
+        return el('div', { class: 'question' }, el('label', {}, `${q.question} (${q.tauxReussite} % de bonnes réponses)`),
           q.repartition.map((r) => barre(`${r.texte}${r.correct ? ' (bonne réponse)' : ''}`, r.nombre, max)));
       }),
     ),
@@ -267,7 +267,7 @@ async function afficherStand(zone) {
 
   remplir(
     zone,
-    el('h2', {}, 'Jour J — personnes venues'),
+    el('h2', {}, 'Jour J : personnes venues'),
     el(
       'div',
       { class: 'carte' },
@@ -328,8 +328,8 @@ function bandeauBilanVetements(b) {
       [
         [kg(b.poidsRecupereKg), 'récupérés (kg)'],
         [kg(b.poidsDonneKg), 'donnés (kg)'],
-        [kg(b.co2EviteRecupereKg), 'CO2 évité — récolte'],
-        [kg(b.co2EviteDonneKg), 'CO2 évité — don'],
+        [kg(b.co2EviteRecupereKg), 'CO2 évité (récolte)'],
+        [kg(b.co2EviteDonneKg), 'CO2 évité (don)'],
       ].map(([v, t]) => el('div', { class: 'carte' }, el('div', { class: 'gros-chiffre' }, v), el('small', {}, t))),
     ),
     b.parMatiere.length
@@ -519,7 +519,7 @@ async function afficherVetements(zone) {
 
   remplir(
     zone,
-    el('h2', {}, 'Vêtements — récolte et don'),
+    el('h2', {}, 'Vêtements : récolte et don'),
     bandeauBilanVetements(bilanData),
 
     el('h3', {}, 'Saisie du jour'),

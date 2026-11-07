@@ -114,7 +114,7 @@ export function Bilan() {
       <div>
         <h1>Bilan carbone</h1>
         <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-2)' }}>
-          Réponds aux questions qui te concernent — les autres gardent la valeur moyenne française.
+          Réponds aux questions qui te concernent, les autres gardent la valeur moyenne française.
         </p>
       </div>
 

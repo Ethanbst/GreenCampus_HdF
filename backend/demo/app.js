@@ -299,14 +299,14 @@ function champQuestion(q, valeur) {
     champ = el(
       'select',
       { name: nom },
-      el('option', { value: '' }, '— moyenne française —'),
+      el('option', { value: '' }, '(moyenne française)'),
       q.possibilites.map((p) => el('option', { value: p.valeur, selected: valeur === p.valeur }, p.titre)),
     );
   } else if (q.type === 'oui-non') {
     champ = el(
       'select',
       { name: nom },
-      el('option', { value: '' }, '— moyenne française —'),
+      el('option', { value: '' }, '(moyenne française)'),
       el('option', { value: 'oui', selected: valeur === 'oui' }, 'Oui'),
       el('option', { value: 'non', selected: valeur === 'non' }, 'Non'),
     );
