@@ -12,31 +12,36 @@ const DEVELOPPEURS: Developpeur[] = [
   { prenom: 'Mahdi', nom: 'Fahs' },
 ]
 
-const AUTRES_MEMBRES: string[] = [
-  'Gyhane',
-  'Yanis',
-  'Conscience Fredlain',
-  'Evan',
-  'Romain',
-  'Thea',
-  'Theo',
-  'Nathan',
-  'Lilou',
-  'Léo',
-  'Vicky',
-  'Kessy',
-  'Noa',
-  'Glodie',
-  'Samia',
-  'Mélissande',
-  'Ayoub',
-  'Oceane',
-  'Florian',
-  'Pierre',
-  'Pauline',
-  'Valentin',
-  'Victor',
-  'Arthur',
+interface AutreMembre {
+  prenom: string
+  initiale: string
+}
+
+const AUTRES_MEMBRES: AutreMembre[] = [
+  { prenom: 'Gyhane', initiale: 'E' },
+  { prenom: 'Yanis', initiale: 'H' },
+  { prenom: 'Conscience Fredlain', initiale: 'N' },
+  { prenom: 'Evan', initiale: 'A' },
+  { prenom: 'Romain', initiale: 'B' },
+  { prenom: 'Thea', initiale: 'H' },
+  { prenom: 'Theo', initiale: 'H' },
+  { prenom: 'Nathan', initiale: 'M' },
+  { prenom: 'Lilou', initiale: 'T' },
+  { prenom: 'Léo', initiale: 'V' },
+  { prenom: 'Vicky', initiale: 'D' },
+  { prenom: 'Kessy', initiale: 'D' },
+  { prenom: 'Noa', initiale: 'G' },
+  { prenom: 'Glodie', initiale: 'K' },
+  { prenom: 'Samia', initiale: 'K' },
+  { prenom: 'Mélissande', initiale: 'M' },
+  { prenom: 'Ayoub', initiale: 'M' },
+  { prenom: 'Oceane', initiale: 'H' },
+  { prenom: 'Florian', initiale: 'K' },
+  { prenom: 'Pierre', initiale: 'L' },
+  { prenom: 'Pauline', initiale: 'L' },
+  { prenom: 'Valentin', initiale: 'R' },
+  { prenom: 'Victor', initiale: 'S' },
+  { prenom: 'Arthur', initiale: 'X' },
 ]
 
 export function Equipe() {
@@ -65,8 +70,10 @@ export function Equipe() {
           <h2>Autres membres du groupe</h2>
           <p className={styles.legende}>Contenu, questions du stand, animation le jour J.</p>
           <ul className={styles.liste}>
-            {AUTRES_MEMBRES.map((prenom) => (
-              <li key={prenom}>{prenom}</li>
+            {AUTRES_MEMBRES.map((m) => (
+              <li key={m.prenom}>
+                {m.prenom} {m.initiale}.
+              </li>
             ))}
           </ul>
         </Card>
