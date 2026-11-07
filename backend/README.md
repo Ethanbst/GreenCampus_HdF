@@ -38,15 +38,18 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Interface de test (`/demo/`) | Fonctionnel | Essai manuel complet |
 | Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord, mon compte, protection des données | En construction | Essai manuel au fil du développement (captures d'écran Playwright) ; pas de suite de tests automatisés |
 | Image Docker de production | Écrite, compilation vérifiée | À faire : image pas encore construite ni déployée |
-| Interface d'administration `/admin/` (statistiques, activation des défis, 6 exports CSV) | Fonctionnel | Tests automatiques, essai manuel |
+| Interface d'administration `/admin/` (statistiques, activation des défis, 9 exports CSV), même identité visuelle que le site public | Fonctionnel | Tests automatiques, essai manuel |
+| Gestion des vêtements (jour J) : types et matières admin-gérables, quantités récupérées/données par jour, bilan CO2 chiffré | Fonctionnel, mais poids moyens et facteurs d'émission pas encore renseignés | Tests automatiques, essai manuel ; voir section 6 |
 | Modération : liste et fiche des participants, alertes de triche, exclusion des statistiques, blocage, suppression, annulation de défis, journal des actions | Fonctionnel | Tests automatiques, essai manuel |
 | Guide « IA responsable » (chiffres clés, 8 conseils, idées reçues, outils, 9 sources) | Fonctionnel | Tests automatiques, essai manuel |
 | Quiz IA du stand (6 questions sourcées, réponses anonymes, taux de réussite) | Fonctionnel | Tests automatiques, essai manuel |
 | Question « usage de l'IA » dans le questionnaire J+14 | Fonctionnel | Tests automatiques |
 | Sécurité (OWASP Top 10 2025, priorités 1 et 2) : journal d'événements, alertes, verrouillage anti-brute-force, CI | Fonctionnel | Tests automatiques, essai manuel ; voir `SECURITY.md` |
-| Page d'accueil publique (évènements) et publication côté admin | Fonctionnel côté API et admin ; page `frontend/` à construire | Tests automatiques, essai manuel admin |
+| Page d'accueil publique (évènements) et publication côté admin | Fonctionnel | Tests automatiques, essai manuel |
+| Page « Mon compte » (modifier filière/année, suppression RGPD) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
+| Page « Protection des données » (`/confidentialite`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 
-**112 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**126 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -68,7 +71,7 @@ npm run dev                   # API sur http://localhost:4000
 
 | Adresse | Contenu |
 |---|---|
-| http://localhost:5173 | **Interface étudiante** (React, `frontend/`) : accueil, compte, bilan, défis, suivi, tableau de bord |
+| http://localhost:5173 | **Interface étudiante** (React, `frontend/`) : accueil, compte, mon compte, bilan, défis, suivi, tableau de bord, protection des données |
 | http://localhost:4000/demo/ | Interface de test : compte, bilan, défis, suivi, tableau de bord |
 | http://localhost:4000/admin/ | Interface d'administration de l'équipe (mot de passe `ADMIN_MOT_DE_PASSE` du `.env`) |
 | http://localhost:4000/docs | Documentation interactive de l'API (Swagger), avec un bouton « Try it out » sur chaque route |
@@ -170,11 +173,25 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | DELETE (admin) | `/api/admin/participants/:id` | Supprimer le compte et ses données, `{ motif? }` |
 | DELETE (admin) | `/api/admin/engagements/:id` | Annuler un défi (validation frauduleuse), `{ motif? }` |
 | GET (admin) | `/api/admin/journal` | 200 dernières actions de l'équipe (qui, quoi, quand, motif) |
-| GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `engagements`, `suivis`, `participants`, `quiz`, `stand`, `securite` |
+| GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `engagements`, `suivis`, `participants`, `quiz`, `stand`, `vetements`, `securite` |
 | GET (admin) | `/api/admin/evenements` | Tous les évènements de la page d'accueil, brouillons compris |
 | POST (admin) | `/api/admin/evenements` | Créer un évènement (`BROUILLON` par défaut) : `{ titre, description?, lieu?, dateDebut, dateFin?, statut? }` |
 | PATCH (admin) | `/api/admin/evenements/:id` | Modifier un évènement, y compris `statut` (publier/dépublier) |
 | DELETE (admin) | `/api/admin/evenements/:id` | Supprimer définitivement un évènement |
+| **Jour J** (admin) | | |
+| GET (admin) | `/api/admin/compteurs` | Historique des personnes venues, du plus récent au plus ancien |
+| GET (admin) | `/api/admin/compteurs/:date` | Personnes venues d'une journée (0 si rien saisi) |
+| POST (admin) | `/api/admin/compteurs/:date/incrementer` | `{ delta: 1 \| -1 }` |
+| PATCH (admin) | `/api/admin/compteurs/:date` | Saisir directement le total : `{ valeur }` |
+| **Vêtements (jour J)** (admin) | | |
+| GET/POST (admin) | `/api/admin/vetements/types` | Catalogue des types de vêtements (CRUD) : `{ nom, poidsMoyenGrammes? }` |
+| PATCH/DELETE (admin) | `/api/admin/vetements/types/:id` | Modifier (y compris `actif`) ou supprimer (refusé si déjà utilisé) un type |
+| GET/POST (admin) | `/api/admin/vetements/matieres` | Catalogue des matières (CRUD) : `{ nom, facteurEmissionKgCo2ParKg?, source? }` |
+| PATCH/DELETE (admin) | `/api/admin/vetements/matieres/:id` | Modifier (y compris `actif`) ou supprimer (refusé si déjà utilisée) une matière |
+| GET (admin) | `/api/admin/vetements/quantites/:date` | Quantités récupérées/données d'une journée, par type et matière |
+| POST (admin) | `/api/admin/vetements/quantites/:date/incrementer` | Ajouter/retirer une quantité : `{ typeId, matiereId, sens: "recuperes" \| "donnes", delta }` |
+| PATCH (admin) | `/api/admin/vetements/quantites/:date` | Corriger directement une quantité : `{ typeId, matiereId, sens, valeur }` |
+| GET (admin) | `/api/admin/vetements/bilan` | Bilan CO2 cumulé (kg et CO2 évité, par matière) ; `donneesIncompletes` si un poids/facteur manque |
 | **Développement uniquement** (absent en production) | | |
 | POST (participant) | `/api/dev/vieillir-bilans` | Reculer mes bilans de N jours : `{ jours }` |
 | POST | `/api/dev/relances` | Envoyer les notifications tout de suite |
@@ -202,8 +219,9 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `COMPTE_BLOQUE` | 403 | Compte suspendu par l'équipe (sur toutes les routes du participant et à la reconnexion) |
 | `PARTICIPANT_INCONNU` | 404 | Administration : participant inexistant ou supprimé |
 | `SESSION_INVALIDE` | 401 | Jeton absent, expiré, ou compte supprimé → renvoyer vers la reconnexion |
-| `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `EVENEMENT_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
+| `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `EVENEMENT_INCONNU`, `TYPE_INCONNU`, `MATIERE_INCONNUE`, `INTROUVABLE` | 404 | Ressource absente |
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE` | 409 | Règle des défis non respectée |
+| `NOM_DEJA_UTILISE`, `TYPE_UTILISE`, `MATIERE_UTILISEE` | 409 | Type/matière de vêtement : nom déjà pris, ou suppression refusée car déjà utilisé (désactiver plutôt) |
 | `SUIVI_PAS_ENCORE_DISPONIBLE`, `SUIVI_DEJA_REMPLI` | 409 | Questionnaire trop tôt ou déjà rempli |
 | `TROP_DE_REQUETES` | 429 | Limite de débit atteinte |
 | `ADMIN_VERROUILLE` | 429 | Connexion admin verrouillée après trop d'échecs (15 minutes) |
@@ -393,9 +411,39 @@ redéploie indépendamment (changer le front ne redémarre pas l'API, et inverse
 - Une filière n'apparaît qu'à partir de `SEUIL_ANONYMAT` participants, et une moyenne n'est affichée qu'à partir de ce nombre de bilans.
 - Inclut les défis les plus choisis et les réponses au suivi (changements déclarés à J+14), utiles pour la vidéo.
 
+### Vêtements (jour J)
+Le projet se déroule sur deux journées distinctes : une **journée de récolte** (vêtements
+récupérés) et une **journée de don** (vêtements donnés), chacune identifiée par sa date réelle
+(pas de champ dédié « type de journée »).
+
+- **Types de vêtements** (t-shirt, jean, …) et **matières** (coton, polyester, …) sont des
+  référentiels **gérés en admin** (onglet « Vêtements »), pas codés en dur — créer, modifier,
+  activer/désactiver, supprimer (refusé si des quantités y sont déjà rattachées, pour ne pas
+  perdre l'historique : désactiver à la place).
+- Chaque type a un **poids moyen** (grammes) et chaque matière un **facteur d'émission** (kg
+  CO2e par kg de matière) avec sa **source** — tous deux **facultatifs** : aucune valeur n'a été
+  inventée au moment d'écrire ce README, l'équipe les saisit elle-même une fois sourcées
+  (voir plus bas).
+- Les quantités sont saisies par **jour × type × matière**, séparément pour récupéré et donné
+  (`GET/POST/PATCH /api/admin/vetements/quantites/...`).
+- **Bilan CO2** (`GET /api/admin/vetements/bilan`) : `kg = quantité × poids moyen du type`,
+  `CO2 évité = kg × facteur d'émission de la matière`, cumulé sur toute la collecte et détaillé
+  par matière. Si le poids ou le facteur d'un type/matière utilisé est manquant, cette ligne est
+  ignorée dans le calcul (jamais une valeur inventée) et `donneesIncompletes: true` le signale —
+  le bilan est alors **sous-estimé**, pas faux.
+- **Sourcing des chiffres** : une recherche de blogs a donné des facteurs d'émission très
+  dispersés (coton entre 8 et 16,3 kg CO2e/kg selon la source) — pas assez fiable pour être
+  utilisé tel quel. Piste retenue : l'outil gouvernemental
+  [Ecobalyse](https://ecobalyse.beta.gouv.fr) (éco-score textile officiel), dont l'API donne de
+  vrais chiffres sourcés par simulation (ex. t-shirt 170 g, 100% coton, fabriqué en France :
+  3,02 kg CO2e sur tout son cycle de vie, soit environ 17,8 kg CO2e/kg) — nécessite un jeton
+  d'API personnel (inscription gratuite). Attention : ces chiffres mélangent matière **et**
+  procédé de fabrication du vêtement simulé (un jean en coton n'aurait pas exactement le même
+  facteur qu'un t-shirt en coton) — à garder en tête en les saisissant.
+
 ### Administration
 - **Accès** : mot de passe d'équipe (`ADMIN_MOT_DE_PASSE`), comparé à temps constant, 5 essais par minute. Il donne un jeton portant le rôle `admin`, valable 12 h. Un jeton admin n'ouvre pas les routes des participants, et inversement (403).
-- **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Jour J* (compteurs du stand) ; *Participants* (modération) ; *Journal* (actions de l'équipe) ; *Sécurité* (journal et alertes, OWASP A09).
+- **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Jour J* (nombre de personnes venues) ; *Vêtements* (catégories, quantités récupérées/données, bilan CO2 — voir ci-dessous) ; *Participants* (modération) ; *Journal* (actions de l'équipe) ; *Sécurité* (journal et alertes, OWASP A09). Même identité visuelle que le site public (`admin/style.css`, `admin/fonts/`).
 - **Exports CSV** pour Excel ou LibreOffice en français : séparateur `;`, virgule décimale, BOM UTF-8, dates à l'heure de Paris. Les cellules commençant par `= + - @` sont neutralisées (**injection de formules**). Les participants n'y figurent que par leur identifiant aléatoire (ni pseudo, ni code) : ce sont des données pseudonymes, à ne pas publier telles quelles.
 
 | Export | Contenu |
@@ -406,6 +454,9 @@ redéploie indépendamment (changer le front ne redémarre pas l'API, et inverse
 | `suivis` | Réponses J+7 / J+14, une colonne par question |
 | `participants` | Filière, année, inscription, nombre de bilans, d'engagements et de suivis |
 | `quiz` | Une réponse par ligne : partie (identifiant aléatoire), question, choix, bonne ou mauvaise réponse |
+| `stand` | Par jour : nombre de personnes venues |
+| `vetements` | Par jour/type/matière : quantités récupérées/données, poids moyen et facteur d'émission utilisés |
+| `securite` | Événements de sécurité des 30 derniers jours (contient des adresses IP : ne pas diffuser) |
 
 ### IA responsable
 - **Guide** (`src/modules/guide-ia/contenu.ts`) : contenu statique et versionné, avec une date de mise à jour. Toutes les sources sont centralisées dans `sources.ts`, et chaque chiffre y renvoie (vérifié par les tests).
@@ -450,7 +501,10 @@ Le tableau de bord public étant mis en cache 10 s, une exclusion y apparaît au
 | `Relance` | Notifications déjà envoyées |
 | `QuizReponse` | Réponses anonymes au quiz (partie, question, choix, correct) |
 | `ActionAdmin` | Journal des actions de modération (auteur, action, cible, détails) |
-| `CompteurJour` | Compteurs manuels du stand (jour J) : personnes venues, vêtements récupérés/donnés |
+| `CompteurJour` | Compteur manuel du stand (jour J) : nombre de personnes venues |
+| `TypeVetement` | Référentiel admin-gérable des types de vêtements, avec poids moyen (grammes) |
+| `Matiere` | Référentiel admin-gérable des matières, avec facteur d'émission (kg CO2e/kg) et sa source |
+| `QuantiteVetement` | Quantités récupérées/données, par jour × type × matière |
 | `EvenementSecurite` | Journal des événements de sécurité (OWASP A09), contient des IP, purgé à 30 jours |
 | `Evenement` | Évènements de la page d'accueil publique, statut brouillon/publié |
 
@@ -496,7 +550,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 npm test
 ```
 
-112 tests, répartis en 12 fichiers :
+126 tests, répartis en 13 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -508,7 +562,8 @@ npm test
 | `ia.test.ts` | Guide (chaque chiffre a une source), quiz (aucune réponse divulguée avant de jouer, correction, refus des choix inconnus, anonymat), tableau de bord, admin et export du quiz, question J+14 |
 | `moderation.test.ts` | Détection des alertes, liste filtrée et recherche, fiche, exclusion (effet sur le tableau de bord public), blocage (session et reconnexion), annulation de défi, suppression, journal avec auteur et motif |
 | `admin.test.ts` | Format CSV et **neutralisation des formules**, mot de passe, séparation des rôles, statistiques, activation des défis, exports sans pseudo ni code |
-| `compteurs.test.ts` | Compteurs du jour J : auth, valeurs par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, indépendance des champs, historique, export CSV |
+| `compteurs.test.ts` | Jour J (personnes venues) : auth, valeur par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, historique, export CSV |
+| `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), export CSV |
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs, comparaisons à temps constant, en-têtes de sécurité |
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
 | `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, CRUD admin, 404, auth requise |
@@ -564,6 +619,15 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
       alerte (« validation rapide », voir `moderation.ts`), mais ce n'est qu'un signalement, pas un
       blocage. Idée : un délai minimum par défi (ou par catégorie) avant que `VALIDE` soit accepté,
       pour réduire les faux positifs/la triche à la source plutôt qu'en détection a posteriori.
+- [ ] **Renseigner les poids moyens et facteurs d'émission des vêtements** (onglet admin
+      « Vêtements ») : voir section 6, piste Ecobalyse à finaliser (jeton d'API déjà obtenu par
+      l'un de nous, pas encore exploité pour remplir les vraies valeurs en base).
+- [ ] **Limiter le nombre de comptes admin** (idée de sécurité supplémentaire) : actuellement
+      l'admin utilise un seul mot de passe partagé sans comptes individuels (n'importe qui tape
+      un prénom libre à la connexion, ce n'est qu'une étiquette pour le journal) — il faudrait
+      d'abord construire un vrai système de comptes nominatifs avant de pouvoir en limiter le
+      nombre à la création. Pas commencé, à discuter en groupe (mécanisme d'authentification à
+      choisir).
 
 **Limites connues**
 - La validation des défis est **déclarative** : le CO2 évité est une estimation.
