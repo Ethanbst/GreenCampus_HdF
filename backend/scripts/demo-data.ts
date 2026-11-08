@@ -1,5 +1,5 @@
-// Repart de zéro à chaque exécution (vide Participant/Bilan/Engagement/Suivi/QuizReponse, voir
-// RESET_TABLES plus bas) puis remplit la base de DEV avec des données réalistes (participants,
+// Repart de zéro à chaque exécution (vide Participant/Bilan/Engagement/Suivi/QuizReponse via
+// TRUNCATE, voir plus bas) puis remplit la base de DEV avec des données réalistes (participants,
 // bilans, défis, suivis, quiz) pour visualiser le rendu du site : classement des filières, liste
 // des participants en admin, statistiques du tableau de bord, etc. N'utilise QUE l'API réelle
 // (donc le moteur NGC, les règles métier comme le max de 3 défis/semaine, les questionnaires de

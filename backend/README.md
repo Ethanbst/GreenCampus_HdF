@@ -86,6 +86,11 @@ npm run db:seed               # insère les 16 filières et les 22 défis
 npm run dev                   # API sur http://localhost:4000
 ```
 
+Base vide (juste les filières/défis) : le tableau de bord, le classement des filières, la
+liste des participants en admin, etc. n'auront rien à afficher. Pour voir un rendu réaliste en
+développement, `npm run db:seed-demo` (voir section « Scripts » plus bas) crée des participants,
+bilans, défis et suivis de test — à relancer à volonté, repart de zéro chaque fois.
+
 ### Activer l'administration et créer le premier compte
 
 L'interface `/admin/` est désactivée par défaut. Pour l'activer et créer ton premier compte
@@ -139,6 +144,7 @@ interface de test, toujours passer par `http://localhost:4000/admin/` ou `/demo/
 | `npm run db:migrate` | Nouvelle migration après une modification de `prisma/schema.prisma` (terminal interactif) |
 | `npm run db:deploy` | Applique les migrations existantes sans prompt (`prisma migrate deploy`), utilisé par `scripts/dev.ps1` et le Dockerfile |
 | `npm run db:seed` | (Ré)insère les filières et le catalogue de défis, sans doublon ; amorce aussi le premier compte super-admin si `CompteAdmin` est vide (voir « Activer l'administration » ci-dessus) |
+| `npm run db:seed-demo` | Remplit la base de **dev** avec des données réalistes pour voir le rendu du site (classement des filières au tableau de bord, participants, défis, suivis, quiz) : vide d'abord `Participant` et `QuizReponse` (repart de zéro à chaque exécution), puis recrée tout via l'API réelle (`app.inject`, comme les tests) — donc le vrai moteur NGC et les vraies règles métier, rien d'inventé à la main. Ne touche jamais aux comptes admin, évènements, vêtements ni au référentiel filières/défis. **Jamais en production** (le script refuse de démarrer si `NODE_ENV=production`) |
 
 > Sous Windows avec Git Bash, `curl` envoie mal les accents passés en ligne de commande (erreur « Content-Length »). Pour tester à la main, utiliser `/demo/` ou `/docs`.
 
