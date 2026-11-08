@@ -2,7 +2,7 @@
 
 Ce document décrit le modèle de menaces de l'application, les mesures en place pour chaque catégorie du **Top 10 OWASP 2025**, les risques acceptés et la checklist de mise en production. Il est tenu à jour sur la branche `securite`.
 
-Dernière mise à jour : 07/11/2026.
+Dernière mise à jour : 08/11/2026.
 
 ## Signaler une vulnérabilité
 
@@ -112,7 +112,11 @@ header {
 }
 ```
 
-- [ ] Vider la base des comptes de test avant le stand
+- [ ] Vider la base des comptes de test avant le stand : à la main (les deux scripts de dev
+      `npm run db:seed-demo` et `npm run db:reset-admin` refusent eux-mêmes de tourner si
+      `NODE_ENV=production`, par sécurité, mais `db:seed-demo` **remplit** à nouveau avec de
+      fausses données après avoir vidé — ne pas s'en servir pour un vrai nettoyage avant
+      l'événement, seulement en développement)
 - [ ] Après le projet (21/12) : supprimer les données (RGPD)
 
 ---
