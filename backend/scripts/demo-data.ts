@@ -1,13 +1,16 @@
-// Remplit la base de DEV avec des données réalistes (participants, bilans, défis, suivis, quiz)
-// pour visualiser le rendu du site : classement des filières, liste des participants en admin,
-// statistiques du tableau de bord, etc. N'utilise QUE l'API réelle (donc le moteur NGC, les
-// règles métier comme le max de 3 défis/semaine, les questionnaires de suivi...) : aucune donnée
-// n'est inventée à la main, tout passe par les mêmes validations qu'un vrai usage du site.
+// Repart de zéro à chaque exécution (vide Participant/Bilan/Engagement/Suivi/QuizReponse, voir
+// RESET_TABLES plus bas) puis remplit la base de DEV avec des données réalistes (participants,
+// bilans, défis, suivis, quiz) pour visualiser le rendu du site : classement des filières, liste
+// des participants en admin, statistiques du tableau de bord, etc. N'utilise QUE l'API réelle
+// (donc le moteur NGC, les règles métier comme le max de 3 défis/semaine, les questionnaires de
+// suivi...) : aucune donnée n'est inventée à la main, tout passe par les mêmes validations qu'un
+// vrai usage du site.
 //
 // Usage : npm run db:seed-demo   (depuis backend/)
 //
-// Ne touche jamais aux comptes admin, aux évènements ni aux vêtements : ces données sont gérées
-// à la main depuis l'administration, pas générées ici.
+// Ne touche JAMAIS aux comptes admin, aux évènements, aux vêtements ni aux filières/défis (le
+// catalogue de référence) : ni en les générant, ni en les vidant au reset. Ces données sont
+// gérées à la main depuis l'administration (ou par `prisma/seed.ts`), pas par ce script.
 
 import { Annee } from '@prisma/client';
 import { buildApp } from '../src/app.js';
@@ -93,6 +96,15 @@ async function main() {
     NODE_ENV: 'test',
   });
   const app = await buildApp(config);
+
+  // Repart de zéro à chaque exécution : vide uniquement ce que ce script génère lui-même.
+  // `Participant` entraîne en cascade (voir schema.prisma) Bilan, Engagement, Suivi,
+  // PushAbonnement et Relance ; QuizReponse est anonyme, donc à part. Jamais touché : Filiere,
+  // Defi, CompteAdmin, Evenement, EvenementSecurite, ActionAdmin, CompteurJour, TypeVetement,
+  // Matiere, QuantiteVetement.
+  const avant = await app.prisma.participant.count();
+  await app.prisma.$executeRawUnsafe('TRUNCATE "Participant", "QuizReponse" RESTART IDENTITY CASCADE');
+  console.log(`Base réinitialisée : ${avant} ancien(s) participant(s) et leurs données supprimés.`);
 
   const filieres = await (await app.inject({ method: 'GET', url: '/api/filieres' })).json();
   const questionsStand: QuestionStand[] = await (
@@ -195,7 +207,7 @@ async function main() {
     if (res.statusCode === 200) partiesQuiz++;
   }
 
-  console.log('\nDonnées de démo créées :');
+  console.log('\nDonnées de démo créées (base repartie de zéro) :');
   console.log(`  ${totalParticipants} participants, ${totalBilans} bilans`);
   console.log(`  ${totalEngagements} engagements (${totalValides} validés, ${totalNonTenus} non tenus, reste en cours)`);
   console.log(`  ${totalSuivis} questionnaires de suivi (J+7/J+14) remplis`);
