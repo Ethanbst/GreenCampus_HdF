@@ -5,3 +5,4 @@ dist/
 coverage/
 CLAUDE.md
 WORKLOG.md
+backend/scripts/reset-admin.ts
