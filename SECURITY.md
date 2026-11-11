@@ -124,7 +124,12 @@ header {
       `NODE_ENV=production`, par sécurité, mais `db:seed-demo` **remplit** à nouveau avec de
       fausses données après avoir vidé — ne pas s'en servir pour un vrai nettoyage avant
       l'événement, seulement en développement)
-- [ ] Après le projet (21/12) : supprimer les données (RGPD)
+- [ ] Journaux du serveur (Caddy, API, Docker) conservés **30 jours au plus** : ils contiennent
+      l'IP de chaque requête (voir `RGPD.md`)
+- [ ] Hébergeur situé dans l'UE, renseigné dans `RGPD.md` §4
+- [ ] Après le projet (21/12) : supprimer le site, la base et ses sauvegardes (RGPD). En cas de
+      reprise par un autre projet, redemander l'accord des participants dans l'application au
+      lieu de simplement les prévenir (voir `RGPD.md` §6)
 
 ---
 
@@ -147,5 +152,8 @@ Activer aussi, dans **Settings**, puis **Code security** : les alertes Dependabo
 | Réponses au quiz (anonymes) | Jusqu'à la fin du projet |
 | Journal de sécurité (adresses IP) | 30 jours, suppression automatique |
 | Journal des actions admin | Jusqu'à la fin du projet |
+| Journaux du serveur web et de l'API (adresses IP) | 30 jours au plus, à configurer au déploiement |
 
 Chaque participant peut consulter, modifier et supprimer immédiatement son compte et toutes ses données (`GET`, `PATCH`, `DELETE /api/me`).
+
+Registre des traitements, analyse d'impact et sous-traitants : [`RGPD.md`](RGPD.md).
