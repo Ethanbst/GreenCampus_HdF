@@ -1,0 +1,117 @@
+# Données personnelles (RGPD) de GreenCampus HdF
+
+Registre des traitements, décision sur l'analyse d'impact et points à régler avant la mise en
+ligne. Établi pendant l'audit de sécurité de novembre 2026 (méthode : [`AUDIT_SECURITE.md`](AUDIT_SECURITE.md)
+section 6), à partir du code réel (`backend/prisma/schema.prisma`) et non de la documentation.
+
+Les mesures techniques de sécurité sont décrites dans [`SECURITY.md`](SECURITY.md) ; l'information
+donnée aux participants est la page `/confidentialite` du site
+(`frontend/src/pages/ProtectionDonnees.tsx`). Ce document doit rester cohérent avec les deux.
+
+Dernière mise à jour : 11/11/2026.
+
+---
+
+## 1. Responsable du traitement
+
+| | |
+|---|---|
+| Responsable | **À définir** (voir section 6) : le groupe de projet, sous la responsabilité de l'UPHF / INSA Hauts-de-France qui encadre le module ? |
+| Contact pour les questions sur les données | **À définir** (une adresse du projet, consultée jusqu'au 21/12/2026) |
+| Délégué à la protection des données | Celui de l'établissement, si le traitement est rattaché à l'UPHF |
+
+## 2. Registre des traitements
+
+### Traitement 1 : participation à GreenCampus (bilan, défis, suivi)
+
+| Rubrique | Contenu |
+|---|---|
+| Finalité | Proposer un bilan carbone et des défis personnalisés ; mesurer l'impact collectif de l'action (tableau de bord anonyme, statistiques du projet) ; limiter les abus (modération). |
+| Base légale | **Consentement** (art. 6.1.a) : case obligatoire à l'inscription, date enregistrée (`Participant.consentementAt`). Retrait à tout moment = suppression du compte. |
+| Personnes concernées | Étudiants qui créent un compte (au stand ou en ligne). |
+| Données | Pseudo et code de récupération **générés** (code haché, jamais stocké en clair) ; filière et année ; dates d'inscription et de dernière visite ; réponses au bilan carbone (habitudes de transport, alimentation, logement, numérique, vêtements) ; défis choisis et leur résultat ; réponses aux questionnaires J+7/J+14 (choix et échelles, aucun texte libre) ; abonnement aux notifications push (adresse technique fournie par le navigateur) le cas échéant ; indicateurs de modération (`exclu`, `bloque`). **Aucun nom, email, téléphone ni numéro étudiant.** |
+| Destinataires | L'équipe du projet, via l'administration nominative (`/admin/`), pour la modération : elle voit les pseudos et l'activité, jamais d'identité. Statistiques publiques uniquement agrégées, et masquées sous 5 participants par filière (`SEUIL_ANONYMAT`). Exports CSV sans pseudo ni code. |
+| Durée | Jusqu'à la fin du projet (21/12/2026), puis suppression de la base. Effacement immédiat à la demande (`DELETE /api/me`, bouton dans « Mon compte »). |
+| Transferts hors UE | Aucun, sous réserve de l'hébergeur (section 4) et des services de notification push (section 4). |
+| Sécurité | Voir `SECURITY.md` (chiffrement en transit, contrôle d'accès, journalisation, modération). |
+
+### Traitement 2 : sécurité du service (journal de sécurité)
+
+| Rubrique | Contenu |
+|---|---|
+| Finalité | Détecter et bloquer les attaques (force brute sur l'administration, essais de codes au hasard, abus de débit), tracer les accès à l'administration (OWASP A09). |
+| Base légale | **Intérêt légitime** (art. 6.1.f) : protéger le service et les données des participants. |
+| Données | Adresse IP, date, type d'événement, et selon le cas : prénom saisi à la connexion admin, identifiant du compte admin, identifiant du participant (tentative d'utilisation d'un compte bloqué), route concernée. Uniquement lors d'un événement de sécurité, pas à chaque visite. |
+| Destinataires | Équipe du projet (onglet « Sécurité » de l'administration, export `securite`). |
+| Durée | **30 jours**, purge automatique (`modules/securite/service.ts`, `CONSERVATION_JOURS`). |
+
+Les journaux techniques du serveur web (Caddy) et de l'API contiendront aussi des IP : leur durée
+de conservation est à fixer lors du déploiement (section 6).
+
+### Traitement 3 : comptes de l'équipe (administration)
+
+| Rubrique | Contenu |
+|---|---|
+| Finalité | Donner accès à l'administration aux seuls membres de l'équipe, et tracer qui fait quoi (journal `ActionAdmin`). |
+| Base légale | Intérêt légitime (organisation du projet). |
+| Données | Prénom, rôle, mot de passe haché (argon2), état bloqué, dates de création et de dernière connexion ; journal des actions (auteur, action, cible, détails). La cible d'une action de modération est le pseudo du participant concerné : elle reste dans le journal après la suppression de son compte. |
+| Durée | Jusqu'à la fin du projet. |
+
+### Hors périmètre : quiz « IA responsable »
+
+Les réponses au quiz (`QuizReponse`) ne sont reliées à aucun compte, aucune IP ni aucun
+identifiant de navigateur : ce sont des données anonymes, hors du champ du RGPD.
+
+## 3. Analyse d'impact (AIPD) : non requise
+
+Grille du CEPD reprise par la CNIL : une AIPD est en principe requise si le traitement remplit au
+moins **deux** des neuf critères.
+
+| Critère | Ici | Pourquoi |
+|---|---|---|
+| Évaluation ou notation (dont profilage) | **Oui, faible** | Le bilan évalue l'empreinte carbone et les défis sont personnalisés selon les réponses. Sans effet sur la personne au-delà de suggestions. |
+| Décision automatisée avec effet juridique | Non | Aucune décision ne produit d'effet sur la personne. |
+| Surveillance systématique | Non | Pas de suivi de navigation ni de localisation ; le journal de sécurité ne porte que sur des événements d'attaque. |
+| Données sensibles ou hautement personnelles | Non | Pas de données de santé, d'opinion, etc. Les habitudes de vie restent pseudonymes et non reliées à une identité. |
+| Grande échelle | Non | Quelques centaines d'étudiants, durée de deux mois. |
+| Croisement de jeux de données | Non | Aucune source externe. |
+| Personnes vulnérables | Non | Étudiants du supérieur, sans lien de subordination avec l'équipe. |
+| Usage innovant ou nouvelle technologie | Non | Formulaire web et moteur de calcul de l'ADEME. |
+| Traitement empêchant d'exercer un droit ou d'accéder à un service | Non | La participation est facultative et sans conséquence. |
+
+**Conclusion : un seul critère rempli, AIPD non obligatoire.** La pseudonymisation par conception
+(aucune donnée d'identité collectée) est la principale mesure qui réduit le risque. Ce choix est à
+réexaminer si le projet collecte un jour une donnée d'identité (email pour les relances, par exemple).
+
+## 4. Sous-traitants et transferts
+
+| Prestataire | Rôle | Localisation | État |
+|---|---|---|---|
+| Hébergeur de la VM et de la base | Héberge l'API, le site et la base PostgreSQL | **À confirmer** (doit être dans l'UE) | À renseigner au déploiement |
+| Services de notification push des navigateurs (Google, Mozilla, Apple) | Acheminent les rappels J+7/J+14 si la personne les active | Hors UE possible (États-Unis pour Google/Apple) | Seulement quand le Web Push sera actif dans le front ; le message ne contient aucune donnée de bilan. À mentionner sur la page `/confidentialite` à ce moment-là. |
+| ADEME (modèle Nos Gestes Climat) | Bibliothèque de calcul exécutée **sur notre serveur** | — | Aucune donnée envoyée à l'ADEME |
+
+Pas de police, script ni outil de mesure d'audience chargés depuis un service tiers (polices
+auto-hébergées, CSP `default-src 'self'`).
+
+## 5. Droits des personnes
+
+| Droit | Comment | Vérifié |
+|---|---|---|
+| Accès | « Mon compte » (`GET /api/me`), historique des bilans et défis dans l'application | Oui |
+| Rectification | Filière et année modifiables (`PATCH /api/me`) ; un bilan peut être refait | Oui |
+| Effacement, retrait du consentement | Suppression immédiate du compte (`DELETE /api/me`) : participant, bilans, défis, suivis, abonnements push et relances effacés en cascade, session invalidée | Oui, test `bilans-defis.test.ts` (audit 11/11/2026) |
+| Portabilité | Pas d'export pour le participant (données peu nombreuses, consultables à l'écran) | À décider si demandé |
+| Réclamation | Auprès de la CNIL (cnil.fr) | À mentionner sur la page |
+
+Le stockage local du navigateur (`localStorage`) ne contient que le jeton de connexion, strictement
+nécessaire au service : pas de consentement « cookies » requis, mais à mentionner.
+
+## 6. À régler avant la mise en ligne
+
+- [ ] Désigner le **responsable du traitement** et une **adresse de contact**, puis les afficher sur `/confidentialite`.
+- [ ] Compléter `/confidentialite` : base légale (consentement), journal de sécurité (IP, 30 jours), date de dernière visite, jeton stocké dans le navigateur, droit de réclamation auprès de la CNIL ; nuancer « personne ne peut relier ton compte à ton identité » (une IP peut être journalisée lors d'un événement de sécurité).
+- [ ] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page.
+- [ ] Fixer la **durée de conservation des journaux** du serveur (Caddy, API, Docker) : 30 jours maximum, comme le journal de sécurité.
+- [ ] Le **21/12/2026** : supprimer la base (et ses sauvegardes) ; prévoir qui le fait et comment (rappel, commande).
+- [ ] Au moment d'activer le Web Push dans le front : mentionner les services de notification sur la page.

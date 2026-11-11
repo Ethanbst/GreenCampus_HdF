@@ -11,4 +11,6 @@ Application web étudiante pour mesurer et réduire son empreinte carbone : bila
 | `docker/` | Script d'initialisation Postgres (`postgres-init.sql`, crée aussi la base de test) |
 | `scripts/dev.ps1` | Démarrage simplifié du dev local (vérifie la position git, lance Postgres, migrations, backend et frontend) |
 | `SECURITY.md` | Sécurité : modèle de menaces, Top 10 OWASP 2025, checklist de mise en production |
+| `AUDIT_SECURITE.md` | Méthode de l'audit de sécurité à mener avant la mise en ligne (OWASP, RGPD, ANSSI) |
+| `RGPD.md` | Données personnelles : registre des traitements, analyse d'impact, sous-traitants, points à régler avant la mise en ligne |
 | `.github/` | Intégration continue (tests, audit, image Docker) et Dependabot |

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { QUESTIONNAIRES } from '../src/modules/suivis/questionnaire.js';
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 
@@ -210,5 +211,30 @@ describe('défis', () => {
     await app.inject({ method: 'DELETE', url: '/api/me', headers });
     expect(await app.prisma.bilan.count({ where: { participantId: me.id } })).toBe(0);
     expect(await app.prisma.engagement.count({ where: { participantId: me.id } })).toBe(0);
+  });
+
+  it('efface aussi suivis, abonnements push et relances, et invalide la session (RGPD)', async () => {
+    const headers = await nouveauParticipant();
+    await app.inject({ method: 'POST', url: '/api/bilans', headers, payload: { type: 'STAND', situation: {} } });
+    const me = (await app.inject({ method: 'GET', url: '/api/me', headers })).json();
+    // Bilan vieilli de 15 jours : les deux questionnaires de suivi deviennent disponibles.
+    await app.prisma.bilan.updateMany({ where: { participantId: me.id }, data: { createdAt: new Date(Date.now() - 15 * 86_400_000) } });
+    for (const etape of ['J7', 'J14'] as const) {
+      const reponses = Object.fromEntries(
+        QUESTIONNAIRES[etape].map((q) => [q.id, q.type === 'choix' ? q.options[0].valeur : q.min]),
+      );
+      expect((await app.inject({ method: 'POST', url: '/api/suivis', headers, payload: { etape, reponses } })).statusCode).toBe(201);
+    }
+    await app.prisma.pushAbonnement.create({ data: { participantId: me.id, endpoint: `https://push.example/${me.id}`, p256dh: 'x', auth: 'y' } });
+    await app.prisma.relance.create({ data: { participantId: me.id, etape: 'J7' } });
+
+    expect((await app.inject({ method: 'DELETE', url: '/api/me', headers })).statusCode).toBe(204);
+    const ou = { where: { participantId: me.id } };
+    expect(await app.prisma.participant.count({ where: { id: me.id } })).toBe(0);
+    expect(await app.prisma.suivi.count(ou)).toBe(0);
+    expect(await app.prisma.pushAbonnement.count(ou)).toBe(0);
+    expect(await app.prisma.relance.count(ou)).toBe(0);
+    expect(await app.prisma.bilan.count(ou)).toBe(0);
+    expect((await app.inject({ method: 'GET', url: '/api/me', headers })).statusCode).toBe(401);
   });
 });

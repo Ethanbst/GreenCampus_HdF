@@ -69,7 +69,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | **Multi-comptes** | Aucune donnée d'identité, donc pas de moyen fiable de lier deux comptes | Seuil d'anonymat, modération, plafonds du modèle |
 | **Verrou de l'admin déclenchable** par un attaquant | Un attaquant qui connaît un prénom peut volontairement provoquer 20 échecs pour bloquer la connexion de ce compte 15 minutes (le verrou est par prénom, pas global : les autres comptes restent utilisables) | Les sessions déjà ouvertes continuent de fonctionner ; l'événement est tracé et lève une alerte |
 | **Une seule instance** de l'API | Limitation de débit, verrou admin et cache en mémoire | Suffisant pour la charge prévue (quelques centaines d'étudiants) |
-| **`override` de `deepmerge-ts`** en version 8 sous Prisma 6 | Évite une migration majeure vers Prisma 7 à quelques semaines de l'événement. Prisma n'utilise que la fonction `deepmerge`, inchangée en version 8 | Validé par `prisma validate`, `generate`, `migrate status` et la suite de tests (143 au 11/11/2026). À retirer lors du passage à Prisma 7 |
+| **`override` de `deepmerge-ts`** en version 8 sous Prisma 6 | Évite une migration majeure vers Prisma 7 à quelques semaines de l'événement. Prisma n'utilise que la fonction `deepmerge`, inchangée en version 8 | Validé par `prisma validate`, `generate`, `migrate status` et la suite de tests (144 au 11/11/2026). À retirer lors du passage à Prisma 7 |
 | Limite de **3 comptes admin** par défaut (`ADMIN_LIMITE_COMPTES`) | Dimensionnée pour l'équipe actuelle, pas un nombre arbitrairement grand | Configurable ; un super-admin peut bloquer/supprimer un compte inutilisé pour en créer un autre |
 
 ---
