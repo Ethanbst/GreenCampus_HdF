@@ -16,8 +16,8 @@ Dernière mise à jour : 11/11/2026.
 
 | | |
 |---|---|
-| Responsable | **À définir** (voir section 6) : le groupe de projet, sous la responsabilité de l'UPHF / INSA Hauts-de-France qui encadre le module ? |
-| Contact pour les questions sur les données | **À définir** (une adresse du projet, consultée jusqu'au 21/12/2026) |
+| Responsable | L'équipe étudiante du projet GreenCampus HdF, dans le cadre du module encadré par l'UPHF / INSA Hauts-de-France (choix de l'équipe le 11/11/2026, à confirmer avec l'encadrant) |
+| Contact pour les questions sur les données | greencampus.hdf@gmail.com (à consulter régulièrement jusqu'au 21/12/2026) |
 | Délégué à la protection des données | Celui de l'établissement, si le traitement est rattaché à l'UPHF |
 
 ## 2. Registre des traitements
@@ -102,15 +102,15 @@ auto-hébergées, CSP `default-src 'self'`).
 | Rectification | Filière et année modifiables (`PATCH /api/me`) ; un bilan peut être refait | Oui |
 | Effacement, retrait du consentement | Suppression immédiate du compte (`DELETE /api/me`) : participant, bilans, défis, suivis, abonnements push et relances effacés en cascade, session invalidée | Oui, test `bilans-defis.test.ts` (audit 11/11/2026) |
 | Portabilité | Pas d'export pour le participant (données peu nombreuses, consultables à l'écran) | À décider si demandé |
-| Réclamation | Auprès de la CNIL (cnil.fr) | À mentionner sur la page |
+| Réclamation | Auprès de la CNIL (cnil.fr) | Mentionné sur la page (11/11/2026) |
 
 Le stockage local du navigateur (`localStorage`) ne contient que le jeton de connexion, strictement
 nécessaire au service : pas de consentement « cookies » requis, mais à mentionner.
 
 ## 6. À régler avant la mise en ligne
 
-- [ ] Désigner le **responsable du traitement** et une **adresse de contact**, puis les afficher sur `/confidentialite`.
-- [ ] Compléter `/confidentialite` : base légale (consentement), journal de sécurité (IP, 30 jours), date de dernière visite, jeton stocké dans le navigateur, droit de réclamation auprès de la CNIL ; nuancer « personne ne peut relier ton compte à ton identité » (une IP peut être journalisée lors d'un événement de sécurité).
+- [x] Désigner le **responsable du traitement** et une **adresse de contact**, puis les afficher sur `/confidentialite` (fait le 11/11/2026 ; faire confirmer le responsable par l'encadrant).
+- [x] Compléter `/confidentialite` : base légale (consentement), journal de sécurité (IP, 30 jours), date de dernière visite, jeton stocké dans le navigateur, droit de réclamation auprès de la CNIL ; nuancer « personne ne peut relier ton compte à ton identité » (fait le 11/11/2026).
 - [ ] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page.
 - [ ] Fixer la **durée de conservation des journaux** du serveur (Caddy, API, Docker) : 30 jours maximum, comme le journal de sécurité.
 - [ ] Le **21/12/2026** : supprimer la base (et ses sauvegardes) ; prévoir qui le fait et comment (rappel, commande).
