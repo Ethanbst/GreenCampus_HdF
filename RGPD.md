@@ -114,4 +114,14 @@ nécessaire au service : pas de consentement « cookies » requis, mais à menti
 - [ ] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page.
 - [ ] Fixer la **durée de conservation des journaux** du serveur (Caddy, API, Docker) : 30 jours maximum, comme le journal de sécurité.
 - [ ] Le **21/12/2026** : supprimer la base (et ses sauvegardes) ; prévoir qui le fait et comment (rappel, commande).
+      Décision de l'équipe (11/11/2026) : le site sera très probablement **supprimé entièrement** à
+      la fin du projet. Seule exception envisagée : si l'application prend de l'ampleur et qu'un
+      autre projet la reprend. Dans ce cas, garder les données au-delà du 21/12 change la durée et
+      le cadre annoncés au moment du consentement : **informer ne suffit pas, il faut redemander
+      l'accord**. Comme aucun moyen de contact n'est collecté, cela passe par un message dans
+      l'application (et une notification push si elle est active) proposant explicitement de
+      continuer ou de supprimer ses données ; seuls les comptes qui acceptent sont gardés, tous
+      les autres sont supprimés au 21/12 comme prévu. Les statistiques agrégées et anonymes (CO2
+      évité par filière, etc.) peuvent être conservées sans condition, ce ne sont plus des
+      données personnelles. Mettre alors à jour ce document et `/confidentialite`.
 - [ ] Au moment d'activer le Web Push dans le front : mentionner les services de notification sur la page.
