@@ -51,7 +51,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**136 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**142 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -553,7 +553,7 @@ Les alertes ne sont que des **indices** : l'équipe vérifie la fiche avant d'ag
 - **Annuler un défi** : supprime l'engagement (par exemple une validation frauduleuse) ;
 - **Supprimer le compte** et toutes ses données.
 
-Chaque action est inscrite au **journal** avec le prénom saisi à la connexion, la date, le participant et le motif éventuel.
+Chaque action est inscrite au **journal** (onglet « Journal », `GET /api/admin/journal`) avec le prénom du compte admin, la date, le participant et le motif éventuel. Le journal trace aussi les comptes admin (création, blocage, réinitialisation, suppression), les évènements (création, modification, suppression), le catalogue des vêtements et les **corrections** des compteurs du jour J et des quantités de vêtements, avec l'ancienne et la nouvelle valeur. Les +1/−1 tapés au stand n'y figurent pas : une ligne par personne comptée noierait le reste.
 
 Le tableau de bord public étant mis en cache 10 s, une exclusion y apparaît au plus tard 10 s après.
 
@@ -570,7 +570,7 @@ Le tableau de bord public étant mis en cache 10 s, une exclusion y apparaît au
 | `PushAbonnement` | Abonnements aux notifications |
 | `Relance` | Notifications déjà envoyées |
 | `QuizReponse` | Réponses anonymes au quiz (partie, question, choix, correct) |
-| `ActionAdmin` | Journal des actions de modération (auteur, action, cible, détails) |
+| `ActionAdmin` | Journal des actions de l'équipe (auteur, action, cible, détails) : modération, comptes admin, évènements, vêtements, corrections des compteurs |
 | `CompteurJour` | Compteur manuel du stand (jour J) : nombre de personnes venues |
 | `TypeVetement` | Référentiel admin-gérable des types de vêtements, avec poids moyen (grammes) |
 | `Matiere` | Référentiel admin-gérable des matières, avec facteur d'émission (kg CO2e/kg) et sa source |
@@ -589,10 +589,10 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 - **Dépendances** : `npm audit` sans vulnérabilité. L'`override` de `deepmerge-ts` (version 8) dans `package.json` corrige une faille de la CLI Prisma 6 ; à retirer lors du passage à Prisma 7 (A03).
 - **CSP stricte** sur tout ce que sert l'API : uniquement des ressources de l'application, aucun script ni style en ligne, pas d'intégration en iframe (A02, A05). Les pages `/admin/` et `/demo/` n'utilisent que le CSSOM pour leurs styles dynamiques.
 - **IP du client fiable** : seuls les `TRUST_PROXY` derniers intermédiaires sont crus dans `X-Forwarded-For`. Un client ne peut donc pas inventer son IP pour contourner la limitation de débit (A02, A07).
-- **Connexion admin** : 5 essais par minute et par IP, plus un **verrou global** (20 échecs en 15 minutes, toutes IP confondues, entraînent 15 minutes de verrou, erreur `429 ADMIN_VERROUILLE`). Chaque échec est journalisé avec l'IP (A07, A09). Attention : un attaquant peut volontairement déclencher ce verrou. Les sessions déjà ouvertes ne sont pas affectées.
+- **Connexion admin** : 5 essais par minute et par IP, plus un **verrou par prénom** (20 échecs en 15 minutes sur un même prénom, toutes IP confondues, entraînent 15 minutes de verrou de ce compte, erreur `429 ADMIN_VERROUILLE` ; les autres comptes restent utilisables). La table des verrous, gardée en mémoire, oublie les prénoms inactifs au-delà de 1 000 entrées, pour que des essais avec des prénoms inventés ne la fassent pas grossir sans fin. Chaque échec est journalisé avec l'IP (A07, A09). Attention : un attaquant qui connaît un prénom peut volontairement verrouiller ce compte. Les sessions déjà ouvertes ne sont pas affectées.
 - **Taille des requêtes** limitée à 256 Ko (A10).
 - Codes de récupération hachés (argon2), comparaison à temps constant.
-- Administration protégée par mot de passe (temps constant, 5 essais par minute), avec un rôle distinct de celui des participants.
+- Administration par comptes nominatifs (prénom + mot de passe généré par l'application, haché argon2, comparaison à temps constant même pour un prénom inconnu), avec un rôle distinct de celui des participants.
 - Exports CSV protégés contre l'injection de formules.
 - Modération : alertes de triche, exclusion des statistiques, blocage et journal des actions de l'équipe.
 - **Pas d'injection publicodes** : en publicodes, une chaîne est une formule. Seules les questions connues du modèle sont acceptées, avec des valeurs contrôlées (nombre positif, oui/non, choix prévus).
@@ -620,7 +620,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 npm test
 ```
 
-136 tests, répartis en 14 fichiers :
+142 tests, répartis en 15 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -635,7 +635,8 @@ npm test
 | `comptes-admin.test.ts` | Accès réservé aux super-admins, création (mot de passe affiché une fois, prénom unique, limite de comptes), blocage (perte d'accès immédiate), garde-fous anti-auto-action et dernier super-admin, réinitialisation de mot de passe, suppression |
 | `compteurs.test.ts` | Jour J (personnes venues) : auth, valeur par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, historique, export CSV |
 | `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), export CSV |
-| `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs, comparaisons à temps constant, en-têtes de sécurité |
+| `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
+| `journal-admin.test.ts` | Journal des actions de l'équipe : évènements, saisie directe des compteurs (avec l'ancienne valeur, sans les +1/−1), catalogue et quantités de vêtements, suppression refusée non journalisée, consultation via `/journal` |
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
 | `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, CRUD admin, 404, auth requise |
 

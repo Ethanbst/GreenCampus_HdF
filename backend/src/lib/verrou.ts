@@ -24,6 +24,12 @@ export class VerrouEchecs {
     return Math.max(0, Math.ceil((this.verrouJusqua - maintenant) / 60_000));
   }
 
+  // Aucun échec dans la fenêtre et pas de verrou en cours : l'entrée peut être oubliée sans effet.
+  estInactif(maintenant = Date.now()): boolean {
+    this.purger(maintenant);
+    return this.echecs.length === 0 && !this.estVerrouille(maintenant);
+  }
+
   // Enregistre un échec et renvoie le nombre d'échecs récents.
   echec(maintenant = Date.now()): number {
     this.purger(maintenant);

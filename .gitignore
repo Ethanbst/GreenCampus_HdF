@@ -5,3 +5,4 @@ dist/
 coverage/
 CLAUDE.md
 backend/scripts/reset-admin.ts
+AUDIT_CONSTATS.md

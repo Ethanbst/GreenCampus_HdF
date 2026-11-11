@@ -143,6 +143,18 @@ describe('A07 : connexion à l’administration', () => {
     v.echec(120_000); // les deux premiers sont sortis de la fenêtre d'une minute
     expect(v.estVerrouille(120_000)).toBe(false);
   });
+
+  it('n’est inactif (donc oubliable) que sans échec récent ni verrou en cours', () => {
+    const v = new VerrouEchecs(2, 60_000, 10 * 60_000);
+    expect(v.estInactif(0)).toBe(true);
+    v.echec(0);
+    expect(v.estInactif(30_000)).toBe(false); // échec encore dans la fenêtre
+    expect(v.estInactif(61_000)).toBe(true);
+    v.echec(100_000);
+    v.echec(101_000); // verrouillé jusqu'à 701 000
+    expect(v.estInactif(200_000)).toBe(false); // plus d'échec en mémoire, mais verrou en cours
+    expect(v.estInactif(701_000)).toBe(true);
+  });
 });
 
 describe('A10 : supervision', () => {

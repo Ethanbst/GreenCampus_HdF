@@ -1117,6 +1117,17 @@ const LIBELLES_ACTIONS = {
   DEBLOCAGE_COMPTE_ADMIN: 'Déblocage d’un compte admin',
   REINITIALISATION_MOT_DE_PASSE_ADMIN: 'Réinitialisation du mot de passe d’un compte admin',
   SUPPRESSION_COMPTE_ADMIN: 'Suppression d’un compte admin',
+  CREATION_EVENEMENT: 'Création d’un évènement',
+  MODIFICATION_EVENEMENT: 'Modification d’un évènement',
+  SUPPRESSION_EVENEMENT: 'Suppression d’un évènement',
+  SAISIE_COMPTEUR_JOUR: 'Saisie du nombre de personnes venues',
+  CREATION_TYPE_VETEMENT: 'Création d’un type de vêtement',
+  MODIFICATION_TYPE_VETEMENT: 'Modification d’un type de vêtement',
+  SUPPRESSION_TYPE_VETEMENT: 'Suppression d’un type de vêtement',
+  CREATION_MATIERE: 'Création d’une matière',
+  MODIFICATION_MATIERE: 'Modification d’une matière',
+  SUPPRESSION_MATIERE: 'Suppression d’une matière',
+  CORRECTION_QUANTITE_VETEMENT: 'Correction d’une quantité de vêtements',
 };
 
 async function afficherJournal(zone) {
@@ -1124,10 +1135,10 @@ async function afficherJournal(zone) {
   remplir(
     zone,
     el('h2', {}, 'Journal des actions de l’équipe'),
-    el('p', { class: 'aide' }, 'Les 200 dernières actions de modération, avec le prénom saisi à la connexion.'),
+    el('p', { class: 'aide' }, 'Les 200 dernières actions de l’équipe (modération, comptes admin, évènements, vêtements, corrections des compteurs), avec le prénom du compte. Les +1/-1 tapés au stand ne sont pas listés.'),
     actions.length
       ? el('table', {},
-          el('thead', {}, el('tr', {}, ['Date', 'Par', 'Action', 'Participant', 'Détails'].map((t) => el('th', {}, t)))),
+          el('thead', {}, el('tr', {}, ['Date', 'Par', 'Action', 'Cible', 'Détails'].map((t) => el('th', {}, t)))),
           el('tbody', {}, actions.map((a) => el('tr', {},
             el('td', {}, date(a.createdAt)), el('td', {}, a.auteur), el('td', {}, LIBELLES_ACTIONS[a.action] ?? a.action), el('td', {}, a.cible),
             el('td', {}, a.details ? Object.entries(a.details).map(([k, v]) => `${k} : ${v}`).join(' · ') : ''),

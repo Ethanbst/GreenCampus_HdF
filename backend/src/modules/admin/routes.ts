@@ -79,8 +79,12 @@ const statsSchema = z.object({
 
 const securiteOpenapi = [{ bearerAuth: [] }];
 
-// Au-delà de 20 mots de passe faux en 15 minutes (toutes IP confondues), la connexion admin est verrouillée 15 minutes.
+// Au-delà de 20 mots de passe faux en 15 minutes sur un même prénom (toutes IP confondues), la connexion
+// à ce compte est verrouillée 15 minutes.
 export const VERROU_ADMIN = { seuil: 20, fenetreMs: 15 * 60_000, dureeMs: 15 * 60_000 };
+// Chaque prénom tenté, même inventé, crée une entrée : au-delà de ce nombre, on oublie les entrées
+// inactives, pour que des essais avec des prénoms aléatoires ne fassent pas grossir la mémoire sans fin.
+export const VERROUS_ADMIN_MAX = 1000;
 
 const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParMin: number }> = async (app, opts) => {
   // Un verrou par prénom (et non global) : les échecs sur un compte n'en verrouillent pas un autre.
@@ -89,6 +93,9 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
     const cle = prenom.toLowerCase();
     let v = verrous.get(cle);
     if (!v) {
+      if (verrous.size >= VERROUS_ADMIN_MAX) {
+        for (const [c, verrou] of verrous) if (verrou.estInactif()) verrous.delete(c);
+      }
       v = new VerrouEchecs(VERROU_ADMIN.seuil, VERROU_ADMIN.fenetreMs, VERROU_ADMIN.dureeMs);
       verrous.set(cle, v);
     }
@@ -214,6 +221,13 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
     const idParticipant = z.object({ id: z.uuid() });
     const motifSchema = z.object({ motif: z.string().trim().max(200).optional() }).nullish();
     const auteur = (request: { user: { nom?: string } }) => request.user.nom ?? 'équipe';
+    // Détails à plat : l'onglet Journal les affiche en « clé : valeur ».
+    const journaliser = (
+      request: { user: { nom?: string } },
+      action: string,
+      cible: string,
+      details?: Record<string, string | number | boolean | null>,
+    ) => app.prisma.actionAdmin.create({ data: { auteur: auteur(request), action, cible, details } });
 
     prive.get(
       '/participants',
@@ -532,7 +546,17 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
           response: { 200: compteurSchema, 401: erreurSchema, 403: erreurSchema },
         },
       },
-      async (request) => compteurs.definir(app.prisma, request.params.date, request.body.valeur),
+      // Pas de journal pour les +1/-1 du stand (une ligne par personne noierait le journal) ; une saisie
+      // directe peut écraser un total, elle est donc tracée avec l'ancienne valeur.
+      async (request) => {
+        const avant = await compteurs.jour(app.prisma, request.params.date);
+        const apres = await compteurs.definir(app.prisma, request.params.date, request.body.valeur);
+        await journaliser(request, 'SAISIE_COMPTEUR_JOUR', request.params.date, {
+          avant: avant.personnesVenues,
+          apres: apres.personnesVenues,
+        });
+        return apres;
+      },
     );
 
     // ---------- Vêtements (jour J : récolte et don, par type et matière) ----------
@@ -572,7 +596,11 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
           response: { 201: typeVetementSchema, 400: erreurSchema, 401: erreurSchema, 403: erreurSchema, 409: erreurSchema },
         },
       },
-      async (request, reply) => reply.status(201).send(await vetements.creerType(app.prisma, request.body.nom, request.body.poidsMoyenGrammes)),
+      async (request, reply) => {
+        const type = await vetements.creerType(app.prisma, request.body.nom, request.body.poidsMoyenGrammes);
+        await journaliser(request, 'CREATION_TYPE_VETEMENT', type.nom, { poidsMoyenGrammes: type.poidsMoyenGrammes });
+        return reply.status(201).send(type);
+      },
     );
     prive.patch(
       '/vetements/types/:id',
@@ -592,7 +620,9 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
       async (request) => {
         const existe = await app.prisma.typeVetement.findUnique({ where: { id: request.params.id }, select: { id: true } });
         if (!existe) throw new ErreurApi(404, 'TYPE_INCONNU', 'Ce type de vêtement n’existe pas.');
-        return vetements.modifierType(app.prisma, request.params.id, request.body);
+        const type = await vetements.modifierType(app.prisma, request.params.id, request.body);
+        await journaliser(request, 'MODIFICATION_TYPE_VETEMENT', type.nom, request.body);
+        return type;
       },
     );
     prive.delete(
@@ -607,9 +637,10 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
         },
       },
       async (request, reply) => {
-        const existe = await app.prisma.typeVetement.findUnique({ where: { id: request.params.id }, select: { id: true } });
+        const existe = await app.prisma.typeVetement.findUnique({ where: { id: request.params.id }, select: { nom: true } });
         if (!existe) throw new ErreurApi(404, 'TYPE_INCONNU', 'Ce type de vêtement n’existe pas.');
         await vetements.supprimerType(app.prisma, request.params.id);
+        await journaliser(request, 'SUPPRESSION_TYPE_VETEMENT', existe.nom);
         return reply.status(204).send(null);
       },
     );
@@ -634,8 +665,14 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
           response: { 201: matiereSchema, 400: erreurSchema, 401: erreurSchema, 403: erreurSchema, 409: erreurSchema },
         },
       },
-      async (request, reply) =>
-        reply.status(201).send(await vetements.creerMatiere(app.prisma, request.body.nom, request.body.facteurEmissionKgCo2ParKg, request.body.source)),
+      async (request, reply) => {
+        const matiere = await vetements.creerMatiere(app.prisma, request.body.nom, request.body.facteurEmissionKgCo2ParKg, request.body.source);
+        await journaliser(request, 'CREATION_MATIERE', matiere.nom, {
+          facteurEmissionKgCo2ParKg: matiere.facteurEmissionKgCo2ParKg,
+          source: matiere.source,
+        });
+        return reply.status(201).send(matiere);
+      },
     );
     prive.patch(
       '/vetements/matieres/:id',
@@ -660,7 +697,9 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
       async (request) => {
         const existe = await app.prisma.matiere.findUnique({ where: { id: request.params.id }, select: { id: true } });
         if (!existe) throw new ErreurApi(404, 'MATIERE_INCONNUE', 'Cette matière n’existe pas.');
-        return vetements.modifierMatiere(app.prisma, request.params.id, request.body);
+        const matiere = await vetements.modifierMatiere(app.prisma, request.params.id, request.body);
+        await journaliser(request, 'MODIFICATION_MATIERE', matiere.nom, request.body);
+        return matiere;
       },
     );
     prive.delete(
@@ -675,9 +714,10 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
         },
       },
       async (request, reply) => {
-        const existe = await app.prisma.matiere.findUnique({ where: { id: request.params.id }, select: { id: true } });
+        const existe = await app.prisma.matiere.findUnique({ where: { id: request.params.id }, select: { nom: true } });
         if (!existe) throw new ErreurApi(404, 'MATIERE_INCONNUE', 'Cette matière n’existe pas.');
         await vetements.supprimerMatiere(app.prisma, request.params.id);
+        await journaliser(request, 'SUPPRESSION_MATIERE', existe.nom);
         return reply.status(204).send(null);
       },
     );
@@ -722,8 +762,19 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
           response: { 200: quantiteSchema, 401: erreurSchema, 403: erreurSchema },
         },
       },
-      async (request) =>
-        vetements.definir(app.prisma, request.params.date, request.body.typeId, request.body.matiereId, request.body.sens, request.body.valeur),
+      async (request) => {
+        const { typeId, matiereId, sens, valeur } = request.body;
+        const avant = await app.prisma.quantiteVetement.findUnique({
+          where: { date_typeId_matiereId: { date: new Date(request.params.date), typeId, matiereId } },
+        });
+        const q = await vetements.definir(app.prisma, request.params.date, typeId, matiereId, sens, valeur);
+        await journaliser(request, 'CORRECTION_QUANTITE_VETEMENT', `${request.params.date} · ${q.type} / ${q.matiere}`, {
+          sens,
+          avant: avant?.[sens] ?? 0,
+          apres: q[sens],
+        });
+        return q;
+      },
     );
 
     prive.get(
@@ -799,7 +850,11 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
           response: { 201: evenementAdminSchema, 400: erreurSchema, 401: erreurSchema, 403: erreurSchema },
         },
       },
-      async (request, reply) => reply.status(201).send(await evenements.creer(app.prisma, request.body)),
+      async (request, reply) => {
+        const evenement = await evenements.creer(app.prisma, request.body);
+        await journaliser(request, 'CREATION_EVENEMENT', evenement.titre, { statut: evenement.statut });
+        return reply.status(201).send(evenement);
+      },
     );
 
     prive.patch(
@@ -820,7 +875,12 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
       async (request) => {
         const existe = await app.prisma.evenement.findUnique({ where: { id: request.params.id }, select: { id: true } });
         if (!existe) throw new ErreurApi(404, 'EVENEMENT_INCONNU', 'Cet évènement n’existe pas.');
-        return evenements.modifier(app.prisma, request.params.id, request.body);
+        const evenement = await evenements.modifier(app.prisma, request.params.id, request.body);
+        await journaliser(request, 'MODIFICATION_EVENEMENT', evenement.titre, {
+          champs: Object.keys(request.body).join(', '),
+          statut: evenement.statut,
+        });
+        return evenement;
       },
     );
 
@@ -836,9 +896,10 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
         },
       },
       async (request, reply) => {
-        const existe = await app.prisma.evenement.findUnique({ where: { id: request.params.id }, select: { id: true } });
+        const existe = await app.prisma.evenement.findUnique({ where: { id: request.params.id }, select: { titre: true } });
         if (!existe) throw new ErreurApi(404, 'EVENEMENT_INCONNU', 'Cet évènement n’existe pas.');
         await evenements.supprimer(app.prisma, request.params.id);
+        await journaliser(request, 'SUPPRESSION_EVENEMENT', existe.titre);
         return reply.status(204).send(null);
       },
     );

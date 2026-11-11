@@ -2,7 +2,7 @@
 
 Ce document décrit le modèle de menaces de l'application, les mesures en place pour chaque catégorie du **Top 10 OWASP 2025**, les risques acceptés et la checklist de mise en production. Il est tenu à jour sur la branche `securite`.
 
-Dernière mise à jour : 08/11/2026.
+Dernière mise à jour : 11/11/2026.
 
 ## Signaler une vulnérabilité
 
@@ -18,10 +18,11 @@ Ne pas ouvrir d'issue publique. Prévenir directement un membre de l'équipe (Et
 |---|---|---|
 | Réponses aux bilans, défis, suivis | Moyenne | Données pseudonymes sur les habitudes de vie (transport, alimentation, logement) |
 | Comptes participants (code de récupération, session) | Moyenne | Permettraient d'agir au nom d'un étudiant ou de voir ses réponses |
-| Accès administrateur | Élevée | Donne accès à toutes les données pseudonymes, à la modération et aux exports |
-| Fiabilité des statistiques | Moyenne | Le classement et les chiffres de la vidéo doivent être crédibles |
+| Comptes admin (`CompteAdmin` : prénom, hash argon2 du mot de passe, rôle) | Élevée | Donnent accès à toutes les données pseudonymes, à la modération, aux exports ; un super-admin peut en plus créer, bloquer et supprimer des comptes admin |
+| Contenu publié sur l'accueil (évènements) | Moyenne | Visible de tous : un compte admin compromis pourrait y afficher un message trompeur |
+| Fiabilité des statistiques | Moyenne | Le classement, les chiffres de la vidéo, les compteurs du jour J et le bilan CO2 des vêtements doivent être crédibles |
 | Journal de sécurité | Moyenne | Contient des adresses IP (donnée personnelle) |
-| Secrets (`JWT_SECRET`, mot de passe admin, clé VAPID) | Élevée | Leur fuite compromettrait toute l'application |
+| Secrets (`JWT_SECRET`, clé privée VAPID, mot de passe temporaire `ADMIN_SUPER_MOT_DE_PASSE` le temps de l'amorçage) | Élevée | Leur fuite compromettrait toute l'application |
 
 L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email ni de téléphone. C'est la première mesure de sécurité : ce qui n'est pas collecté ne peut pas fuiter.
 
@@ -31,7 +32,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 |---|---|---|---|
 | Étudiant « tricheur » | Faire gagner sa filière | Réponses fantaisistes au bilan, validations à la chaîne, multi-comptes | Calcul côté serveur, plafonds du modèle ADEME, 3 défis par semaine, alertes de modération, exclusion des statistiques |
 | Curieux ou « troll » | S'amuser, tester | Injection dans les formulaires, XSS, scripts automatisés | Validation stricte (Zod), requêtes paramétrées, échappement, CSP, limitation de débit |
-| Attaquant opportuniste | Prendre la main sur un serveur exposé | Scan de ports, force brute de l'admin, dépendances vulnérables | HTTPS, mot de passe admin long avec verrou, audit des dépendances en CI, image Docker non root |
+| Attaquant opportuniste | Prendre la main sur un serveur exposé | Scan de ports, force brute de l'admin, dépendances vulnérables | HTTPS, comptes admin nominatifs à mot de passe généré par l'application, verrou par compte, audit des dépendances en CI, image Docker non root |
 | Membre de l'équipe distrait | Erreur humaine | Secret commité, mauvaise configuration en production, fusion non relue | `.env` ignoré par Git, garde-fous au démarrage, CI obligatoire, journal des actions admin |
 
 ---
@@ -47,15 +48,15 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | | Même CSP sur le serveur qui héberge le front (voir section 5). | À faire (Mahdi) |
 | **A03 Défaillances de la chaîne d'approvisionnement** | `package-lock.json` versionnés, installation par `npm ci`. `npm audit` bloquant en CI (niveau « high »). Dependabot hebdomadaire (npm, GitHub Actions, Docker). Actions GitHub épinglées par empreinte de commit. Vulnérabilité de `deepmerge-ts` (CLI Prisma, GHSA-ggr8-5vv4-36mx) corrigée par un `override` npm vers la version 8 (voir section 3). | Fait |
 | | Épingler l'image de base Docker par empreinte et alléger l'image. | À faire (priorité 3) |
-| **A04 Défaillances cryptographiques** | Codes de récupération : 80 bits d'aléa, dont 50 pour la partie secrète, hachée avec argon2 (deviner un code est irréaliste avec la limitation de débit). Sessions JWT signées (secret de 32 caractères minimum). HTTPS obligatoire en production (HSTS). Mot de passe admin comparé à temps constant. | Fait |
+| **A04 Défaillances cryptographiques** | Codes de récupération : 80 bits d'aléa, dont 50 pour la partie secrète, hachée avec argon2 (deviner un code est irréaliste avec la limitation de débit). Sessions JWT signées (secret de 32 caractères minimum). HTTPS obligatoire en production (HSTS). Mots de passe admin générés par l'application et hachés avec argon2 ; un prénom inconnu est comparé à un hash factice, pour que la réponse prenne le même temps qu'un prénom existant. | Fait |
 | | Sauvegardes de la base chiffrées ; procédure de rotation de `JWT_SECRET` (changer le secret invalide toutes les sessions). | À faire (priorité 3) |
 | **A05 Injection** | Requêtes SQL paramétrées (Prisma, gabarits `$queryRaw`). Toutes les entrées validées par des schémas Zod. Réponses du bilan filtrées avant le moteur publicodes (une chaîne y serait une formule). Exports CSV protégés contre l'injection de formules. Échappement systématique côté front (React) et dans `/admin/` (`textContent`). | Fait (tests `ngc`, `admin`) |
 | **A06 Conception non sécurisée** | Anonymat par conception (aucune donnée d'identité). Calcul du bilan uniquement côté serveur. Règles métier anti-triche (3 défis par semaine, gain figé à l'engagement, seuil d'anonymat de 5 au tableau de bord). Ce document. | Fait |
-| **A07 Échecs d'authentification** | Limitation de débit sur l'inscription, la reconnexion et la connexion admin. Comptes admin nominatifs (prénom + mot de passe généré par l'application, jamais choisi) ; verrou par compte (20 échecs en 15 minutes sur un même prénom, pas global). Réponse en temps constant, que le code/prénom existe ou non (hash factice). Sessions admin de 12 heures, revérifiées en base à chaque requête (un compte bloqué perd l'accès immédiatement). | Fait (tests `securite`, `participants`, `comptes-admin`) |
+| **A07 Échecs d'authentification** | Limitation de débit sur l'inscription, la reconnexion et la connexion admin. Comptes admin nominatifs (prénom + mot de passe généré par l'application, jamais choisi) ; verrou par compte (20 échecs en 15 minutes sur un même prénom, pas global), dont la table en mémoire oublie les prénoms inactifs au-delà de 1 000 entrées (des prénoms inventés ne la font pas grossir sans fin). Réponse en temps constant, que le code/prénom existe ou non (hash factice). Sessions admin de 12 heures, revérifiées en base à chaque requête (un compte bloqué perd l'accès immédiatement). | Fait (tests `securite`, `participants`, `comptes-admin`) |
 | | Jeton participant dans un cookie `HttpOnly` plutôt que dans le `localStorage` (voir section 4). | Décision (Ethan B. et Ethan J.) |
 | **A08 Défaillances d'intégrité des logiciels et des données** | CI obligatoire (tests, types, audit, image Docker). Actions épinglées par empreinte. Aucune désérialisation de données non fiables (JSON validé uniquement). | Fait |
 | | Protéger la branche `main` : pull request et CI verte obligatoires (voir section 6). | À faire (propriétaire du dépôt) |
-| **A09 Défaillances de journalisation et d'alerte** | Journal de sécurité en base : connexions et échecs admin, verrouillage, accès admin refusés, codes invalides, dépassements de limite, tentatives de comptes bloqués. Alertes automatiques sur la dernière heure, affichées dans l'admin (onglet Sécurité et vue d'ensemble). Journal des actions de modération avec leur auteur. Conservation de 30 jours (adresses IP). | Fait (tests `journal-securite`) |
+| **A09 Défaillances de journalisation et d'alerte** | Journal de sécurité en base : connexions et échecs admin, verrouillage, accès admin refusés, codes invalides, dépassements de limite, tentatives de comptes bloqués. Alertes automatiques sur la dernière heure, affichées dans l'admin (onglet Sécurité et vue d'ensemble). Journal des actions de l'équipe avec leur auteur (`ActionAdmin`) : modération, comptes admin, évènements, catalogue des vêtements, corrections des compteurs du jour J et des quantités (avec l'ancienne valeur). Les +1/−1 tapés au stand ne sont volontairement pas journalisés (une ligne par personne noierait le journal). Conservation de 30 jours (adresses IP). | Fait (tests `journal-securite`, `journal-admin`) |
 | **A10 Mauvaise gestion des conditions exceptionnelles** | Gestionnaire d'erreurs global : aucun détail technique renvoyé au client (500 générique). `/health` vérifie la base (503 si elle ne répond pas sous 2 secondes). Taille des requêtes limitée à 256 Ko. Le journal de sécurité ne fait jamais échouer une requête. Authentification « fermée par défaut » (tout échec de vérification refuse l'accès). | Fait (tests `securite`, `journal-securite`) |
 
 ---
@@ -68,7 +69,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | **Multi-comptes** | Aucune donnée d'identité, donc pas de moyen fiable de lier deux comptes | Seuil d'anonymat, modération, plafonds du modèle |
 | **Verrou de l'admin déclenchable** par un attaquant | Un attaquant qui connaît un prénom peut volontairement provoquer 20 échecs pour bloquer la connexion de ce compte 15 minutes (le verrou est par prénom, pas global : les autres comptes restent utilisables) | Les sessions déjà ouvertes continuent de fonctionner ; l'événement est tracé et lève une alerte |
 | **Une seule instance** de l'API | Limitation de débit, verrou admin et cache en mémoire | Suffisant pour la charge prévue (quelques centaines d'étudiants) |
-| **`override` de `deepmerge-ts`** en version 8 sous Prisma 6 | Évite une migration majeure vers Prisma 7 à quelques semaines de l'événement. Prisma n'utilise que la fonction `deepmerge`, inchangée en version 8 | Validé par `prisma validate`, `generate`, `migrate status` et les 102 tests. À retirer lors du passage à Prisma 7 |
+| **`override` de `deepmerge-ts`** en version 8 sous Prisma 6 | Évite une migration majeure vers Prisma 7 à quelques semaines de l'événement. Prisma n'utilise que la fonction `deepmerge`, inchangée en version 8 | Validé par `prisma validate`, `generate`, `migrate status` et la suite de tests (142 au 11/11/2026). À retirer lors du passage à Prisma 7 |
 | Limite de **3 comptes admin** par défaut (`ADMIN_LIMITE_COMPTES`) | Dimensionnée pour l'équipe actuelle, pas un nombre arbitrairement grand | Configurable ; un super-admin peut bloquer/supprimer un compte inutilisé pour en créer un autre |
 
 ---
