@@ -154,6 +154,22 @@ describe('défis', () => {
     expect(impact).toEqual({ co2EviteKg: a.co2EviteKgSemaine, defisValides: 1, defisEnCours: 1, defisNonTenus: 0 });
   });
 
+  it('permet de changer d’avis sans réécrire la date de la première réponse ni compter deux fois', async () => {
+    const headers = await nouveauParticipant();
+    const { defis } = (await app.inject({ method: 'GET', url: '/api/defis', headers })).json();
+    const e = (await app.inject({ method: 'POST', url: '/api/engagements', headers, payload: { defiId: defis[0].id } })).json();
+    const patch = (statut: string) => app.inject({ method: 'PATCH', url: `/api/engagements/${e.id}`, headers, payload: { statut } });
+
+    const premiere = (await patch('VALIDE')).json().reponduAt;
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await patch('NON_TENU')).json()).toMatchObject({ statut: 'NON_TENU', reponduAt: premiere });
+    expect((await patch('VALIDE')).json()).toMatchObject({ statut: 'VALIDE', reponduAt: premiere });
+    expect((await patch('VALIDE')).json().reponduAt).toBe(premiere);
+
+    const impact = (await app.inject({ method: 'GET', url: '/api/me/impact', headers })).json();
+    expect(impact).toMatchObject({ co2EviteKg: defis[0].co2EviteKgSemaine, defisValides: 1 });
+  });
+
   it('empêche de modifier l’engagement de quelqu’un d’autre', async () => {
     const alice = await nouveauParticipant();
     const bob = await nouveauParticipant();

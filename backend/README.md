@@ -51,7 +51,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**142 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**143 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -620,14 +620,14 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 npm test
 ```
 
-142 tests, répartis en 15 fichiers :
+143 tests, répartis en 15 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
 | `recovery-code.test.ts` | Format, tolérance de saisie et unicité des codes ; pseudos |
 | `participants.test.ts` | Inscription, consentement, reconnexion, profil, suppression, limitation de débit, erreurs en français |
 | `ngc.test.ts` | Calcul du bilan, validation et normalisation des réponses, **refus des injections**, questions du stand, existence des actions des défis, personnalisation des gains, calcul des semaines |
-| `bilans-defis.test.ts` | Bilans de bout en bout, catalogue, recommandations, cycle complet d'un engagement, isolation entre participants, suppression en cascade |
+| `bilans-defis.test.ts` | Bilans de bout en bout, catalogue, recommandations, cycle complet d’un engagement, changement d’avis sans réécrire la date de 1re réponse, isolation entre participants, suppression en cascade |
 | `tableau-relances.test.ts` | Seuil d'anonymat, cumul du CO2 évité, questionnaires J+7 / J+14, abonnements, envoi unique des relances, abonnements expirés |
 | `ia.test.ts` | Guide (chaque chiffre a une source), quiz (aucune réponse divulguée avant de jouer, correction, refus des choix inconnus, anonymat), tableau de bord, admin et export du quiz, question J+14 |
 | `moderation.test.ts` | Détection des alertes, liste filtrée et recherche, fiche, exclusion (effet sur le tableau de bord public), blocage (session et reconnexion), annulation de défi, suppression, journal avec auteur et motif |

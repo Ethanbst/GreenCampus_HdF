@@ -1130,6 +1130,15 @@ const LIBELLES_ACTIONS = {
   CORRECTION_QUANTITE_VETEMENT: 'Correction d’une quantité de vêtements',
 };
 
+// PostgreSQL (jsonb) réordonne les clés : on remet « avant » devant « apres » pour la lecture.
+function detailsLisibles(details) {
+  const ordre = (k) => (k === 'avant' ? 0 : k === 'apres' ? 1 : -1);
+  return Object.entries(details)
+    .sort(([a], [b]) => ordre(a) - ordre(b))
+    .map(([k, v]) => `${k} : ${v ?? '—'}`)
+    .join(' · ');
+}
+
 async function afficherJournal(zone) {
   const actions = await (await api('GET', '/journal')).json();
   remplir(
@@ -1141,7 +1150,7 @@ async function afficherJournal(zone) {
           el('thead', {}, el('tr', {}, ['Date', 'Par', 'Action', 'Cible', 'Détails'].map((t) => el('th', {}, t)))),
           el('tbody', {}, actions.map((a) => el('tr', {},
             el('td', {}, date(a.createdAt)), el('td', {}, a.auteur), el('td', {}, LIBELLES_ACTIONS[a.action] ?? a.action), el('td', {}, a.cible),
-            el('td', {}, a.details ? Object.entries(a.details).map(([k, v]) => `${k} : ${v}`).join(' · ') : ''),
+            el('td', {}, a.details ? detailsLisibles(a.details) : ''),
           ))))
       : el('p', { class: 'aide' }, 'Aucune action pour le moment.'),
   );

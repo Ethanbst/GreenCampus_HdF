@@ -143,10 +143,12 @@ export async function repondre(
   id: string,
   statut: Exclude<StatutEngagement, 'EN_COURS'>,
 ) {
-  await engagementDuParticipant(prisma, participantId, id);
+  const engagement = await engagementDuParticipant(prisma, participantId, id);
   return prisma.engagement.update({
     where: { id },
-    data: { statut, reponduAt: new Date() },
+    // Changer d'avis reste possible (clic involontaire), mais la date de la première réponse est
+    // gardée : sinon revalider plus tard effacerait l'alerte de modération VALIDATION_RAPIDE.
+    data: { statut, reponduAt: engagement.reponduAt ?? new Date() },
     include: inclureDefi,
   });
 }

@@ -69,7 +69,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | **Multi-comptes** | Aucune donnée d'identité, donc pas de moyen fiable de lier deux comptes | Seuil d'anonymat, modération, plafonds du modèle |
 | **Verrou de l'admin déclenchable** par un attaquant | Un attaquant qui connaît un prénom peut volontairement provoquer 20 échecs pour bloquer la connexion de ce compte 15 minutes (le verrou est par prénom, pas global : les autres comptes restent utilisables) | Les sessions déjà ouvertes continuent de fonctionner ; l'événement est tracé et lève une alerte |
 | **Une seule instance** de l'API | Limitation de débit, verrou admin et cache en mémoire | Suffisant pour la charge prévue (quelques centaines d'étudiants) |
-| **`override` de `deepmerge-ts`** en version 8 sous Prisma 6 | Évite une migration majeure vers Prisma 7 à quelques semaines de l'événement. Prisma n'utilise que la fonction `deepmerge`, inchangée en version 8 | Validé par `prisma validate`, `generate`, `migrate status` et la suite de tests (142 au 11/11/2026). À retirer lors du passage à Prisma 7 |
+| **`override` de `deepmerge-ts`** en version 8 sous Prisma 6 | Évite une migration majeure vers Prisma 7 à quelques semaines de l'événement. Prisma n'utilise que la fonction `deepmerge`, inchangée en version 8 | Validé par `prisma validate`, `generate`, `migrate status` et la suite de tests (143 au 11/11/2026). À retirer lors du passage à Prisma 7 |
 | Limite de **3 comptes admin** par défaut (`ADMIN_LIMITE_COMPTES`) | Dimensionnée pour l'équipe actuelle, pas un nombre arbitrairement grand | Configurable ; un super-admin peut bloquer/supprimer un compte inutilisé pour en créer un autre |
 
 ---
@@ -98,6 +98,12 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 - [ ] Clés VAPID générées pour la production (`npx web-push generate-vapid-keys`), différentes de celles de développement
 - [ ] `CORS_ORIGIN` = l'URL HTTPS du front ; `DOCS_ENABLED` et `DEMO_ENABLED` **non définis**
 - [ ] `TRUST_PROXY=1` si Caddy est le seul proxy devant l'API (valeur par défaut en production)
+- [ ] **Port de l'API (4000) joignable uniquement par Caddy**, jamais depuis Internet : sur la VM,
+      publier le conteneur sur `127.0.0.1:4000` (ou ne pas publier de port et utiliser un réseau
+      Docker partagé avec Caddy), et ne laisser ouverts que 80/443 dans le pare-feu. Avec
+      `TRUST_PROXY=1`, l'API croit le dernier relais de `X-Forwarded-For` : si on pouvait l'appeler
+      en direct, chacun inventerait son IP et contournerait toutes les limites de débit (vérifié
+      pendant l'audit 2026-11)
 - [ ] Base de données non exposée sur Internet (réseau Docker interne uniquement)
 - [ ] Sauvegardes automatiques de la base, testées au moins une fois
 - [ ] Sonde de santé du conteneur sur `GET /health`
