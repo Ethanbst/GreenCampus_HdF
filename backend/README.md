@@ -51,7 +51,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**144 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**146 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -181,6 +181,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | **Bilan** | | |
 | GET | `/api/bilans/questions-stand` | Les 29 questions de la version courte (texte, type, unité, choix possibles) |
 | POST (participant) | `/api/bilans` | Enregistrer un bilan : `{ type: "STAND" \| "COMPLET", situation: { "<question>": <réponse> } }` |
+| POST (participant) | `/api/bilans/estimation` | Estimation en direct pendant la saisie, **sans rien enregistrer** : `{ situation }` → `{ totalKg, parCategorie, applicables }` (questions du stand qui ont encore un sens avec ces réponses) |
 | GET (participant) | `/api/bilans` | Historique de mes bilans |
 | GET (participant) | `/api/bilans/dernier` | Mon dernier bilan **avec mes réponses** (pour le reprendre) ; 404 s'il n'y en a pas |
 | **Défis** | | |
@@ -281,14 +282,14 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 
 ## 4. Ce que le front doit faire
 
-> **État réel (2026-11-07)** : `frontend/` (React) couvre déjà Accueil (page d'accueil publique,
-> évènements), Connexion (inscription/reconnexion), Bilan, Défis, Suivi, Tableau de bord, Mon
-> compte (modifier filière/année, suppression RGPD), Protection des données (`/confidentialite`)
-> et Équipe (`/equipe`). Restent à construire : QR code sur le code de récupération (section
-> « Compte et session »), filtrage des sous-questions « applicables » et estimation en direct
-> avec `publicodes` côté client (section « Bilan carbone »), page « IA responsable »,
-> notifications Web Push (section « Suivi et notifications »), rafraîchissement automatique du
-> tableau de bord.
+> **État réel (2026-11-12)** : `frontend/` (React) couvre tout ce qui est décrit ci-dessous :
+> Accueil (évènements), Connexion (inscription/reconnexion, QR code de reconnexion), Bilan
+> (questions applicables et estimation en direct via `POST /api/bilans/estimation`), Défis
+> (confirmation avant Tenu / Non tenu), Suivi (questionnaires et rappels Web Push), Tableau de
+> bord (rafraîchi toutes les 20 s), IA responsable (guide + quiz), Mon compte, Protection des
+> données et Équipe. Seul écart avec ce qui suit : l'applicabilité des questions et l'estimation
+> sont calculées par l'API plutôt qu'avec `publicodes` dans le navigateur (moins de code à
+> charger sur téléphone, un seul moteur à maintenir).
 
 L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-dessous (`demo/app.js`). Elle sert de référence, pas de modèle de design.
 
@@ -314,9 +315,9 @@ L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-desso
 ### Bilan carbone : point important
 - `GET /api/bilans/questions-stand` donne la liste, les textes, les types (`nombre`, `choix`, `oui-non`), les unités et les libellés des choix.
 - **Une question non posée vaut la moyenne française.** Par exemple, sans réponse à « km en voiture », le calcul compte 11 849 km/an, ce qui gonfle le transport d'un étudiant. Le front doit donc :
-  1. installer les mêmes paquets (`publicodes` et `@incubateur-ademe/nosgestesclimat`) pour **savoir quelles questions sont applicables** selon les réponses précédentes. Exemple : « motorisation » et « km » seulement si la personne utilise une voiture ; « heures de bus » seulement si elle prend le bus ;
+  1. **savoir quelles questions sont applicables** selon les réponses précédentes : `POST /api/bilans/estimation` renvoie la liste `applicables` (c'est ce que fait `frontend/`). Exemple : « motorisation » et « km » seulement si la personne utilise une voiture ; « heures de bus » seulement si elle prend le bus ;
   2. poser toutes les sous-questions applicables ;
-  3. idéalement, afficher une **estimation en direct** pendant la saisie (le calcul tourne aussi dans le navigateur). Le résultat officiel reste celui renvoyé par l'API.
+  3. afficher une **estimation en direct** pendant la saisie (même route, appelée après une pause de frappe). Le résultat officiel reste celui de `POST /api/bilans`, et les réponses devenues non applicables ne sont pas enregistrées.
 - Les 6 questions `alimentation . plats . … . nombre` forment un seul écran (« Combien de repas de chaque type par semaine ? », total d'environ 14).
 - Format des réponses : nombre, `"oui"` / `"non"` (ou `true` / `false`), ou la `valeur` d'un choix (`"appartement"`). Ne jamais envoyer de formule.
 - Pour reprendre un bilan chez soi : `GET /api/bilans/dernier` renvoie `situation`. Les choix y sont entre apostrophes (`"'appartement'"`), à retirer pour pré-remplir.
@@ -623,7 +624,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 npm test
 ```
 
-144 tests, répartis en 15 fichiers :
+146 tests, répartis en 15 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|

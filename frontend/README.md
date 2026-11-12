@@ -1,8 +1,9 @@
 # Frontend GreenCampus HdF
 
-Interface étudiante : page d'accueil publique (évènements), connexion anonyme, bilan carbone,
-défis hebdomadaires, suivi J+7/J+14, tableau de bord collectif, gestion de son compte, page de
-protection des données et page équipe. React + Vite + TypeScript.
+Interface étudiante : page d'accueil publique (évènements), connexion anonyme (avec QR code de
+reconnexion), bilan carbone avec estimation en direct, défis hebdomadaires, suivi J+7/J+14 et
+rappels par notification, tableau de bord collectif, espace IA responsable (guide + quiz),
+gestion de son compte, page de protection des données et page équipe. React + Vite + TypeScript.
 
 Démarrage, architecture de déploiement et détail de l'API consommée : voir
 [`backend/README.md`](../backend/README.md), sections 2 (« Démarrer en local ») et 5
@@ -19,13 +20,18 @@ npm run dev   # http://localhost:5173, nécessite le backend lancé sur :4000
 
 ```
 src/
-├── components/   Button, Badge, Card, Field (CSS Modules) + Layout, ProtectedRoute
-├── lib/           client API (api.ts), contexte d'authentification (AuthContext.tsx), annees.ts
+├── components/   Button, Badge, Card, Field (CSS Modules) + Layout, ProtectedRoute, Rappels
+├── lib/           client API (api.ts), contexte d'authentification (AuthContext.tsx), annees.ts,
+│                  push.ts (abonnement Web Push)
 ├── pages/         un écran par fichier : Accueil, Connexion, Bilan, Defis, Suivi, TableauDeBord,
-│                  MonCompte, ProtectionDonnees, Equipe
+│                  IaResponsable, MonCompte, ProtectionDonnees, Equipe
 ├── styles/        tokens.css (identité : couleurs, typo, rayons) + base.css (reset)
 ├── App.tsx        routage (React Router)
 └── main.tsx       point d'entrée, imports des polices auto-hébergées
+public/
+├── sw.js          service worker : affiche les rappels push, ouvre /suivi au clic
+├── favicon.svg, icone-192.png, icone-512.png, manifest.webmanifest
+│                  (le manifeste permet l'ajout à l'écran d'accueil, requis pour le push sur iPhone)
 ```
 
 Identité visuelle : [charte graphique](https://claude.ai/artifact/8TXAdKZXBFRKRc94AGTESE).
@@ -39,3 +45,16 @@ pseudo dans l'en-tête. `/confidentialite` (public) est la page de protection de
 accessible depuis le pied de page et depuis la case de consentement de l'inscription.
 `/equipe` (public) liste les développeurs et les autres membres du groupe (prénom seul +
 initiale du nom), accessible depuis le pied de page.
+`/ia-responsable` (public) : quiz anonyme puis guide sourcé (`GET /api/guide-ia`, `/api/quiz`).
+
+## Comportements à connaître
+
+- **Bilan** : à l'ouverture du formulaire puis 600 ms après la dernière saisie, `POST
+  /api/bilans/estimation` renvoie le total estimé (bandeau fixé en bas) et les questions encore
+  applicables ; les autres sont masquées et ne sont pas envoyées à l'enregistrement.
+- **Code de récupération** : le QR code contient `/connexion#code=…` ; le code reste dans le
+  fragment de l'URL (jamais envoyé au serveur ni journalisé), puis est effacé de la barre
+  d'adresse après connexion.
+- **Rappels push** : carte affichée sur Suivi seulement si l'API a des clés VAPID. Le navigateur
+  est désabonné à la déconnexion et à la suppression du compte (tablette partagée au stand).
+- **Tableau de bord** : rafraîchi toutes les 20 s, uniquement quand l'onglet est visible.
