@@ -40,6 +40,8 @@ export function Defis() {
   const [impact, setImpact] = useState<Impact | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [actionEnCours, setActionEnCours] = useState<string | number | null>(null)
+  // Réponse en attente de confirmation : évite un « Tenu »/« Non tenu » involontaire au doigt.
+  const [aConfirmer, setAConfirmer] = useState<{ id: string; statut: 'VALIDE' | 'NON_TENU' } | null>(null)
 
   async function rafraichirEngagements() {
     const [e, i] = await Promise.all([mesEngagements('semaine'), monImpact()])
@@ -72,6 +74,7 @@ export function Defis() {
 
   async function repondre(id: string, statut: 'VALIDE' | 'NON_TENU') {
     setErreur(null)
+    setAConfirmer(null)
     setActionEnCours(id)
     try {
       await repondreEngagement(id, statut)
@@ -141,14 +144,33 @@ export function Defis() {
                   </div>
                   <h3 style={{ fontSize: '1.05rem' }}>{e.defi.titre}</h3>
                   <span className={styles.gain}>− {kg(e.co2EviteKgSemaine)} CO2e estimés</span>
-                  {e.statut === 'EN_COURS' && (
-                    // TODO : ajouter une confirmation avant Tenu/Non tenu (clic involontaire
-                    // fréquent au doigt sur téléphone) — la réponse est définitive côté backend.
+                  {e.statut === 'EN_COURS' && aConfirmer?.id === e.id && (
+                    <div className={styles.confirmation}>
+                      <p>
+                        {aConfirmer.statut === 'VALIDE'
+                          ? 'Tu confirmes avoir tenu ce défi cette semaine ?'
+                          : 'Tu confirmes ne pas avoir tenu ce défi ?'}
+                      </p>
+                      <div className={styles.actions}>
+                        <Button onClick={() => repondre(e.id, aConfirmer.statut)} disabled={actionEnCours === e.id}>
+                          {aConfirmer.statut === 'VALIDE' ? 'Oui, je l’ai tenu' : 'Oui, pas tenu'}
+                        </Button>
+                        <Button variant="secondary" onClick={() => setAConfirmer(null)} disabled={actionEnCours === e.id}>
+                          Annuler
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {e.statut === 'EN_COURS' && aConfirmer?.id !== e.id && (
                     <div className={styles.actions}>
-                      <Button onClick={() => repondre(e.id, 'VALIDE')} disabled={actionEnCours === e.id}>
+                      <Button onClick={() => setAConfirmer({ id: e.id, statut: 'VALIDE' })} disabled={actionEnCours === e.id}>
                         Tenu
                       </Button>
-                      <Button variant="secondary" onClick={() => repondre(e.id, 'NON_TENU')} disabled={actionEnCours === e.id}>
+                      <Button
+                        variant="secondary"
+                        onClick={() => setAConfirmer({ id: e.id, statut: 'NON_TENU' })}
+                        disabled={actionEnCours === e.id}
+                      >
                         Non tenu
                       </Button>
                       <button

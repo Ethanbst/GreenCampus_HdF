@@ -54,6 +54,17 @@
   margin-top: var(--sp-2);
 }
 
+.confirmation {
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-sunken);
+}
+
+.confirmation p {
+  font-weight: 600;
+}
+
 .retirer {
   background: none;
   border: none;
