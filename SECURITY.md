@@ -151,7 +151,7 @@ En cas d'alerte :
 2. Le retirer du code, puis le mettre dans le `.env` (jamais commité).
 3. Seulement si c'est un faux positif (valeur factice de test, exemple) : ajouter l'empreinte
    donnée par la CI (`Fingerprint: …`) dans `.gitleaksignore`, avec un commentaire.
-Les alertes Dependabot restent à activer dans **Settings**, puis **Code security**.
+Les alertes Dependabot sont activées (**Settings**, puis **Code security**, 12/11/2026).
 
 ---
 
