@@ -11,10 +11,10 @@ updates:
       mineures:
         update-types: [minor, patch]
     ignore:
-      # La 4.18 a renommé toutes les actions utilisées par les 22 défis (prisma/defis.ts) malgré
-      # un numéro de version mineure : une montée se fait à la main, défis remappés et gains revus.
+      # Version figée en 4.10.4 : la 4.18 a renommé toutes les actions des 22 défis (prisma/defis.ts)
+      # malgré un numéro mineur, et même le correctif 4.10.5 exige Node 24 (la CI et l'image sont en
+      # Node 22). Toute montée se fait à la main : défis remappés, gains revus, npm ci sous Node 22.
       - dependency-name: "@incubateur-ademe/nosgestesclimat"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
       # Prisma 7 = vraie migration (prisma.config.ts, pilote @prisma/adapter-pg, nouveau générateur) :
       # écartée pour la durée du projet (décision du 12/11/2026), Prisma 6 reste maintenu.
       - dependency-name: "prisma"
