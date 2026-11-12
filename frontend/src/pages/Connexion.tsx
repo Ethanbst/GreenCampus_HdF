@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import QRCode from 'qrcode'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
@@ -10,6 +11,13 @@ import { ANNEES } from '../lib/annees'
 import { useAuth } from '../lib/AuthContext'
 import styles from './Connexion.module.css'
 
+const lienDeReconnexion = (code: string) => `${location.origin}/connexion#code=${encodeURIComponent(code)}`
+
+function lireCodeDuLien(): string | null {
+  const code = new URLSearchParams(location.hash.slice(1)).get('code')
+  return code && code.length <= 40 ? code : null
+}
+
 export function Connexion() {
   const { participant, inscrire, connecter } = useAuth()
   const navigate = useNavigate()
@@ -19,11 +27,36 @@ export function Connexion() {
   const [enCours, setEnCours] = useState(false)
   const [codeAMemoriser, setCodeAMemoriser] = useState<string | null>(null)
   const [copie, setCopie] = useState(false)
+  const [qrCode, setQrCode] = useState<string | null>(null)
+  const [codeDuLien] = useState(lireCodeDuLien)
+  const lienTraite = useRef(false)
 
   useEffect(() => {
     listerFilieres().then(setFilieres).catch(() => setErreur('Impossible de charger les filières.'))
   }, [])
 
+  // Lien de reconnexion (QR code scanné sur un autre appareil) : le code est dans le fragment (#),
+  // jamais envoyé au serveur ; on l'efface de l'adresse dès qu'il est lu.
+  useEffect(() => {
+    if (!codeDuLien || lienTraite.current) return
+    lienTraite.current = true
+    history.replaceState(null, '', location.pathname)
+    connecter(codeDuLien)
+      .then(() => navigate('/bilan', { replace: true }))
+      .catch((e) => {
+        setMode('connexion')
+        setErreur(e instanceof ApiError ? e.message : 'Ce lien de reconnexion ne fonctionne pas.')
+      })
+  }, [codeDuLien, connecter, navigate])
+
+  useEffect(() => {
+    if (!codeAMemoriser) return
+    QRCode.toDataURL(lienDeReconnexion(codeAMemoriser), { margin: 1, width: 220, errorCorrectionLevel: 'M' })
+      .then(setQrCode)
+      .catch(() => setQrCode(null))
+  }, [codeAMemoriser])
+
+  if (codeDuLien && !erreur) return <main className="page">Reconnexion…</main>
   if (participant && !codeAMemoriser) return <Navigate to="/bilan" replace />
 
   async function soumettreInscription(ev: React.FormEvent<HTMLFormElement>) {
@@ -80,6 +113,15 @@ export function Connexion() {
             compte si tu changes d'appareil ou effaces tes données de navigation.
           </p>
           <p className={styles.code}>{codeAMemoriser}</p>
+          {qrCode && (
+            <div className={styles.qr}>
+              <img src={qrCode} alt="QR code de reconnexion" width={220} height={220} />
+              <p>
+                Scanne ce QR code avec ton téléphone : tu y retrouveras ton compte directement. Tu peux aussi en
+                faire une capture d'écran pour le garder.
+              </p>
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 'var(--sp-3)', flexWrap: 'wrap' }}>
             <Button variant="secondary" onClick={copierCode}>
               {copie ? 'Copié ✓' : 'Copier le code'}

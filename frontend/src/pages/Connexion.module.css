@@ -80,6 +80,26 @@
   max-width: 24rem;
 }
 
+.qr {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.qr img {
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  /* Blanc fixe, même en mode sombre : un QR code sur fond foncé se scanne mal. */
+  background: #fff;
+}
+
+.qr p {
+  flex: 1 1 12rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .code {
   font-family: var(--font-mono);
   font-size: 1.4rem;
