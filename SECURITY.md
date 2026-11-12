@@ -47,9 +47,11 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | **A02 Mauvaise configuration de sécurité** | CSP stricte (aucun script ni style en ligne, pas d'iframe tierce), en-têtes Helmet (HSTS, nosniff…). `/docs` et `/api/dev/*` désactivés par défaut en production, `/admin/` désactivée par défaut (`ADMIN_ENABLED`). Refus de démarrer avec le secret d'exemple ou une origine CORS non HTTPS ; `*` refusé. Confiance limitée au nombre réel de reverse proxys (`TRUST_PROXY`). | Fait (tests `securite`) |
 | | Même CSP sur le serveur qui héberge le front (voir section 5). | À faire (Mahdi) |
 | **A03 Défaillances de la chaîne d'approvisionnement** | `package-lock.json` versionnés, installation par `npm ci`. `npm audit` bloquant en CI (niveau « high »). Recherche de secrets dans tout l'historique à chaque poussée (gitleaks, section 6). Dependabot hebdomadaire (npm, GitHub Actions, Docker). Actions GitHub épinglées par empreinte de commit. Vulnérabilité de `deepmerge-ts` (CLI Prisma, GHSA-ggr8-5vv4-36mx) corrigée par un `override` npm vers la version 8 (voir section 3). | Fait |
-| | Épingler l'image de base Docker par empreinte et alléger l'image. | À faire (priorité 3) |
+| | Image de base Docker épinglée par empreinte (`node:22-alpine@sha256:…`), mise à jour chaque semaine par Dependabot. | Fait (12/11/2026) |
+| | Alléger l'image (retirer `npm`/`npx` de l'image finale, lancer les migrations autrement). | À faire (priorité 3) |
 | **A04 Défaillances cryptographiques** | Codes de récupération : 80 bits d'aléa, dont 50 pour la partie secrète, hachée avec argon2 (deviner un code est irréaliste avec la limitation de débit). Sessions JWT signées (secret de 32 caractères minimum). HTTPS obligatoire en production (HSTS). Mots de passe admin générés par l'application et hachés avec argon2 ; un prénom inconnu est comparé à un hash factice, pour que la réponse prenne le même temps qu'un prénom existant. | Fait |
-| | Sauvegardes de la base chiffrées ; procédure de rotation de `JWT_SECRET` (changer le secret invalide toutes les sessions). | À faire (priorité 3) |
+| | Procédure de changement de `JWT_SECRET` en cas de fuite (section 8, vérifiée par `rotation-jwt.test.ts`). | Fait (12/11/2026) |
+| | Sauvegardes de la base chiffrées (dépend de l'hébergeur). | À faire (priorité 3) |
 | **A05 Injection** | Requêtes SQL paramétrées (Prisma, gabarits `$queryRaw`). Toutes les entrées validées par des schémas Zod. Réponses du bilan filtrées avant le moteur publicodes (une chaîne y serait une formule). Exports CSV protégés contre l'injection de formules. Échappement systématique côté front (React) et dans `/admin/` (`textContent`). | Fait (tests `ngc`, `admin`) |
 | **A06 Conception non sécurisée** | Anonymat par conception (aucune donnée d'identité). Calcul du bilan uniquement côté serveur. Règles métier anti-triche (3 défis par semaine, gain figé à l'engagement, seuil d'anonymat de 5 au tableau de bord). Ce document. | Fait |
 | **A07 Échecs d'authentification** | Limitation de débit sur l'inscription, la reconnexion et la connexion admin. Comptes admin nominatifs (prénom + mot de passe généré par l'application, jamais choisi) ; verrou par compte (20 échecs en 15 minutes sur un même prénom, pas global), dont la table en mémoire oublie les prénoms inactifs au-delà de 1 000 entrées (des prénoms inventés ne la font pas grossir sans fin). Réponse en temps constant, que le code/prénom existe ou non (hash factice). Sessions admin de 12 heures, revérifiées en base à chaque requête (un compte bloqué perd l'accès immédiatement). | Fait (tests `securite`, `participants`, `comptes-admin`) |
@@ -168,3 +170,36 @@ Les alertes Dependabot sont activées (**Settings**, puis **Code security**, 12/
 Chaque participant peut consulter, modifier et supprimer immédiatement son compte et toutes ses données (`GET`, `PATCH`, `DELETE /api/me`).
 
 Registre des traitements, analyse d'impact et sous-traitants : [`RGPD.md`](RGPD.md).
+
+---
+
+## 8. Changer `JWT_SECRET` en cas de fuite
+
+**Pourquoi.** `JWT_SECRET` signe toutes les sessions : celles des participants (60 jours) et celles
+des admins (12 h). Quelqu'un qui le connaît peut **fabriquer lui-même un jeton valide**, sans mot de
+passe ni code de récupération : se faire passer pour un participant (lire ou supprimer ses données),
+ou pour un compte admin (modération, exports CSV, mode maintenance). Le changer rend immédiatement
+invalides tous les jetons signés avec l'ancien, y compris ceux qu'un attaquant aurait fabriqués.
+
+**Quand.** Seulement s'il a pu fuiter : alerte gitleaks sur un `.env`, `.env` du serveur copié ou
+envoyé par erreur, accès au serveur par quelqu'un qui ne devrait pas, ordinateur perdu contenant le
+`.env` de production. Pas de changement « par routine » : chaque changement déconnecte tout le monde.
+
+**Conséquences** (vérifiées par `backend/test/rotation-jwt.test.ts`) :
+- tous les participants sont déconnectés et doivent se reconnecter avec leur **code de récupération**
+  (ou le QR code). Leurs données sont intactes. **Sans le code, le compte n'est plus accessible** :
+  c'est le vrai coût, d'où un changement uniquement en cas de fuite ;
+- tous les admins doivent se reconnecter (leurs mots de passe ne changent pas) ;
+- les abonnements aux rappels push ne dépendent pas du jeton : ils continuent de fonctionner.
+
+**Procédure** (sur le serveur) :
+1. Générer un nouveau secret : `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`.
+2. Le mettre à la place de l'ancien dans le `.env` du serveur (jamais dans git), puis redémarrer le
+   conteneur de l'API. Elle refuse de démarrer si le secret fait moins de 32 caractères ou ressemble à
+   la valeur d'exemple.
+3. Vérifier : `GET /health` répond `ok`, la connexion admin fonctionne, et une ancienne session est
+   renvoyée vers la page de connexion.
+4. Chercher ce qu'un attaquant aurait pu faire pendant la période d'exposition : onglet **Journal**
+   (actions admin, avec le prénom utilisé) et onglet **Sécurité** de `/admin/`.
+5. Prévenir les étudiants si besoin (évènement sur la page d'accueil, depuis `/admin/`) : « reconnecte-toi
+   avec ton code de récupération ». Noter la date et la raison du changement dans ce document.

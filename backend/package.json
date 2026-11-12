@@ -13,7 +13,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:seed-demo": "tsx scripts/demo-data.ts",
-    "db:reset-admin": "tsx scripts/reset-admin.ts"
+    "db:reset-admin": "tsx scripts/reset-admin.ts",
+    "db:suppression-finale": "tsx src/outils/suppression-finale.ts"
   },
   "license": "ISC",
   "type": "module",

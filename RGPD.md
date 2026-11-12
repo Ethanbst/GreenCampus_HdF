@@ -114,8 +114,22 @@ nécessaire au service : pas de consentement « cookies » requis, mais à menti
 - [ ] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page.
 - [ ] Fixer la **durée de conservation des journaux** du serveur (Caddy, API, Docker) : 30 jours maximum, comme le journal de sécurité.
 - [ ] Le **21/12/2026** : supprimer le site, la base et ses sauvegardes. **Responsables désignés
-      (12/11/2026) : Ethan Bastien, Ethan Joets et Mahdi Fahs.** La procédure exacte (commandes,
-      emplacement des sauvegardes) dépend de l'hébergeur, à compléter une fois la VM en place.
+      (12/11/2026) : Ethan Bastien, Ethan Joets et Mahdi Fahs.** Procédure (première version du
+      12/11/2026, à compléter avec les commandes de l'hébergeur une fois la VM en place) :
+      1. *Avant* : si le groupe veut garder des chiffres pour le rapport, exporter les CSV depuis
+         `/admin/` (identifiants aléatoires, pas de pseudo) puis ne garder que des agrégats ; activer
+         le mode maintenance (bandeau de `/admin/`) pour que plus personne n'écrive.
+      2. Aperçu de ce qui sera effacé : `node dist/outils/suppression-finale.js` dans le conteneur de
+         l'API (en local : `npm run db:suppression-finale`). Rien n'est supprimé à cette étape.
+      3. Suppression : la même commande avec `--confirmer <nom de la base>` (le nom est retapé pour
+         éviter de vider la mauvaise base). Le script vide toutes les tables (participants, bilans,
+         défis, suivis, abonnements push, quiz, journaux, comptes admin, vêtements…) puis vérifie
+         qu'il ne reste aucune ligne. Essayé le 12/11/2026 sur une base jetable remplie avec les
+         données de démo : 645 lignes effacées, 18 tables vides.
+      4. Chez l'hébergeur : supprimer les **sauvegardes** de la base, la base, puis la VM (disque
+         compris) ; les journaux du serveur et du proxy s'ils sont stockés ailleurs ; le nom de
+         domaine. Supprimer le `.env` du serveur et toute copie locale de secrets ou d'exports CSV.
+      5. Noter ici la date et les personnes qui ont effectué la suppression.
       Décision de l'équipe (11/11/2026) : le site sera très probablement **supprimé entièrement** à
       la fin du projet. Seule exception envisagée : si l'application prend de l'ampleur et qu'un
       autre projet la reprend. Dans ce cas, garder les données au-delà du 21/12 change la durée et

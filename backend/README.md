@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**156 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**161 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -143,6 +143,7 @@ le proxy ne couvre que `/api`. Pour l'administration, toujours passer par
 | `npm run db:deploy` | Applique les migrations existantes sans prompt (`prisma migrate deploy`), utilisé par `scripts/dev.ps1` et le Dockerfile |
 | `npm run db:seed` | (Ré)insère les filières et le catalogue de défis, sans doublon ; amorce aussi le premier compte super-admin si `CompteAdmin` est vide (voir « Activer l'administration » ci-dessus) |
 | `npm run db:seed-demo` | Remplit la base de **dev** avec des données réalistes pour voir le rendu du site (classement des filières au tableau de bord, participants, défis, suivis, quiz) : vide d'abord `Participant` et `QuizReponse` (repart de zéro à chaque exécution), puis recrée tout via l'API réelle (`app.inject`, comme les tests) — donc le vrai moteur NGC et les vraies règles métier, rien d'inventé à la main. Ne touche jamais aux comptes admin, évènements, vêtements ni au référentiel filières/défis. **Jamais en production** (le script refuse de démarrer si `NODE_ENV=production`) |
+| `npm run db:suppression-finale` | **Fin du projet (21/12)** : vide toutes les tables de la base de `DATABASE_URL`. Sans option, affiche seulement ce qui serait effacé ; suppression réelle avec `-- --confirmer <nom de la base>`. En production, dans le conteneur : `node dist/outils/suppression-finale.js`. Procédure complète (sauvegardes, VM…) dans `RGPD.md` §6 |
 
 > Sous Windows avec Git Bash, `curl` envoie mal les accents passés en ligne de commande (erreur « Content-Length »). Pour tester à la main, utiliser le site (`frontend/`) ou `/docs`.
 
@@ -640,7 +641,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-156 tests, répartis en 17 fichiers :
+161 tests, répartis en 19 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -657,6 +658,8 @@ npm test
 | `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), export CSV |
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
 | `defis-delai.test.ts` | Délai minimum avant « Tenu » : `validableAt` renvoyé, refus 409 sans rien modifier, « Non tenu » toujours accepté, validation acceptée une fois le délai passé, changement d'avis soumis au délai |
+| `suppression.test.ts` | Script de fin de projet : nom de la base lu dans `DATABASE_URL`, mot de passe jamais affiché, rien de supprimé sans `--confirmer` |
+| `rotation-jwt.test.ts` | Changement de `JWT_SECRET` : anciennes sessions participant et admin refusées, reconnexion par code de récupération avec les données intactes |
 | `maintenance.test.ts` | Mode maintenance : coupé par défaut, activable par un admin simple, 503 sur l'API publique et participant (même sur une route inconnue), admin et `/health` toujours joignables, remise en ligne, journal (une ligne par bascule réelle), session admin exigée |
 | `journal-admin.test.ts` | Journal des actions de l'équipe : évènements, saisie directe des compteurs (avec l'ancienne valeur, sans les +1/−1), catalogue et quantités de vêtements, suppression refusée non journalisée, consultation via `/journal` |
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
@@ -700,7 +703,7 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
 ## 10. Reste à faire et limites connues
 
 **À faire côté backend**
-- [ ] **Script de suppression des données** au 21/12 (RGPD), ou commande documentée.
+- [x] **Script de suppression des données** au 21/12 : `npm run db:suppression-finale` (fait le 12/11/2026, procédure dans `RGPD.md` §6 ; commandes de l'hébergeur à ajouter une fois la VM connue).
 - [x] Vérifier la **réception réelle d'une notification** sur Android (fait le 12/11/2026 : relances J+7 et J+14 reçues, app fermée comprise ; l'appui ouvre la page Suivi).
 - [ ] La vérifier aussi sur **iPhone** une fois le site en ligne en HTTPS (le site doit être ajouté à l'écran d'accueil).
 - Astuce pour tester depuis un téléphone avant la mise en ligne : lancer Vite avec `--host`, puis dans Chrome Android activer `chrome://flags/#unsafely-treat-insecure-origin-as-secure` pour `http://<IP du PC>:5173` (les notifications exigent HTTPS sinon). Sur les téléphones **Xiaomi** (MIUI/HyperOS), deux réglages du navigateur sont nécessaires (Paramètres, Applications, <navigateur>) : « Raccourcis sur l'écran d'accueil » pour installer le site, et **« Démarrage automatique » + économiseur de batterie « Aucune restriction »** pour recevoir les rappels quand le navigateur est fermé. Sans ce dernier réglage, Android jette les notifications reçues pendant que l'app est fermée, sans erreur côté serveur (vécu le 12/11/2026). À rappeler sur l'affiche ou au stand.
