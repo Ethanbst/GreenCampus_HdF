@@ -32,7 +32,6 @@ import prisma from './plugins/prisma.js';
 import relances from './plugins/relances.js';
 import securite from './plugins/securite.js';
 
-const DOSSIER_DEMO = fileURLToPath(new URL('../demo/', import.meta.url));
 const DOSSIER_ADMIN = fileURLToPath(new URL('../admin/', import.meta.url));
 
 export async function buildApp(config: Config) {
@@ -147,12 +146,6 @@ export async function buildApp(config: Config) {
   // Interface d'administration de l'équipe : active via ADMIN_ENABLED, y compris en production.
   const adminActive = config.ADMIN_ENABLED && existsSync(DOSSIER_ADMIN);
   if (adminActive) await app.register(fastifyStatic, { root: DOSSIER_ADMIN, prefix: '/admin/' });
-
-  // Interface de test minimale (en attendant le vrai front).
-  if (config.DEMO_ENABLED && existsSync(DOSSIER_DEMO)) {
-    await app.register(fastifyStatic, { root: DOSSIER_DEMO, prefix: '/demo/', decorateReply: !adminActive });
-    app.get('/', { schema: { hide: true } }, (_, reply) => reply.redirect('/demo/'));
-  }
 
   return app;
 }

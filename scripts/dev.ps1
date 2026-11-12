@@ -151,5 +151,5 @@ if ($portOccupe5173) {
 }
 
 Section "Prêt"
-Write-Host "Backend  : http://localhost:4000  (docs: /docs, admin: /admin/, demo: /demo/)"
+Write-Host "Backend  : http://localhost:4000  (docs: /docs, admin: /admin/)"
 Write-Host "Frontend : http://localhost:5173"

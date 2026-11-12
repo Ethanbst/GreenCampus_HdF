@@ -35,7 +35,6 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Notifications de relance Web Push | Logique d'envoi testée | Tests automatiques avec un faux envoyeur. À vérifier : réception réelle à vérifier dans Chrome ou Edge |
 | Tableau de bord collectif (seuil d'anonymat, classement des filières) | Fonctionnel | Tests automatiques, essai manuel |
 | Documentation interactive de l'API (Swagger / OpenAPI) | Fonctionnel | `/docs` |
-| Interface de test (`/demo/`) | Fonctionnel | Essai manuel complet |
 | Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord, mon compte, protection des données | En construction | Essai manuel au fil du développement (captures d'écran Playwright) ; pas de suite de tests automatisés |
 | Image Docker de production | Écrite, compilation vérifiée | À faire : image pas encore construite ni déployée |
 | Interface d'administration `/admin/` (statistiques, activation des défis, 9 exports CSV), même identité visuelle que le site public | Fonctionnel | Tests automatiques, essai manuel |
@@ -111,7 +110,6 @@ L'interface `/admin/` est désactivée par défaut. Pour l'activer et créer ton
 | Adresse | Contenu |
 |---|---|
 | http://localhost:5173 | **Interface étudiante** (React, `frontend/`) : accueil, compte, mon compte, bilan, défis, suivi, tableau de bord, protection des données, équipe |
-| http://localhost:4000/demo/ | Interface de test : compte, bilan, défis, suivi, tableau de bord |
 | http://localhost:4000/admin/ | Interface d'administration de l'équipe (comptes nominatifs, voir ci-dessus) |
 | http://localhost:4000/docs | Documentation interactive de l'API (Swagger), avec un bouton « Try it out » sur chaque route |
 | http://localhost:4000/docs/json | Spécification OpenAPI brute, pour générer les types côté front |
@@ -129,9 +127,9 @@ npm install
 npm run dev                   # Front sur http://localhost:5173
 ```
 
-⚠️ `/admin/` et `/demo/` restent uniquement sur `:4000` — le serveur Vite ne sert que
-l'interface React, le proxy ne couvre que `/api`. Pour l'administration ou l'ancienne
-interface de test, toujours passer par `http://localhost:4000/admin/` ou `/demo/`.
+⚠️ `/admin/` reste uniquement sur `:4000` — le serveur Vite ne sert que l'interface React,
+le proxy ne couvre que `/api`. Pour l'administration, toujours passer par
+`http://localhost:4000/admin/`.
 
 ### Scripts
 
@@ -146,7 +144,7 @@ interface de test, toujours passer par `http://localhost:4000/admin/` ou `/demo/
 | `npm run db:seed` | (Ré)insère les filières et le catalogue de défis, sans doublon ; amorce aussi le premier compte super-admin si `CompteAdmin` est vide (voir « Activer l'administration » ci-dessus) |
 | `npm run db:seed-demo` | Remplit la base de **dev** avec des données réalistes pour voir le rendu du site (classement des filières au tableau de bord, participants, défis, suivis, quiz) : vide d'abord `Participant` et `QuizReponse` (repart de zéro à chaque exécution), puis recrée tout via l'API réelle (`app.inject`, comme les tests) — donc le vrai moteur NGC et les vraies règles métier, rien d'inventé à la main. Ne touche jamais aux comptes admin, évènements, vêtements ni au référentiel filières/défis. **Jamais en production** (le script refuse de démarrer si `NODE_ENV=production`) |
 
-> Sous Windows avec Git Bash, `curl` envoie mal les accents passés en ligne de commande (erreur « Content-Length »). Pour tester à la main, utiliser `/demo/` ou `/docs`.
+> Sous Windows avec Git Bash, `curl` envoie mal les accents passés en ligne de commande (erreur « Content-Length »). Pour tester à la main, utiliser le site (`frontend/`) ou `/docs`.
 
 ---
 
@@ -291,7 +289,7 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 > sont calculées par l'API plutôt qu'avec `publicodes` dans le navigateur (moins de code à
 > charger sur téléphone, un seul moteur à maintenir).
 
-L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-dessous (`demo/app.js`). Elle sert de référence, pas de modèle de design.
+Le code de `frontend/` montre un exemple qui fonctionne pour chaque point ci-dessous.
 
 ### Configuration
 - Le front tourne sur `http://localhost:5173` (Vite) : c'est l'origine autorisée par défaut (`CORS_ORIGIN`). Pour une autre adresse, l'ajouter dans `.env` (plusieurs origines séparées par des virgules).
@@ -331,7 +329,7 @@ L'interface `/demo/` montre un exemple qui fonctionne pour chaque point ci-desso
 
 ### Suivi et notifications
 - `GET /api/suivis/a-faire` décrit tout le formulaire : `choix` → boutons radio, `echelle` → curseur ou liste de `min` à `max`. Si `disponible: false`, afficher la date `disponibleLe`.
-- **Notifications** : il faut un **service worker** (exemple : `demo/sw.js`) qui affiche la notification reçue (`{ titre, corps, url }`). Ensuite :
+- **Notifications** : il faut un **service worker** (exemple : `frontend/public/sw.js`) qui affiche la notification reçue (`{ titre, corps, url }`). Ensuite :
   1. `GET /api/push/cle-publique` ;
   2. `registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clePublique })` ;
   3. `POST /api/push/abonnement` avec `abonnement.toJSON()`.
@@ -366,14 +364,14 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 
 | Variable | Production | Rôle |
 |---|---|---|
-| `NODE_ENV` | `production` | Active les garde-fous de production (voir ci-dessous), désactive par défaut `/docs`, `/demo/` et `/api/dev/*` |
+| `NODE_ENV` | `production` | Active les garde-fous de production (voir ci-dessous), désactive par défaut `/docs` et `/api/dev/*` |
 | `TRUST_PROXY` | `1` par défaut en production | Nombre de reverse proxys devant l'API (Caddy = 1). À ajuster si l'architecture change |
 | `DATABASE_URL` | obligatoire | Connexion PostgreSQL |
 | `JWT_SECRET` | obligatoire, ≥ 32 caractères, **secret** | Signature des sessions |
 | `CORS_ORIGIN` | URL du front | Origines autorisées (séparées par des virgules) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | à générer, la clé privée est **secrète** | Notifications (`npx web-push generate-vapid-keys`). Vide = notifications désactivées |
 | `VAPID_SUJET` | `mailto:` d'un contact du groupe | Exigé par le protocole Web Push |
-| `DEMO_ENABLED` | ne pas définir (désactivé par défaut) | Interface `/demo/` et routes `/api/dev/*` |
+| `DEMO_ENABLED` | ne pas définir (désactivé par défaut) | Routes de test `/api/dev/*` (jamais actives en production) |
 | `ADMIN_ENABLED` | `true` pour activer | Active `/admin/` et `/api/admin/*`. Les comptes eux-mêmes vivent en base (`CompteAdmin`), pas dans l'env |
 | `ADMIN_LIMITE_COMPTES` | `3` | Nombre maximum de comptes admin simultanés |
 | `ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN` | `5` | Tentatives de connexion admin autorisées par minute et par IP |
@@ -384,7 +382,7 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 | `TOKEN_TTL`, `RATE_LIMIT_*`, `RELANCE_INTERVALLE_MIN`, `TABLEAU_CACHE_SECONDES` | valeurs par défaut | Réglages fins |
 
 ### Déploiement
-- **Image Docker** : `backend/Dockerfile` (multi-étapes, Node 22 Alpine, utilisateur non root). Au démarrage, elle applique les migrations (`prisma migrate deploy`) puis lance l'API sur le **port 4000**. Elle inclut l'interface `/admin/`, mais pas l'interface de démo.
+- **Image Docker** : `backend/Dockerfile` (multi-étapes, Node 22 Alpine, utilisateur non root). Au démarrage, elle applique les migrations (`prisma migrate deploy`) puis lance l'API sur le **port 4000**. Elle inclut l'interface `/admin/`.
 - **Reverse proxy** (par exemple Caddy) devant l'API pour le HTTPS. **Le HTTPS est indispensable** pour les notifications et le service worker. Avec `NODE_ENV=production`, l'API lit l'IP réelle dans `X-Forwarded-For` pour la limitation de débit.
 - **Une seule instance** de l'API : la limitation de débit, le cache du tableau de bord et le minuteur des relances sont en mémoire. Avec plusieurs instances, les relances partiraient en double.
 - **Sauvegardes** quotidiennes de PostgreSQL (`pg_dump`).
@@ -588,8 +586,8 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 **Sécurité** (modèle de menaces, état de chaque catégorie du Top 10 OWASP 2025 et checklist de production : [`SECURITY.md`](../SECURITY.md))
 - **Journal de sécurité** (onglet Sécurité de l'admin, `GET /api/admin/securite`, export `securite`) : connexions et échecs admin, verrouillage, accès admin refusés, codes invalides, dépassements de limite, tentatives de comptes bloqués. Alertes automatiques sur la dernière heure. Conservation de 30 jours (adresses IP) (A09).
 - **Dépendances** : `npm audit` sans vulnérabilité. L'`override` de `deepmerge-ts` (version 8) dans `package.json` corrige une faille de la CLI Prisma 6 ; à retirer lors du passage à Prisma 7 (A03).
-- **Versions volontairement bloquées** (règles `ignore` de `.github/dependabot.yml`, décision du 12/11/2026) : le modèle **Nos Gestes Climat est figé en `4.10.4`** car la 4.18 a renommé les actions des 22 défis (`prisma/defis.ts`), malgré un numéro de version mineure, et même le correctif 4.10.5 exige Node 24. Une montée de version se fait à la main : remapper chaque `actionNgc`, relancer `npm test` (le test « trouve toutes les actions du catalogue de défis dans le modèle » le détecte), revoir les gains affichés. **Prisma reste en 6** (Prisma 7 est une vraie migration) et l'image Docker reste en **Node 22** (même version que la CI, maintenue jusqu'en avril 2027). Après toute modification des dépendances, régénérer `package-lock.json` avec **npm 10 / Node 22**, la version de la CI : un lockfile écrit par npm 11 peut omettre des paquets optionnels, et `npm ci` échoue alors en CI (vécu le 12/11/2026).
-- **CSP stricte** sur tout ce que sert l'API : uniquement des ressources de l'application, aucun script ni style en ligne, pas d'intégration en iframe (A02, A05). Les pages `/admin/` et `/demo/` n'utilisent que le CSSOM pour leurs styles dynamiques.
+- **Versions volontairement bloquées** (règles `ignore` de `.github/dependabot.yml`, décision du 12/11/2026) : le modèle **Nos Gestes Climat est figé en `4.10.4`** car la 4.18 a renommé les actions des 22 défis (`prisma/defis.ts`), malgré un numéro de version mineure, et même le correctif 4.10.5 exige Node 24. Une montée de version se fait à la main : remapper chaque `actionNgc`, relancer `npm test` (le test « trouve toutes les actions du catalogue de défis dans le modèle » le détecte), revoir les gains affichés. **Prisma reste en 6** (Prisma 7 est une vraie migration) et l'image Docker reste en **Node 22** (même version que la CI, maintenue jusqu'en avril 2027). Après toute modification des dépendances, régénérer `package-lock.json` avec **npm 10 / Node 22**, la version de la CI (indiquée dans `.nvmrc` ; avec nvm-windows : `nvm install 22` puis `nvm use 22`) : un lockfile écrit par npm 11 peut omettre des paquets optionnels, et `npm ci` échoue alors en CI (vécu le 12/11/2026).
+- **CSP stricte** sur tout ce que sert l'API : uniquement des ressources de l'application, aucun script ni style en ligne, pas d'intégration en iframe (A02, A05). Les pages `/admin/` n'utilisent que le CSSOM pour leurs styles dynamiques.
 - **IP du client fiable** : seuls les `TRUST_PROXY` derniers intermédiaires sont crus dans `X-Forwarded-For`. Un client ne peut donc pas inventer son IP pour contourner la limitation de débit (A02, A07).
 - **Connexion admin** : 5 essais par minute et par IP, plus un **verrou par prénom** (20 échecs en 15 minutes sur un même prénom, toutes IP confondues, entraînent 15 minutes de verrou de ce compte, erreur `429 ADMIN_VERROUILLE` ; les autres comptes restent utilisables). La table des verrous, gardée en mémoire, oublie les prénoms inactifs au-delà de 1 000 entrées, pour que des essais avec des prénoms inventés ne la fassent pas grossir sans fin. Chaque échec est journalisé avec l'IP (A07, A09). Attention : un attaquant qui connaît un prénom peut volontairement verrouiller ce compte. Les sessions déjà ouvertes ne sont pas affectées.
 - **Taille des requêtes** limitée à 256 Ko (A10).
@@ -671,7 +669,6 @@ backend/
 │       ├── guide-ia/  quiz/   IA responsable (contenu, sources, quiz)
 │       └── dev/               outils de test (hors production)
 ├── admin/                     interface d'administration servie sur /admin/
-├── demo/                      interface de test servie sur /demo/
 ├── test/                      tests Vitest
 └── Dockerfile
 ```
@@ -684,7 +681,7 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
 
 **À faire côté backend**
 - [ ] **Script de suppression des données** au 21/12 (RGPD), ou commande documentée.
-- [ ] Vérifier la **réception réelle d'une notification** dans Chrome ou Edge (via `/demo/`, onglet Suivi).
+- [ ] Vérifier la **réception réelle d'une notification** dans Chrome ou Edge (sur le site, page Suivi, carte « Rappels »).
 - [ ] Construire et tester l'**image Docker** sur le serveur choisi (avec Mahdi).
 - [ ] Choisir, avec le groupe, les **questions définitives du stand** et les éventuelles questions complémentaires.
 - [ ] Optionnel : faire relire le catalogue de défis et leurs libellés par le groupe ou le partenaire.

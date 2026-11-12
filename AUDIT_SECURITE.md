@@ -18,7 +18,7 @@ passe, cloisonnement).
 
 ## 1. Avant de commencer
 
-- **Cadrage écrit** : périmètre exact (API `backend/`, `frontend/`, `admin/`, `demo/`,
+- **Cadrage écrit** : périmètre exact (API `backend/`, `frontend/`, `admin/`,
   infrastructure Docker/reverse proxy), ce qui est explicitement **hors périmètre** (ex. : le
   modèle ADEME Nos Gestes Climat lui-même, maintenu par un tiers), et la fenêtre de temps prévue.
 - **Autorisation explicite** de toute l'équipe avant de lancer des outils de scan actifs (DAST,
@@ -41,7 +41,7 @@ menaces (biens à protéger, acteurs, scénarios). Pour l'audit :
    — s'appuyer sur `backend/prisma/schema.prisma` (modèles) et la section 7 de
    `backend/README.md` (RGPD) plutôt que de redéfinir ce schéma à la main.
 3. Identifier les **points d'entrée** exposés publiquement (toutes les routes `/api/*`, `/admin/`
-   si activée, `/demo/` si activée, `/docs` si activée) : lister leur statut en production
+   si activée, `/api/dev/*` si activée, `/docs` si activée) : lister leur statut en production
    (`ADMIN_ENABLED`, `DOCS_ENABLED`, `DEMO_ENABLED` — doivent être désactivées sauf besoin
    explicite, voir `backend/README.md` section 5).
 4. Pour chaque flux sensible, appliquer rapidement une grille **STRIDE** (Spoofing, Tampering,
