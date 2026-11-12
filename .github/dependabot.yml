@@ -10,6 +10,11 @@ updates:
     groups:
       mineures:
         update-types: [minor, patch]
+    ignore:
+      # La 4.18 a renommé toutes les actions utilisées par les 22 défis (prisma/defis.ts) malgré
+      # un numéro de version mineure : une montée se fait à la main, défis remappés et gains revus.
+      - dependency-name: "@incubateur-ademe/nosgestesclimat"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
