@@ -16,10 +16,18 @@
   text-decoration: none;
 }
 
+.wordmark {
+  flex-shrink: 0;
+}
+
 .session {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: var(--sp-3);
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-1);
+  min-width: 0;
   font-size: 0.85rem;
   color: var(--muted);
 }
@@ -36,6 +44,7 @@
 .deconnexion {
   background: none;
   border: none;
+  padding: 0;
   color: var(--muted);
   text-decoration: underline;
   font-size: 0.85rem;

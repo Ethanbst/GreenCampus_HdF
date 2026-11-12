@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import styles from './Layout.module.css'
 
@@ -8,16 +9,25 @@ const ONGLETS_PARTICIPANT = [
   { to: '/defis', label: 'Défis' },
   { to: '/suivi', label: 'Suivi' },
   { to: '/tableau-de-bord', label: 'Tableau de bord' },
+  { to: '/ia-responsable', label: 'IA responsable' },
 ]
 
 const ONGLETS_PUBLIC = [
   { to: '/', label: 'Accueil', end: true },
   { to: '/tableau-de-bord', label: 'Tableau de bord' },
+  { to: '/ia-responsable', label: 'IA responsable' },
 ]
 
 export function Layout() {
   const { participant, deconnecter } = useAuth()
   const onglets = participant ? ONGLETS_PARTICIPANT : ONGLETS_PUBLIC
+  const { pathname } = useLocation()
+  const barre = useRef<HTMLElement>(null)
+
+  // Sur mobile la barre d'onglets défile : on ramène l'onglet de la page courante dans la vue.
+  useEffect(() => {
+    barre.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [pathname, participant])
 
   return (
     <div>
@@ -42,7 +52,7 @@ export function Layout() {
           )}
         </div>
       </header>
-      <nav className={styles.nav}>
+      <nav className={styles.nav} ref={barre}>
         {onglets.map((onglet) => (
           <NavLink
             key={onglet.to}

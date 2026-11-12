@@ -7,6 +7,7 @@ import { Bilan } from './pages/Bilan'
 import { Connexion } from './pages/Connexion'
 import { Defis } from './pages/Defis'
 import { Equipe } from './pages/Equipe'
+import { IaResponsable } from './pages/IaResponsable'
 import { MonCompte } from './pages/MonCompte'
 import { ProtectionDonnees } from './pages/ProtectionDonnees'
 import { Suivi } from './pages/Suivi'
@@ -23,6 +24,7 @@ function App() {
             <Route path="/tableau-de-bord" element={<TableauDeBord />} />
             <Route path="/confidentialite" element={<ProtectionDonnees />} />
             <Route path="/equipe" element={<Equipe />} />
+            <Route path="/ia-responsable" element={<IaResponsable />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/bilan" element={<Bilan />} />
               <Route path="/defis" element={<Defis />} />

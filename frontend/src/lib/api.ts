@@ -199,6 +199,49 @@ export const listerEvenements = () => apiFetch<Evenement[]>('/evenements')
 
 export const tableauDeBord = () => apiFetch<TableauDeBord>('/tableau-de-bord')
 
+export type SourceIa = { titre: string; url: string; date: string }
+
+export type GuideIa = {
+  titre: string
+  miseAJour: string
+  introduction: string
+  chiffresCles: { valeur: string; libelle: string; source: SourceIa }[]
+  ordreDeGrandeur: { texte: string; source: SourceIa }
+  conseils: { titre: string; explication: string; source: SourceIa }[]
+  ideesRecues: { idee: string; realite: string; source: SourceIa }[]
+  outils: { nom: string; description: string; url: string }[]
+  sources: SourceIa[]
+}
+
+export type QuestionQuiz = {
+  id: string
+  theme: string
+  question: string
+  choix: { id: string; texte: string }[]
+}
+
+export type CorrectionQuiz = {
+  score: number
+  total: number
+  corrections: {
+    questionId: string
+    question: string
+    choix: string
+    correct: boolean
+    bonneReponse: string
+    explication: string
+    source: SourceIa
+    tauxReussite: number
+  }[]
+}
+
+export const guideIa = () => apiFetch<GuideIa>('/guide-ia')
+
+export const questionsQuiz = () => apiFetch<QuestionQuiz[]>('/quiz')
+
+export const corrigerQuiz = (reponses: Record<string, string>) =>
+  apiFetch<CorrectionQuiz>('/quiz/reponses', { method: 'POST', body: JSON.stringify({ reponses }) })
+
 export async function inscrire(data: { filiereId: number; annee: Annee; consentement: true }) {
   const resultat = await apiFetch<{ participant: Participant; codeRecuperation: string; token: string }>('/participants', {
     method: 'POST',
