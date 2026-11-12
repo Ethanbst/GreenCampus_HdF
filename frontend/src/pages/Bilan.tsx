@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
-import { ApiError, dernierBilan, enregistrerBilan, questionsStand } from '../lib/api'
-import type { Bilan as BilanData, BilanDetail, Categorie, Question } from '../lib/api'
+import { ApiError, dernierBilan, enregistrerBilan, estimerBilan, questionsStand } from '../lib/api'
+import type { Bilan as BilanData, BilanDetail, Categorie, Estimation, Question } from '../lib/api'
 import styles from './Bilan.module.css'
 
 const LIBELLES_CATEGORIES: Record<string, string> = {
@@ -29,6 +29,25 @@ function grouper(questions: Question[]) {
   return [...groupes.entries()]
 }
 
+// Réponses du formulaire → situation envoyée à l'API (champs vides ou nombres invalides ignorés).
+function versSituation(questions: Question[], reponses: Record<string, string>, garder?: (q: Question) => boolean) {
+  const situation: Record<string, number | string> = {}
+  for (const q of questions) {
+    const valeur = reponses[q.dottedName]
+    if (valeur === undefined || valeur === '' || (garder && !garder(q))) continue
+    if (q.type === 'nombre') {
+      const n = Number(valeur)
+      if (!Number.isFinite(n) || n < 0) continue
+      situation[q.dottedName] = n
+    } else {
+      situation[q.dottedName] = valeur
+    }
+  }
+  return situation
+}
+
+const DELAI_ESTIMATION_MS = 600
+
 export function Bilan() {
   const [questions, setQuestions] = useState<Question[] | null>(null)
   const [dernier, setDernier] = useState<BilanDetail | null>(null)
@@ -37,6 +56,33 @@ export function Bilan() {
   const [resultat, setResultat] = useState<BilanData | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
+  const [estimation, setEstimation] = useState<Estimation | null>(null)
+  const derniereDemande = useRef(0)
+  const premiereEstimation = useRef(true)
+
+  // Estimation en direct : immédiate à l'ouverture du formulaire, puis après une pause de saisie.
+  // Toutes les réponses sont envoyées (même devenues non applicables) pour qu'une question qui
+  // réapparaît retrouve sa valeur ; une réponse arrivée en retard est ignorée.
+  useEffect(() => {
+    if (vue !== 'formulaire' || !questions) {
+      premiereEstimation.current = true
+      return
+    }
+    const delai = premiereEstimation.current ? 0 : DELAI_ESTIMATION_MS
+    premiereEstimation.current = false
+    const minuteur = setTimeout(() => {
+      const id = ++derniereDemande.current
+      estimerBilan(versSituation(questions, reponses))
+        .then((e) => {
+          if (id === derniereDemande.current) setEstimation(e)
+        })
+        .catch(() => {}) // on garde la dernière estimation, l'enregistrement signalera une vraie erreur
+    }, delai)
+    return () => clearTimeout(minuteur)
+  }, [vue, questions, reponses])
+
+  const applicables = useMemo(() => (estimation ? new Set(estimation.applicables) : null), [estimation])
+  const estApplicable = (q: Question) => !applicables || applicables.has(q.dottedName)
 
   useEffect(() => {
     Promise.all([questionsStand(), dernierBilan()])
@@ -59,12 +105,8 @@ export function Bilan() {
   async function soumettre() {
     setErreur(null)
     setEnCours(true)
-    const situation: Record<string, number | string> = {}
-    for (const q of questions ?? []) {
-      const valeur = reponses[q.dottedName]
-      if (valeur === undefined || valeur === '') continue
-      situation[q.dottedName] = q.type === 'nombre' ? Number(valeur) : valeur
-    }
+    // Une réponse devenue sans objet (ex. km en voiture alors qu'on n'en prend jamais) n'est pas enregistrée.
+    const situation = versSituation(questions ?? [], reponses, estApplicable)
     try {
       const bilan = await enregistrerBilan(situation)
       setResultat(bilan)
@@ -120,7 +162,10 @@ export function Bilan() {
 
       {erreur && <p className={styles.erreur}>{erreur}</p>}
 
-      {groupes.map(([categorie, qs]) => (
+      {groupes.map(([categorie, toutes]) => {
+        const qs = toutes.filter(estApplicable)
+        if (qs.length === 0) return null
+        return (
         <Card key={categorie}>
           <h2 style={{ fontSize: '1.1rem' }}>{LIBELLES_CATEGORIES[categorie] ?? categorie}</h2>
           <div className={styles.questions}>
@@ -160,17 +205,24 @@ export function Bilan() {
             ))}
           </div>
         </Card>
-      ))}
+        )
+      })}
 
-      <div style={{ display: 'flex', gap: 'var(--sp-3)' }}>
+      <div className={styles.bandeau}>
+        <div className={styles.estimation} aria-live="polite">
+          <span>Estimation</span>
+          <strong>{estimation ? `${kg(estimation.totalKg)} CO2e / an` : '…'}</strong>
+        </div>
+        <div className={styles.actions}>
         {dernier && (
           <Button variant="secondary" onClick={() => setVue('resultat')}>
             Annuler
           </Button>
         )}
         <Button onClick={soumettre} disabled={enCours || !questions}>
-          {enCours ? 'Calcul en cours…' : 'Calculer mon bilan'}
+          {enCours ? 'Calcul en cours…' : 'Enregistrer mon bilan'}
         </Button>
+        </div>
       </div>
     </main>
   )

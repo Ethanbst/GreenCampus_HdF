@@ -79,6 +79,38 @@
   white-space: nowrap;
 }
 
+/* Reste visible en bas de l'écran pendant toute la saisie. */
+.bandeau {
+  position: sticky;
+  bottom: var(--sp-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-md);
+  z-index: 1;
+}
+.estimation {
+  display: flex;
+  flex-direction: column;
+}
+.estimation span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.estimation strong {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+.actions {
+  display: flex;
+  gap: var(--sp-3);
+}
+
 @media (max-width: 480px) {
   .ligneCategorie {
     grid-template-columns: 6rem 1fr 3.5rem;

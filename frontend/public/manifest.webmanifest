@@ -1,0 +1,16 @@
+{
+  "name": "GreenCampus HdF",
+  "short_name": "GreenCampus",
+  "description": "Bilan carbone étudiant, défis hebdomadaires et tableau de bord du campus.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eff4ea",
+  "theme_color": "#ff6b52",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -11,10 +11,28 @@ export function TableauDeBord() {
   const [donnees, setDonnees] = useState<TableauDeBordData | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
 
+  // Rafraîchi toutes les 20 s (le serveur garde le résultat en cache quelques secondes), seulement
+  // quand l'onglet est visible. Après un premier affichage réussi, une erreur ponctuelle est ignorée.
   useEffect(() => {
-    tableauDeBord()
-      .then(setDonnees)
-      .catch((e) => setErreur(e instanceof ApiError ? e.message : 'Impossible de charger le tableau de bord.'))
+    let dejaCharge = false
+    const charger = () => {
+      if (document.hidden) return
+      tableauDeBord()
+        .then((d) => {
+          dejaCharge = true
+          setDonnees(d)
+        })
+        .catch((e) => {
+          if (!dejaCharge) setErreur(e instanceof ApiError ? e.message : 'Impossible de charger le tableau de bord.')
+        })
+    }
+    charger()
+    const intervalle = setInterval(charger, 20_000)
+    document.addEventListener('visibilitychange', charger)
+    return () => {
+      clearInterval(intervalle)
+      document.removeEventListener('visibilitychange', charger)
+    }
   }, [])
 
   if (erreur) return <main className="page">{erreur}</main>

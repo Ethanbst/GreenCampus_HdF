@@ -285,6 +285,12 @@ export async function dernierBilan(): Promise<BilanDetail | null> {
 export const enregistrerBilan = (situation: Record<string, number | string>) =>
   apiFetch<Bilan>('/bilans', { method: 'POST', body: JSON.stringify({ type: 'STAND', situation }) })
 
+export type Estimation = { totalKg: number; parCategorie: Record<Categorie, number>; applicables: string[] }
+
+// Calcul en direct pendant la saisie, rien n'est enregistré.
+export const estimerBilan = (situation: Record<string, number | string>) =>
+  apiFetch<Estimation>('/bilans/estimation', { method: 'POST', body: JSON.stringify({ situation }) })
+
 export const catalogueDefis = () => apiFetch<Catalogue>('/defis')
 
 export const mesEngagements = (periode: 'semaine' | 'tout' = 'semaine') =>
