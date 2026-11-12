@@ -46,7 +46,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | **A01 Contrôle d'accès défaillant** | Chaque requête de participant ne porte que sur ses propres données (filtre systématique par son identifiant ; un engagement d'un autre renvoie 404). Rôles admin et participant séparés : un jeton de participant est refusé sur l'admin, et inversement. Un compte bloqué perd tout accès, même avec son code. | Fait (tests `participants`, `bilans-defis`, `admin`, `moderation`) |
 | **A02 Mauvaise configuration de sécurité** | CSP stricte (aucun script ni style en ligne, pas d'iframe tierce), en-têtes Helmet (HSTS, nosniff…). `/docs` et `/api/dev/*` désactivés par défaut en production, `/admin/` désactivée par défaut (`ADMIN_ENABLED`). Refus de démarrer avec le secret d'exemple ou une origine CORS non HTTPS ; `*` refusé. Confiance limitée au nombre réel de reverse proxys (`TRUST_PROXY`). | Fait (tests `securite`) |
 | | Même CSP sur le serveur qui héberge le front (voir section 5). | À faire (Mahdi) |
-| **A03 Défaillances de la chaîne d'approvisionnement** | `package-lock.json` versionnés, installation par `npm ci`. `npm audit` bloquant en CI (niveau « high »). Dependabot hebdomadaire (npm, GitHub Actions, Docker). Actions GitHub épinglées par empreinte de commit. Vulnérabilité de `deepmerge-ts` (CLI Prisma, GHSA-ggr8-5vv4-36mx) corrigée par un `override` npm vers la version 8 (voir section 3). | Fait |
+| **A03 Défaillances de la chaîne d'approvisionnement** | `package-lock.json` versionnés, installation par `npm ci`. `npm audit` bloquant en CI (niveau « high »). Recherche de secrets dans tout l'historique à chaque poussée (gitleaks, section 6). Dependabot hebdomadaire (npm, GitHub Actions, Docker). Actions GitHub épinglées par empreinte de commit. Vulnérabilité de `deepmerge-ts` (CLI Prisma, GHSA-ggr8-5vv4-36mx) corrigée par un `override` npm vers la version 8 (voir section 3). | Fait |
 | | Épingler l'image de base Docker par empreinte et alléger l'image. | À faire (priorité 3) |
 | **A04 Défaillances cryptographiques** | Codes de récupération : 80 bits d'aléa, dont 50 pour la partie secrète, hachée avec argon2 (deviner un code est irréaliste avec la limitation de débit). Sessions JWT signées (secret de 32 caractères minimum). HTTPS obligatoire en production (HSTS). Mots de passe admin générés par l'application et hachés avec argon2 ; un prénom inconnu est comparé à un hash factice, pour que la réponse prenne le même temps qu'un prénom existant. | Fait |
 | | Sauvegardes de la base chiffrées ; procédure de rotation de `JWT_SECRET` (changer le secret invalide toutes les sessions). | À faire (priorité 3) |
@@ -133,14 +133,25 @@ header {
 
 ---
 
-## 6. Protéger la branche `main`
+## 6. Protéger la branche `main` et détecter les secrets
 
-À faire par le **propriétaire du dépôt** (compte `Ethanbst`) : sur GitHub, ouvrir **Settings**, puis **Branches** (ou **Rules**), et ajouter une règle pour `main` :
-- exiger une pull request avant toute fusion, avec au moins une relecture ;
-- exiger que les vérifications de la CI passent (jobs « Backend », « Frontend », « Image Docker de production ») ;
-- interdire les « force push » et la suppression de la branche.
+**Fait le 12/11/2026** par le propriétaire du dépôt (compte `Ethanbst`) : règle « Protection de main »
+(**Settings**, puis **Rules**, puis **Rulesets**) sur la branche par défaut, qui **interdit sa
+suppression et les « force push »**. Volontairement, elle n'exige ni pull request ni CI verte
+avant une poussée : l'équipe pousse encore directement sur `main`. À durcir si l'équipe passe
+aux pull requests (exiger une relecture et les jobs de la CI).
 
-Activer aussi, dans **Settings**, puis **Code security** : les alertes Dependabot et le **secret scanning**, qui détecte un secret commité par erreur.
+**Secrets commités par erreur** : le *secret scanning* de GitHub est payant pour un dépôt privé.
+Il est remplacé par le job **« Secrets (gitleaks) »** de la CI, qui relit **tout l'historique** à
+chaque poussée (un secret supprimé dans un commit suivant reste lisible dans git, donc reste
+signalé). Les faux positifs connus sont listés un par un, par empreinte, dans `.gitleaksignore`.
+En cas d'alerte :
+1. **Considérer le secret comme compromis** : le révoquer ou le changer d'abord (`JWT_SECRET`,
+   clés VAPID, jeton Ecobalyse, mot de passe de base…), même si le dépôt est privé.
+2. Le retirer du code, puis le mettre dans le `.env` (jamais commité).
+3. Seulement si c'est un faux positif (valeur factice de test, exemple) : ajouter l'empreinte
+   donnée par la CI (`Fingerprint: …`) dans `.gitleaksignore`, avec un commentaire.
+Les alertes Dependabot restent à activer dans **Settings**, puis **Code security**.
 
 ---
 

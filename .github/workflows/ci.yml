@@ -89,3 +89,21 @@ jobs:
           persist-credentials: false
       - name: Construction de l'image
         run: docker build -t greencampus-backend:ci backend
+
+  secrets:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Tout l'historique : un secret supprimé dans un commit suivant reste lisible dans git.
+          fetch-depth: 0
+          persist-credentials: false
+      # Remplace la détection de secrets de GitHub (payante pour un dépôt privé). Image épinglée par
+      # empreinte (v8.28.0, même version que l'audit) : Dependabot ne la suit pas, à mettre à jour à la main.
+      # Les faux positifs connus sont listés dans .gitleaksignore ; en cas d'alerte, voir SECURITY.md.
+      - name: Recherche de secrets dans tout l'historique
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo"
+          zricethezav/gitleaks@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854
+          git /repo --redact --no-banner --verbose
