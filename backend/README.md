@@ -681,9 +681,9 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
 
 **À faire côté backend**
 - [ ] **Script de suppression des données** au 21/12 (RGPD), ou commande documentée.
-- [x] Vérifier la **réception réelle d'une notification** sur Android (fait le 12/11/2026, relance J+7 reçue).
+- [x] Vérifier la **réception réelle d'une notification** sur Android (fait le 12/11/2026 : relances J+7 et J+14 reçues, app fermée comprise ; l'appui ouvre la page Suivi).
 - [ ] La vérifier aussi sur **iPhone** une fois le site en ligne en HTTPS (le site doit être ajouté à l'écran d'accueil).
-- Astuce pour tester depuis un téléphone avant la mise en ligne : lancer Vite avec `--host`, puis dans Chrome Android activer `chrome://flags/#unsafely-treat-insecure-origin-as-secure` pour `http://<IP du PC>:5173` (les notifications exigent HTTPS sinon). Sur les téléphones Xiaomi, l'installation sur l'écran d'accueil exige d'autoriser « Raccourcis sur l'écran d'accueil » pour le navigateur.
+- Astuce pour tester depuis un téléphone avant la mise en ligne : lancer Vite avec `--host`, puis dans Chrome Android activer `chrome://flags/#unsafely-treat-insecure-origin-as-secure` pour `http://<IP du PC>:5173` (les notifications exigent HTTPS sinon). Sur les téléphones **Xiaomi** (MIUI/HyperOS), deux réglages du navigateur sont nécessaires (Paramètres, Applications, <navigateur>) : « Raccourcis sur l'écran d'accueil » pour installer le site, et **« Démarrage automatique » + économiseur de batterie « Aucune restriction »** pour recevoir les rappels quand le navigateur est fermé. Sans ce dernier réglage, Android jette les notifications reçues pendant que l'app est fermée, sans erreur côté serveur (vécu le 12/11/2026). À rappeler sur l'affiche ou au stand.
 - [ ] Construire et tester l'**image Docker** sur le serveur choisi (avec Mahdi).
 - [ ] Choisir, avec le groupe, les **questions définitives du stand** et les éventuelles questions complémentaires.
 - [ ] Optionnel : faire relire le catalogue de défis et leurs libellés par le groupe ou le partenaire.

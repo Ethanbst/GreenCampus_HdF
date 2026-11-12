@@ -17,6 +17,17 @@ import './styles/tokens.css'
 import './styles/base.css'
 import App from './App.tsx'
 
+// Clic sur une notification alors que le site est déjà ouvert : le service worker demande d'aller
+// sur la page du rappel (voir public/sw.js). Seuls les chemins internes sont acceptés.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    const { type, chemin } = (event.data ?? {}) as { type?: string; chemin?: string }
+    if (type === 'naviguer' && typeof chemin === 'string' && /^\/(?!\/)/.test(chemin)) {
+      window.location.assign(chemin)
+    }
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
