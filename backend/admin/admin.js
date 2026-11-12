@@ -917,6 +917,45 @@ let moi = null;
 const onglets = () => (moi?.role === 'SUPER_ADMIN' ? [...VUES_BASE, ['comptes-admin', 'Comptes admin']] : VUES_BASE);
 const date = (d) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
+// ---------- Mode maintenance (visible depuis tous les onglets) ----------
+
+async function afficherMaintenance(zone) {
+  let etat;
+  try {
+    etat = await (await api('GET', '/maintenance')).json();
+  } catch {
+    return remplir(zone, null);
+  }
+  const basculer = async (actif) => {
+    const question = actif
+      ? 'Mettre le site en maintenance ? Les étudiants verront une page « Site en maintenance » et ne pourront plus rien faire tant que tu ne l’auras pas remis en ligne. L’administration reste accessible.'
+      : 'Remettre le site en ligne pour tout le monde ?';
+    if (!confirm(question)) return;
+    try {
+      await api('PUT', '/maintenance', { actif });
+    } catch (e) {
+      alert(e.message);
+    }
+    await afficherMaintenance(zone);
+  };
+  remplir(
+    zone,
+    etat.actif
+      ? el(
+          'div',
+          { class: 'alerte erreur maintenance' },
+          el('span', {}, el('strong', {}, 'Site en maintenance'), ` depuis le ${new Date(etat.depuis).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${etat.par ? ` (activé par ${etat.par})` : ''}. Les étudiants ne peuvent rien faire.`),
+          el('button', { onclick: () => basculer(false) }, 'Remettre le site en ligne'),
+        )
+      : el(
+          'div',
+          { class: 'maintenance en-ligne' },
+          el('span', {}, 'Site en ligne.'),
+          el('button', { class: 'secondaire', onclick: () => basculer(true) }, 'Passer en maintenance'),
+        ),
+  );
+}
+
 async function afficherApp(vue = vueCourante) {
   vueCourante = vue;
   if (!moi) {
@@ -928,11 +967,14 @@ async function afficherApp(vue = vueCourante) {
   }
   afficherSession();
   const zone = el('div');
+  const zoneMaintenance = el('div');
   remplir(
     contenu,
+    zoneMaintenance,
     el('nav', { id: 'onglets' }, onglets().map(([id, titre]) => el('button', { class: id === vue ? 'actif' : null, onclick: () => afficherApp(id) }, titre))),
     zone,
   );
+  void afficherMaintenance(zoneMaintenance);
   try {
     await {
       ensemble: afficherTableau,
@@ -1128,6 +1170,8 @@ const LIBELLES_ACTIONS = {
   MODIFICATION_MATIERE: 'Modification d’une matière',
   SUPPRESSION_MATIERE: 'Suppression d’une matière',
   CORRECTION_QUANTITE_VETEMENT: 'Correction d’une quantité de vêtements',
+  MAINTENANCE_ACTIVEE: 'Site mis en maintenance',
+  MAINTENANCE_DESACTIVEE: 'Site remis en ligne',
 };
 
 // PostgreSQL (jsonb) réordonne les clés : on remet « avant » devant « apres » pour la lecture.

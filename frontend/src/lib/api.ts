@@ -1,6 +1,8 @@
 // Client API minimal : chemins relatifs (proxy Vite en dev, même origine en prod),
 // jeton participant en localStorage (persiste au-delà de l'onglet — le token dure 60 jours).
 
+import { signalerMaintenance } from './maintenance'
+
 export type Annee =
   | 'L1'
   | 'L2'
@@ -181,6 +183,7 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 
   if (!reponse.ok) {
     const corps = await reponse.json().catch(() => null)
+    if (reponse.status === 503 && corps?.code === 'MAINTENANCE') signalerMaintenance()
     throw new ApiError(
       reponse.status,
       corps?.code ?? 'ERREUR_INCONNUE',

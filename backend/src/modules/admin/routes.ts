@@ -165,6 +165,51 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
       async (request) => ({ prenom: request.compteAdmin!.prenom, role: request.compteAdmin!.role }),
     );
 
+    // ---------- Mode maintenance (tout compte admin peut le basculer) ----------
+
+    const maintenanceSchema = z.object({ actif: z.boolean(), depuis: z.iso.datetime().nullable(), par: z.string().nullable() });
+    const versPublicMaintenance = (e: { actif: boolean; depuis: Date | null; par: string | null }) => ({
+      ...e,
+      depuis: e.depuis?.toISOString() ?? null,
+    });
+
+    prive.get(
+      '/maintenance',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'État du mode maintenance',
+          security: securiteOpenapi,
+          response: { 200: maintenanceSchema, 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async () => versPublicMaintenance(await app.maintenance.etat()),
+    );
+
+    prive.put(
+      '/maintenance',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Activer ou couper le mode maintenance',
+          description:
+            'Actif : le site affiche une page de maintenance, toute l’API publique et participant répond 503 ' +
+            '(code MAINTENANCE) et les relances push sont suspendues. L’administration reste accessible. Journalisé.',
+          security: securiteOpenapi,
+          body: z.object({ actif: z.boolean() }),
+          response: { 200: maintenanceSchema, 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async (request) => {
+        const avant = await app.maintenance.etat();
+        const apres = await app.maintenance.definir(request.body.actif, request.compteAdmin!.prenom);
+        if (avant.actif !== apres.actif) {
+          await journaliser(request, apres.actif ? 'MAINTENANCE_ACTIVEE' : 'MAINTENANCE_DESACTIVEE', 'site');
+        }
+        return versPublicMaintenance(apres);
+      },
+    );
+
     prive.get(
       '/stats',
       {

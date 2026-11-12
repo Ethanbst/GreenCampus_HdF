@@ -158,3 +158,9 @@ form.filtres input, form.filtres select { width: auto; flex: 1 1 10rem; }
 .statut.niveau-info { background: var(--eco-tint); color: var(--eco); }
 .statut.niveau-alerte { background: var(--warning-tint); color: var(--warning); }
 .statut.niveau-critique { background: var(--danger-tint); color: var(--danger); }
+
+/* Mode maintenance : bandeau rouge bien visible tant qu'il est actif, ligne discrète sinon. */
+.maintenance { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.maintenance.en-ligne { margin: 0 0 .8rem; font-size: .85rem; color: var(--muted); }
+.maintenance.en-ligne button { padding: .3rem .8rem; font-size: .8rem; }
+.alerte.maintenance { margin-top: 0; }

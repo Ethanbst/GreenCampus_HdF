@@ -38,6 +38,8 @@ export default fp<Options>(async (app, opts) => {
 
   const tourner = async () => {
     try {
+      // Pas de rappel pendant une maintenance : il mènerait vers un site indisponible.
+      if (await app.maintenance.active()) return;
       const n = await envoyerRelances(app.prisma, envoyer);
       if (n) app.log.info(`${n} relance(s) envoyée(s)`);
     } catch (e) {

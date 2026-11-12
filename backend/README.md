@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**146 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**151 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -169,6 +169,8 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 
 | Méthode | Route | Rôle |
 |---|---|---|
+| **Site** | | |
+| GET | `/api/statut` | `{ maintenance }` : le site est-il en maintenance ? Seule route publique encore joignable pendant une maintenance |
 | **Compte** | | |
 | GET | `/api/filieres` | Liste des filières pour le formulaire d'inscription |
 | POST | `/api/participants` | Inscription anonyme : `{ filiereId, annee, consentement: true }` → pseudo, code de récupération (affiché une seule fois), jeton |
@@ -206,6 +208,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | **Administration** (si `ADMIN_ENABLED=true`) | | |
 | POST | `/api/admin/session` | `{ motDePasse, nom }` (prénom = identifiant du compte) → jeton admin (12 h). Compte inconnu/bloqué/mauvais mot de passe → même erreur générique. 5 essais par minute et par IP, verrou de 15 min après 20 échecs sur un même prénom |
 | GET (admin) | `/api/admin/moi` | Prénom et rôle (`ADMIN`/`SUPER_ADMIN`) du compte connecté |
+| GET / PUT (admin) | `/api/admin/maintenance` | État du mode maintenance / l'activer ou le couper (`{ actif }`, tout compte admin, journalisé) |
 | GET (super-admin) | `/api/admin/comptes-admin` | Liste des comptes admin |
 | POST (super-admin) | `/api/admin/comptes-admin` | `{ prenom, role? }` → crée un compte, mot de passe généré renvoyé **une seule fois**. Refusé (409) au-delà de `ADMIN_LIMITE_COMPTES` ou si le prénom existe déjà |
 | PATCH (super-admin) | `/api/admin/comptes-admin/:id` | `{ bloque }` : bloquer/débloquer un compte (sauf soi-même, et sauf le dernier super-admin actif) |
@@ -266,6 +269,7 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `COMPTE_BLOQUE` | 403 | Compte suspendu par l'équipe (sur toutes les routes du participant et à la reconnexion) |
 | `COMPTE_ADMIN_BLOQUE` | 403 | Compte admin bloqué par un super-admin (revérifié à chaque requête, pas seulement à la connexion) |
 | `PARTICIPANT_INCONNU` | 404 | Administration : participant inexistant ou supprimé |
+| `MAINTENANCE` | 503 | Site en maintenance (activé depuis l'admin) : toute l'API sauf `/api/statut` et `/api/admin/*`, avec `Retry-After`. Le front affiche alors sa page de maintenance |
 | `SESSION_INVALIDE` | 401 | Jeton absent, expiré, ou compte supprimé → renvoyer vers la reconnexion |
 | `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `EVENEMENT_INCONNU`, `TYPE_INCONNU`, `MATIERE_INCONNUE`, `COMPTE_ADMIN_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE` | 409 | Règle des défis non respectée |
@@ -503,6 +507,13 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
   15 min après 20 échecs sur un même prénom (`VerrouEchecs`, un par prénom). Un compte revérifié
   à **chaque requête** (pas seulement à la connexion) : un compte bloqué perd l'accès
   immédiatement, même avec un jeton encore valide.
+- **Mode maintenance** (bandeau en haut de `/admin/`, visible depuis tous les onglets, **tout compte
+  admin** peut basculer) : « Passer en maintenance » (avec confirmation) remplace tout le site par une
+  page « Site en maintenance » au texte fixe, l'API publique et participant répond 503 (`MAINTENANCE`)
+  et les relances push sont suspendues ; l'administration reste utilisable pour réparer. Bascule
+  immédiate, sans redémarrer l'API (état en base, table `Maintenance` à une seule ligne, lu avec un
+  cache de 5 s). Chaque bascule est journalisée (qui, quand). Une fois le site remis en ligne, les
+  pages de maintenance déjà ouvertes reviennent toutes seules en 30 s au plus.
 - **Comptes admin** (onglet « Comptes admin », visible seulement par un `SUPER_ADMIN`) : un
   super-admin peut créer un compte (prénom + rôle, mot de passe généré affiché **une seule
   fois**), le bloquer/débloquer, réinitialiser son mot de passe (nouveau mot de passe affiché
@@ -552,7 +563,7 @@ Les alertes ne sont que des **indices** : l'équipe vérifie la fiche avant d'ag
 - **Annuler un défi** : supprime l'engagement (par exemple une validation frauduleuse) ;
 - **Supprimer le compte** et toutes ses données.
 
-Chaque action est inscrite au **journal** (onglet « Journal », `GET /api/admin/journal`) avec le prénom du compte admin, la date, le participant et le motif éventuel. Le journal trace aussi les comptes admin (création, blocage, réinitialisation, suppression), les évènements (création, modification, suppression), le catalogue des vêtements et les **corrections** des compteurs du jour J et des quantités de vêtements, avec l'ancienne et la nouvelle valeur. Les +1/−1 tapés au stand n'y figurent pas : une ligne par personne comptée noierait le reste.
+Chaque action est inscrite au **journal** (onglet « Journal », `GET /api/admin/journal`) avec le prénom du compte admin, la date, le participant et le motif éventuel. Le journal trace aussi le mode maintenance (activation, remise en ligne), les comptes admin (création, blocage, réinitialisation, suppression), les évènements (création, modification, suppression), le catalogue des vêtements et les **corrections** des compteurs du jour J et des quantités de vêtements, avec l'ancienne et la nouvelle valeur. Les +1/−1 tapés au stand n'y figurent pas : une ligne par personne comptée noierait le reste.
 
 Le tableau de bord public étant mis en cache 10 s, une exclusion y apparaît au plus tard 10 s après.
 
@@ -569,13 +580,14 @@ Le tableau de bord public étant mis en cache 10 s, une exclusion y apparaît au
 | `PushAbonnement` | Abonnements aux notifications |
 | `Relance` | Notifications déjà envoyées |
 | `QuizReponse` | Réponses anonymes au quiz (partie, question, choix, correct) |
-| `ActionAdmin` | Journal des actions de l'équipe (auteur, action, cible, détails) : modération, comptes admin, évènements, vêtements, corrections des compteurs |
+| `ActionAdmin` | Journal des actions de l'équipe (auteur, action, cible, détails) : modération, comptes admin, évènements, vêtements, corrections des compteurs, mode maintenance |
 | `CompteurJour` | Compteur manuel du stand (jour J) : nombre de personnes venues |
 | `TypeVetement` | Référentiel admin-gérable des types de vêtements, avec poids moyen (grammes) |
 | `Matiere` | Référentiel admin-gérable des matières, avec facteur d'émission (kg CO2e/kg) et sa source |
 | `QuantiteVetement` | Quantités récupérées/données, par jour × type × matière |
 | `EvenementSecurite` | Journal des événements de sécurité (OWASP A09), contient des IP, purgé à 30 jours |
 | `Evenement` | Évènements de la page d'accueil publique, statut brouillon/publié |
+| `Maintenance` | Mode maintenance du site (une seule ligne : actif, depuis quand, activé par qui), basculé depuis l'admin |
 
 Toutes les données d'un participant sont supprimées en cascade avec son compte.
 
@@ -622,7 +634,12 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 npm test
 ```
 
-146 tests, répartis en 15 fichiers :
+> **Windows** : si **tous** les fichiers échouent avec « Vitest failed to find the runner », le
+> terminal est dans un chemin dont la lettre de lecteur est en minuscule (`c:\Users\…`, fréquent dans
+> le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
+> avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
+
+151 tests, répartis en 16 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -638,6 +655,7 @@ npm test
 | `compteurs.test.ts` | Jour J (personnes venues) : auth, valeur par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, historique, export CSV |
 | `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), export CSV |
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
+| `maintenance.test.ts` | Mode maintenance : coupé par défaut, activable par un admin simple, 503 sur l'API publique et participant (même sur une route inconnue), admin et `/health` toujours joignables, remise en ligne, journal (une ligne par bascule réelle), session admin exigée |
 | `journal-admin.test.ts` | Journal des actions de l'équipe : évènements, saisie directe des compteurs (avec l'ancienne valeur, sans les +1/−1), catalogue et quantités de vêtements, suppression refusée non journalisée, consultation via `/journal` |
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
 | `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, CRUD admin, 404, auth requise |

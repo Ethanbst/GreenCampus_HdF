@@ -20,9 +20,10 @@ npm run dev   # http://localhost:5173, nécessite le backend lancé sur :4000
 
 ```
 src/
-├── components/   Button, Badge, Card, Field (CSS Modules) + Layout, ProtectedRoute, Rappels
+├── components/   Button, Badge, Card, Field (CSS Modules) + Layout, ProtectedRoute, Rappels,
+│                  Maintenance (page de maintenance qui enveloppe tout le site)
 ├── lib/           client API (api.ts), contexte d'authentification (AuthContext.tsx), annees.ts,
-│                  push.ts (abonnement Web Push)
+│                  push.ts (abonnement Web Push), maintenance.ts
 ├── pages/         un écran par fichier : Accueil, Connexion, Bilan, Defis, Suivi, TableauDeBord,
 │                  IaResponsable, MonCompte, ProtectionDonnees, Equipe
 ├── styles/        tokens.css (identité : couleurs, typo, rayons) + base.css (reset)
@@ -58,3 +59,7 @@ initiale du nom), accessible depuis le pied de page.
 - **Rappels push** : carte affichée sur Suivi seulement si l'API a des clés VAPID. Le navigateur
   est désabonné à la déconnexion et à la suppression du compte (tablette partagée au stand).
 - **Tableau de bord** : rafraîchi toutes les 20 s, uniquement quand l'onglet est visible.
+- **Maintenance** : activée depuis `/admin/` (bouton « Passer en maintenance »). Au chargement, le
+  site lit `GET /api/statut` ; tout appel qui reçoit un 503 `MAINTENANCE` le signale aussi
+  (`lib/maintenance.ts`). Le composant `Maintenance` affiche alors une page au texte fixe à la
+  place de toutes les routes, revérifie toutes les 30 s et recharge le site quand il revient.

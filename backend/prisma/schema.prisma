@@ -286,3 +286,12 @@ model Evenement {
 
   @@index([statut, dateDebut])
 }
+
+// Mode maintenance (une seule ligne, id = 1), basculé depuis l'admin sans redémarrer l'API.
+// Tant qu'il est actif, l'API publique et participant répond 503 ; l'admin reste accessible.
+model Maintenance {
+  id     Int       @id @default(1)
+  actif  Boolean   @default(false)
+  depuis DateTime?
+  par    String?
+}
