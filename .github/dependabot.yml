@@ -15,6 +15,12 @@ updates:
       # un numéro de version mineure : une montée se fait à la main, défis remappés et gains revus.
       - dependency-name: "@incubateur-ademe/nosgestesclimat"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # Prisma 7 = vraie migration (prisma.config.ts, pilote @prisma/adapter-pg, nouveau générateur) :
+      # écartée pour la durée du projet (décision du 12/11/2026), Prisma 6 reste maintenu.
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/client"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -34,3 +40,8 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    ignore:
+      # On reste sur Node 22 (maintenu jusqu'en avril 2027, même version que la CI) : pas de
+      # changement de version majeure de l'image, et surtout pas de version impaire (non LTS).
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
