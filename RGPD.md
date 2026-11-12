@@ -113,7 +113,9 @@ nécessaire au service : pas de consentement « cookies » requis, mais à menti
 - [x] Compléter `/confidentialite` : base légale (consentement), journal de sécurité (IP, 30 jours), date de dernière visite, jeton stocké dans le navigateur, droit de réclamation auprès de la CNIL ; nuancer « personne ne peut relier ton compte à ton identité » (fait le 11/11/2026).
 - [ ] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page.
 - [ ] Fixer la **durée de conservation des journaux** du serveur (Caddy, API, Docker) : 30 jours maximum, comme le journal de sécurité.
-- [ ] Le **21/12/2026** : supprimer la base (et ses sauvegardes) ; prévoir qui le fait et comment (rappel, commande).
+- [ ] Le **21/12/2026** : supprimer le site, la base et ses sauvegardes. **Responsables désignés
+      (12/11/2026) : Ethan Bastien, Ethan Joets et Mahdi Fahs.** La procédure exacte (commandes,
+      emplacement des sauvegardes) dépend de l'hébergeur, à compléter une fois la VM en place.
       Décision de l'équipe (11/11/2026) : le site sera très probablement **supprimé entièrement** à
       la fin du projet. Seule exception envisagée : si l'application prend de l'ampleur et qu'un
       autre projet la reprend. Dans ce cas, garder les données au-delà du 21/12 change la durée et
