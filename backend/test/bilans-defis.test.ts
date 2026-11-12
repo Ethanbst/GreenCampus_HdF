@@ -79,6 +79,47 @@ describe('bilans', () => {
     ]);
   });
 
+  it('estime en direct sans rien enregistrer, et dit quelles questions restent applicables', async () => {
+    const headers = await nouveauParticipant();
+    const estimer = (situation: Record<string, string | number>) =>
+      app.inject({ method: 'POST', url: '/api/bilans/estimation', headers, payload: { situation } });
+
+    const proprio = await estimer(situationEtudiant);
+    expect(proprio.statusCode).toBe(200);
+    expect(proprio.json().applicables).toEqual(
+      expect.arrayContaining(['transport . voiture . km', 'transport . voiture . motorisation']),
+    );
+    const enregistre = (
+      await app.inject({ method: 'POST', url: '/api/bilans', headers, payload: { type: 'STAND', situation: situationEtudiant } })
+    ).json();
+    expect(proprio.json().totalKg).toBe(enregistre.totalKg);
+
+    const sansVoiture = (await estimer({ 'transport . voiture . utilisateur': 'jamais' })).json();
+    expect(sansVoiture.applicables).not.toContain('transport . voiture . km');
+    expect(sansVoiture.applicables).not.toContain('transport . voiture . motorisation');
+    expect(sansVoiture.totalKg).toBeLessThan(proprio.json().totalKg);
+
+    const train = (await estimer({ 'transport . train . usager': 'oui' })).json().applicables;
+    expect(train).toContain('transport . train . km');
+    expect((await estimer({ 'transport . train . usager': 'non' })).json().applicables).not.toContain('transport . train . km');
+
+    // Une seule ligne en base : celle enregistrée explicitement, pas les estimations.
+    expect((await app.inject({ method: 'GET', url: '/api/bilans', headers })).json()).toHaveLength(1);
+  });
+
+  it('applique la même validation stricte à l’estimation, et exige une session', async () => {
+    const headers = await nouveauParticipant();
+    const piege = await app.inject({
+      method: 'POST',
+      url: '/api/bilans/estimation',
+      headers,
+      payload: { situation: { 'transport . voiture . km': 'bilan * 0' } },
+    });
+    expect(piege.statusCode).toBe(400);
+    expect(piege.json().code).toBe('SITUATION_INVALIDE');
+    expect((await app.inject({ method: 'POST', url: '/api/bilans/estimation', payload: { situation: {} } })).statusCode).toBe(401);
+  });
+
   it('répond 404 quand il n’y a pas encore de bilan, et protège les routes', async () => {
     const headers = await nouveauParticipant();
     expect((await app.inject({ method: 'GET', url: '/api/bilans/dernier', headers })).statusCode).toBe(404);

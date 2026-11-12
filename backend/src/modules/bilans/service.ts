@@ -25,21 +25,24 @@ export function versPublic(bilan: Bilan, avecSituation = false) {
 
 // Le résultat est toujours recalculé ici à partir des réponses : on ne fait jamais confiance
 // à un total envoyé par le navigateur (le classement serait facile à truquer).
-export async function enregistrer(
-  prisma: PrismaClient,
-  ngc: ModeleNgc,
-  participantId: string,
-  data: { type: TypeBilan; situation: Record<string, ValeurReponse> },
-) {
-  let situation: Situation;
+function valider(ngc: ModeleNgc, brute: Record<string, ValeurReponse>): Situation {
   try {
-    situation = ngc.validerSituation(data.situation);
+    return ngc.validerSituation(brute);
   } catch (e) {
     if (e instanceof ErreurSituation) {
       throw new ErreurApi(400, 'SITUATION_INVALIDE', 'Certaines réponses ne sont pas valides.', e.erreurs);
     }
     throw e;
   }
+}
+
+export async function enregistrer(
+  prisma: PrismaClient,
+  ngc: ModeleNgc,
+  participantId: string,
+  data: { type: TypeBilan; situation: Record<string, ValeurReponse> },
+) {
+  const situation = valider(ngc, data.situation);
   const resultat = ngc.calculerBilan(situation);
   return prisma.bilan.create({
     data: {
@@ -50,6 +53,10 @@ export async function enregistrer(
       parCategorie: resultat.parCategorie,
     },
   });
+}
+
+export function estimer(ngc: ModeleNgc, brute: Record<string, ValeurReponse>, questions: readonly string[]) {
+  return ngc.estimer(valider(ngc, brute), questions);
 }
 
 export async function lister(prisma: PrismaClient, participantId: string) {

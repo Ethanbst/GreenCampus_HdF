@@ -146,13 +146,27 @@ export class ModeleNgc {
     return typeof valeur === 'number' && Number.isFinite(valeur) ? valeur : 0;
   }
 
+  // À appeler à l'intérieur de avecSituation.
+  private resultat(): ResultatBilan {
+    const parCategorie = Object.fromEntries(
+      Object.entries(CATEGORIES).map(([cle, regle]) => [cle, arrondir(this.kg(regle))]),
+    ) as Record<Categorie, number>;
+    return { totalKg: arrondir(this.kg('bilan')), parCategorie, categorieDominante: categorieDominante(parCategorie) };
+  }
+
   calculerBilan(situation: Situation): ResultatBilan {
-    return this.avecSituation(situation, () => {
-      const parCategorie = Object.fromEntries(
-        Object.entries(CATEGORIES).map(([cle, regle]) => [cle, arrondir(this.kg(regle))]),
-      ) as Record<Categorie, number>;
-      return { totalKg: arrondir(this.kg('bilan')), parCategorie, categorieDominante: categorieDominante(parCategorie) };
-    });
+    return this.avecSituation(situation, () => this.resultat());
+  }
+
+  // Estimation en direct pendant la saisie : bilan + questions qui ont encore un sens avec ces réponses
+  // (ex. « km en voiture » disparaît si on ne prend jamais la voiture). Rien n'est enregistré.
+  estimer(situation: Situation, questions: readonly string[]): ResultatBilan & { applicables: string[] } {
+    return this.avecSituation(situation, () => ({
+      ...this.resultat(),
+      applicables: questions.filter(
+        (q) => this.engine.evaluate({ 'est applicable': q } as unknown as string).nodeValue === true,
+      ),
+    }));
   }
 
   // Gain annuel (kg CO2e/an) de chaque action si la personne l'adoptait, calculé à partir de sa situation.
