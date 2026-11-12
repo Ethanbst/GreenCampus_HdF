@@ -92,6 +92,8 @@ async function main() {
     // pour un vrai stand) seraient atteintes en quelques secondes.
     RATE_LIMIT_INSCRIPTION_PAR_MIN: '2000',
     RATE_LIMIT_CONNEXION_PAR_MIN: '2000',
+    // Les défis de démo sont validés aussitôt créés.
+    DEFI_DELAI_VALIDATION_HEURES: '0',
     // Coupe le logger Fastify (sinon une ligne par requête HTTP interne, illisible ici).
     NODE_ENV: 'test',
   });

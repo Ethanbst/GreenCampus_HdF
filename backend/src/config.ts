@@ -42,6 +42,8 @@ const schema = z
     VAPID_PRIVATE_KEY: z.string().default(''),
     VAPID_SUJET: z.string().default('mailto:contact@example.org'),
     RELANCE_INTERVALLE_MIN: z.coerce.number().positive().default(60),
+    // Délai minimum entre le choix d'un défi et sa validation (« Tenu »). 0 = aucun délai.
+    DEFI_DELAI_VALIDATION_HEURES: z.coerce.number().min(0).max(168).default(24),
   })
   .superRefine((c, ctx) => {
     const origines = c.CORS_ORIGIN.split(',').map((o) => o.trim());

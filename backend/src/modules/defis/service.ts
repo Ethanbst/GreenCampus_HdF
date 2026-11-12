@@ -76,7 +76,10 @@ export async function catalogue(prisma: PrismaClient, ngc: ModeleNgc, participan
 const inclureDefi = { defi: { select: { id: true, slug: true, titre: true, categorie: true } } } as const;
 type EngagementAvecDefi = Prisma.EngagementGetPayload<{ include: typeof inclureDefi }>;
 
-export function engagementVersPublic(e: EngagementAvecDefi) {
+// Date à partir de laquelle l'engagement peut être validé (« Tenu »).
+export const validableA = (e: { createdAt: Date }, delaiMs: number) => new Date(e.createdAt.getTime() + delaiMs);
+
+export function engagementVersPublic(e: EngagementAvecDefi, delaiMs: number) {
   return {
     id: e.id,
     defi: e.defi,
@@ -85,6 +88,7 @@ export function engagementVersPublic(e: EngagementAvecDefi) {
     statut: e.statut,
     createdAt: e.createdAt.toISOString(),
     reponduAt: e.reponduAt?.toISOString() ?? null,
+    validableAt: validableA(e, delaiMs).toISOString(),
   };
 }
 
@@ -142,8 +146,16 @@ export async function repondre(
   participantId: string,
   id: string,
   statut: Exclude<StatutEngagement, 'EN_COURS'>,
+  delaiMs: number,
 ) {
   const engagement = await engagementDuParticipant(prisma, participantId, id);
+  // Un défi se tient sur la durée : le valider juste après l'avoir choisi n'a pas de sens (et
+  // gonflerait le CO2 évité du tableau de bord). « Non tenu » reste possible à tout moment.
+  const validable = validableA(engagement, delaiMs);
+  if (statut === 'VALIDE' && validable.getTime() > Date.now()) {
+    const quand = validable.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    throw new ErreurApi(409, 'VALIDATION_TROP_TOT', `Laisse-toi un peu de temps : tu pourras valider ce défi à partir de ${quand}.`);
+  }
   return prisma.engagement.update({
     where: { id },
     // Changer d'avis reste possible (clic involontaire), mais la date de la première réponse est

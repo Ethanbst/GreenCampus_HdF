@@ -14,6 +14,8 @@ export default defineConfig({
       SEUIL_ANONYMAT: '2',
       VAPID_PUBLIC_KEY: '',
       DEMO_ENABLED: 'false',
+      // Les tests valident les défis juste après les avoir choisis ; le délai a son propre test.
+      DEFI_DELAI_VALIDATION_HEURES: '0',
     },
     // Les tests d'intégration partagent la même base : on les exécute l'un après l'autre.
     fileParallelism: false,

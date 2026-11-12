@@ -73,6 +73,8 @@ export type Engagement = {
   statut: StatutEngagement
   createdAt: string
   reponduAt: string | null
+  // « Tenu » n'est accepté qu'à partir de cette date (délai minimum après le choix du défi).
+  validableAt: string
 }
 
 export type Impact = { co2EviteKg: number; defisValides: number; defisEnCours: number; defisNonTenus: number }

@@ -72,3 +72,8 @@
   text-decoration: underline;
   font-size: 0.85rem;
 }
+
+.attente {
+  font-size: 0.85rem;
+  color: var(--muted);
+}

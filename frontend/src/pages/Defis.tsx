@@ -34,6 +34,10 @@ const BADGE_STATUT: Record<Engagement['statut'], { variant: 'neutral' | 'eco' | 
 
 const kg = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} kg`
 
+// « jeudi à 14:05 » (jour de la semaine suffit : le délai ne dépasse pas une semaine).
+const quand = (d: Date) =>
+  `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+
 export function Defis() {
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null)
   const [engagements, setEngagements] = useState<Engagement[] | null>(null)
@@ -42,6 +46,12 @@ export function Defis() {
   const [actionEnCours, setActionEnCours] = useState<string | number | null>(null)
   // Réponse en attente de confirmation : évite un « Tenu »/« Non tenu » involontaire au doigt.
   const [aConfirmer, setAConfirmer] = useState<{ id: string; statut: 'VALIDE' | 'NON_TENU' } | null>(null)
+  // Heure courante, rafraîchie chaque minute : « Tenu » se débloque tout seul une fois le délai passé.
+  const [maintenant, setMaintenant] = useState(() => Date.now())
+  useEffect(() => {
+    const minuteur = setInterval(() => setMaintenant(Date.now()), 60_000)
+    return () => clearInterval(minuteur)
+  }, [])
 
   async function rafraichirEngagements() {
     const [e, i] = await Promise.all([mesEngagements('semaine'), monImpact()])
@@ -136,6 +146,8 @@ export function Defis() {
           <div className={styles.liste}>
             {engagements.map((e) => {
               const badge = BADGE_STATUT[e.statut]
+              const validable = new Date(e.validableAt)
+              const tropTot = validable.getTime() > maintenant
               return (
                 <Card key={e.id} className={styles.carteEngagement}>
                   <div className={styles.enteteCarte}>
@@ -163,7 +175,10 @@ export function Defis() {
                   )}
                   {e.statut === 'EN_COURS' && aConfirmer?.id !== e.id && (
                     <div className={styles.actions}>
-                      <Button onClick={() => setAConfirmer({ id: e.id, statut: 'VALIDE' })} disabled={actionEnCours === e.id}>
+                      <Button
+                        onClick={() => setAConfirmer({ id: e.id, statut: 'VALIDE' })}
+                        disabled={actionEnCours === e.id || tropTot}
+                      >
                         Tenu
                       </Button>
                       <Button
@@ -182,6 +197,11 @@ export function Defis() {
                         Retirer
                       </button>
                     </div>
+                  )}
+                  {e.statut === 'EN_COURS' && tropTot && aConfirmer?.id !== e.id && (
+                    <p className={styles.attente}>
+                      Laisse-toi un peu de temps pour le tenir : tu pourras le valider à partir de {quand(validable)}.
+                    </p>
                   )}
                 </Card>
               )

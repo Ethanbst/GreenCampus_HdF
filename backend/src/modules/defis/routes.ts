@@ -23,12 +23,15 @@ const engagementSchema = z.object({
   statut: z.enum(StatutEngagement),
   createdAt: z.iso.datetime(),
   reponduAt: z.iso.datetime().nullable(),
+  validableAt: z.iso.datetime().describe('À partir de quand « Tenu » est accepté (DEFI_DELAI_VALIDATION_HEURES après le choix)'),
 });
 
 const idParams = z.object({ id: z.uuid() });
 const securite = [{ bearerAuth: [] }];
 
-const routes: FastifyPluginAsyncZod = async (app) => {
+const routes: FastifyPluginAsyncZod<{ delaiValidationMs: number }> = async (app, opts) => {
+  const versPublic = (e: Parameters<typeof service.engagementVersPublic>[0]) => service.engagementVersPublic(e, opts.delaiValidationMs);
+
   app.addHook('preHandler', app.authenticate);
 
   app.get(
@@ -66,7 +69,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request, reply) => {
       const e = await service.sEngager(app.prisma, app.ngc, request.participantId, request.body.defiId);
-      return reply.status(201).send(service.engagementVersPublic(e));
+      return reply.status(201).send(versPublic(e));
     },
   );
 
@@ -83,7 +86,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request) =>
       (await service.lister(app.prisma, request.participantId, request.query.periode === 'semaine')).map(
-        service.engagementVersPublic,
+        versPublic,
       ),
   );
 
@@ -93,15 +96,16 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         tags: ['Défis'],
         summary: 'Indiquer si un défi a été tenu (déclaratif)',
+        description: '« Tenu » (VALIDE) n’est accepté qu’à partir de validableAt (409 VALIDATION_TROP_TOT sinon) ; « Non tenu » à tout moment.',
         security: securite,
         params: idParams,
         body: z.object({ statut: z.enum(['VALIDE', 'NON_TENU']) }),
-        response: { 200: engagementSchema, 401: erreurSchema, 404: erreurSchema },
+        response: { 200: engagementSchema, 401: erreurSchema, 404: erreurSchema, 409: erreurSchema },
       },
     },
     async (request) =>
-      service.engagementVersPublic(
-        await service.repondre(app.prisma, request.participantId, request.params.id, request.body.statut),
+      versPublic(
+        await service.repondre(app.prisma, request.participantId, request.params.id, request.body.statut, opts.delaiValidationMs),
       ),
   );
 

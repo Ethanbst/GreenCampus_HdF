@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**151 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**156 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -272,7 +272,7 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `MAINTENANCE` | 503 | Site en maintenance (activé depuis l'admin) : toute l'API sauf `/api/statut` et `/api/admin/*`, avec `Retry-After`. Le front affiche alors sa page de maintenance |
 | `SESSION_INVALIDE` | 401 | Jeton absent, expiré, ou compte supprimé → renvoyer vers la reconnexion |
 | `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `EVENEMENT_INCONNU`, `TYPE_INCONNU`, `MATIERE_INCONNUE`, `COMPTE_ADMIN_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
-| `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE` | 409 | Règle des défis non respectée |
+| `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE`, `VALIDATION_TROP_TOT` | 409 | Règle des défis non respectée (`VALIDATION_TROP_TOT` : « Tenu » avant `validableAt`) |
 | `NOM_DEJA_UTILISE`, `TYPE_UTILISE`, `MATIERE_UTILISEE` | 409 | Type/matière de vêtement : nom déjà pris, ou suppression refusée car déjà utilisé (désactiver plutôt) |
 | `PRENOM_DEJA_UTILISE`, `LIMITE_COMPTES_ATTEINTE`, `ACTION_SUR_SOI_MEME`, `DERNIER_SUPER_ADMIN` | 409 | Comptes admin : prénom déjà pris, `ADMIN_LIMITE_COMPTES` atteinte, auto-blocage/auto-suppression refusé, dernier super-admin actif |
 | `SUIVI_PAS_ENCORE_DISPONIBLE`, `SUIVI_DEJA_REMPLI` | 409 | Questionnaire trop tôt ou déjà rempli |
@@ -383,6 +383,7 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 | `ADMIN_SESSION_TTL` | `12h` | Durée d'une session d'administration |
 | `DOCS_ENABLED` | ne pas définir (désactivé par défaut) | Swagger sur `/docs` |
 | `SEUIL_ANONYMAT` | `5` | Seuil d'affichage des filières |
+| `DEFI_DELAI_VALIDATION_HEURES` | `24` (défaut) | Délai entre le choix d'un défi et l'acceptation de « Tenu » (0 = aucun) |
 | `TOKEN_TTL`, `RATE_LIMIT_*`, `RELANCE_INTERVALLE_MIN`, `TABLEAU_CACHE_SECONDES` | valeurs par défaut | Réglages fins |
 
 ### Déploiement
@@ -639,7 +640,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-151 tests, répartis en 16 fichiers :
+156 tests, répartis en 17 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -655,6 +656,7 @@ npm test
 | `compteurs.test.ts` | Jour J (personnes venues) : auth, valeur par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, historique, export CSV |
 | `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), export CSV |
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
+| `defis-delai.test.ts` | Délai minimum avant « Tenu » : `validableAt` renvoyé, refus 409 sans rien modifier, « Non tenu » toujours accepté, validation acceptée une fois le délai passé, changement d'avis soumis au délai |
 | `maintenance.test.ts` | Mode maintenance : coupé par défaut, activable par un admin simple, 503 sur l'API publique et participant (même sur une route inconnue), admin et `/health` toujours joignables, remise en ligne, journal (une ligne par bascule réelle), session admin exigée |
 | `journal-admin.test.ts` | Journal des actions de l'équipe : évènements, saisie directe des compteurs (avec l'ancienne valeur, sans les +1/−1), catalogue et quantités de vêtements, suppression refusée non journalisée, consultation via `/journal` |
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
@@ -707,13 +709,11 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
 - [ ] Optionnel : faire relire le catalogue de défis et leurs libellés par le groupe ou le partenaire.
 - [ ] Faire relire le guide et le quiz IA par le groupe, et vérifier les chiffres juste avant le stand (le sujet évolue vite).
 - [ ] Rédiger la **charte d'usage de l'IA du groupe** (piste E), si le groupe le souhaite, pour la vidéo.
-- [ ] **Délai minimum avant validation d'un défi** : `PATCH /engagements/:id` accepte `VALIDE` dès
-      l'instant où le défi est choisi, alors que certains défis ne sont physiquement tenables
-      qu'après un certain temps (ex. « venir sur le campus sans voiture une semaine » ne peut pas
-      être honnêtement validé le jour même). La modération détecte déjà ça après coup comme une
-      alerte (« validation rapide », voir `moderation.ts`), mais ce n'est qu'un signalement, pas un
-      blocage. Idée : un délai minimum par défi (ou par catégorie) avant que `VALIDE` soit accepté,
-      pour réduire les faux positifs/la triche à la source plutôt qu'en détection a posteriori.
+- [x] **Délai minimum avant validation d'un défi** (fait le 12/11/2026) : « Tenu » n'est accepté que
+      `DEFI_DELAI_VALIDATION_HEURES` (24 h par défaut) après le choix du défi (409 `VALIDATION_TROP_TOT`
+      sinon) ; « Non tenu » reste possible à tout moment. Chaque engagement renvoie `validableAt`, et le site
+      grise « Tenu » jusque-là avec la date affichée. L'alerte de modération « validation rapide » reste
+      en place (elle repère aussi un « Non tenu » suivi d'un changement d'avis).
 - [ ] **Renseigner les poids moyens et facteurs d'émission des vêtements** (onglet admin
       « Vêtements ») : voir section 6, piste Ecobalyse à finaliser (jeton d'API déjà obtenu par
       l'un de nous, pas encore exploité pour remplir les vraies valeurs en base).

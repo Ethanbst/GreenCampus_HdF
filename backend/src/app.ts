@@ -129,7 +129,7 @@ export async function buildApp(config: Config) {
         limiteConnexion: config.RATE_LIMIT_CONNEXION_PAR_MIN,
       });
       await api.register(bilansRoutes);
-      await api.register(defisRoutes);
+      await api.register(defisRoutes, { delaiValidationMs: config.DEFI_DELAI_VALIDATION_HEURES * 60 * 60 * 1000 });
       await api.register(tableauRoutes, { seuil: config.SEUIL_ANONYMAT, cacheMs: config.TABLEAU_CACHE_SECONDES * 1000 });
       await api.register(suivisRoutes, { clePublique: config.VAPID_PUBLIC_KEY });
       await api.register(guideIaRoutes);
