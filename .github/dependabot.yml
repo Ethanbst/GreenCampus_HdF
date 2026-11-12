@@ -21,6 +21,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@prisma/client"
         update-types: ["version-update:semver-major"]
+      # web-push 4 (sortie le 06/11/2026) passe le paquet en ESM et réécrit le code : reportée après
+      # l'évènement (décision du 12/11/2026). La 3.6.7 est vérifiée sur un vrai téléphone et sans faille
+      # connue. Une montée se teste à la main : npm test, puis vraie notification reçue sur un téléphone.
+      - dependency-name: "web-push"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
