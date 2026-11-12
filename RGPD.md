@@ -88,7 +88,7 @@ réexaminer si le projet collecte un jour une donnée d'identité (email pour le
 | Prestataire | Rôle | Localisation | État |
 |---|---|---|---|
 | Hébergeur de la VM et de la base | Héberge l'API, le site et la base PostgreSQL | **À confirmer** (doit être dans l'UE) | À renseigner au déploiement |
-| Services de notification push des navigateurs (Google, Mozilla, Apple) | Acheminent les rappels J+7/J+14 si la personne les active | Hors UE possible (États-Unis pour Google/Apple) | Seulement quand le Web Push sera actif dans le front ; le message ne contient aucune donnée de bilan. À mentionner sur la page `/confidentialite` à ce moment-là. |
+| Services de notification push des navigateurs (Google, Mozilla, Apple) | Acheminent les rappels J+7/J+14 si la personne les active | Hors UE possible (États-Unis pour Google/Apple) | Actif dans le front depuis le 12/11/2026 (page Suivi, opt-in) ; le message ne contient aucune donnée de bilan. Mentionné sur `/confidentialite`. |
 | ADEME (modèle Nos Gestes Climat) | Bibliothèque de calcul exécutée **sur notre serveur** | — | Aucune donnée envoyée à l'ADEME |
 
 Pas de police, script ni outil de mesure d'audience chargés depuis un service tiers (polices
@@ -126,4 +126,6 @@ nécessaire au service : pas de consentement « cookies » requis, mais à menti
       les autres sont supprimés au 21/12 comme prévu. Les statistiques agrégées et anonymes (CO2
       évité par filière, etc.) peuvent être conservées sans condition, ce ne sont plus des
       données personnelles. Mettre alors à jour ce document et `/confidentialite`.
-- [ ] Au moment d'activer le Web Push dans le front : mentionner les services de notification sur la page.
+- [x] Au moment d'activer le Web Push dans le front : mentionner les services de notification sur la page
+      (fait le 12/11/2026, section « Rappels (facultatifs) » de `/confidentialite`). Les rappels se
+      désactivent aussi à la déconnexion et à la suppression du compte.

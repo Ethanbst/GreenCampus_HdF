@@ -2,13 +2,14 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import type { Annee, Participant } from './api'
+import { desactiverRappels } from './push'
 
 type AuthState = {
   participant: Participant | null
   chargement: boolean
   inscrire: (data: { filiereId: number; annee: Annee }) => Promise<{ codeRecuperation: string }>
   connecter: (codeRecuperation: string) => Promise<void>
-  deconnecter: () => void
+  deconnecter: () => Promise<void>
   modifierProfil: (data: { filiereId?: number; annee?: Annee }) => Promise<void>
   supprimerCompte: () => Promise<void>
 }
@@ -43,7 +44,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const resultat = await api.connecter(codeRecuperation)
       setParticipant(resultat.participant)
     },
-    deconnecter() {
+    async deconnecter() {
+      // Appareil partagé (tablette du stand) : on ne veut plus recevoir les rappels de ce compte.
+      // Désabonnement avant d'effacer le jeton, l'API en a besoin pour retirer l'abonnement.
+      await desactiverRappels()
       api.deconnecter()
       setParticipant(null)
     },
@@ -52,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setParticipant(resultat)
     },
     async supprimerCompte() {
+      await desactiverRappels()
       await api.supprimerCompte()
       api.deconnecter()
       setParticipant(null)

@@ -90,12 +90,12 @@ const MESSAGES: Record<EtapeSuivi, Notification> = {
   J7: {
     titre: 'GreenCampus : une semaine déjà !',
     corps: 'As-tu tenu tes défis ? Réponds à 3 questions et valide-les.',
-    url: '/',
+    url: '/suivi',
   },
   J14: {
     titre: 'GreenCampus : dernier point',
     corps: 'Deux semaines après le stand, où en es-tu ? 4 questions pour mesurer ton impact.',
-    url: '/',
+    url: '/suivi',
   },
 };
 

@@ -304,3 +304,11 @@ export const suivisAFaire = () => apiFetch<SuivisAFaire>('/suivis/a-faire')
 
 export const repondreSuivi = (etape: EtapeSuivi, reponses: Record<string, string | number>) =>
   apiFetch<{ etape: EtapeSuivi; createdAt: string }>('/suivis', { method: 'POST', body: JSON.stringify({ etape, reponses }) })
+
+export const clePubliquePush = () => apiFetch<{ clePublique: string | null }>('/push/cle-publique')
+
+export const enregistrerAbonnementPush = (abonnement: PushSubscription) =>
+  apiFetch<void>('/push/abonnement', { method: 'POST', body: JSON.stringify(abonnement.toJSON()) })
+
+export const supprimerAbonnementPush = (endpoint: string) =>
+  apiFetch<void>('/push/abonnement', { method: 'DELETE', body: JSON.stringify({ endpoint }) })

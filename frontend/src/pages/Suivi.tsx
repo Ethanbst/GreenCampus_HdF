@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
+import { Rappels } from '../components/Rappels'
 import { ApiError, repondreSuivi, suivisAFaire } from '../lib/api'
 import type { EtapeAFaire, QuestionSuivi, SuivisAFaire } from '../lib/api'
 import styles from './Suivi.module.css'
@@ -117,12 +118,15 @@ export function Suivi() {
 
   if (!donnees.jourZero) {
     return (
-      <main className="page">
-        <h1>Suivi</h1>
-        <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-3)' }}>
-          Les questionnaires de suivi se débloquent 7 puis 14 jours après ton premier bilan.{' '}
-          <Link to="/bilan">Fais ton bilan</Link> pour les activer.
-        </p>
+      <main className="page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-5)' }}>
+        <div>
+          <h1>Suivi</h1>
+          <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-3)' }}>
+            Les questionnaires de suivi se débloquent 7 puis 14 jours après ton premier bilan.{' '}
+            <Link to="/bilan">Fais ton bilan</Link> pour les activer.
+          </p>
+        </div>
+        <Rappels />
       </main>
     )
   }
@@ -141,6 +145,7 @@ export function Suivi() {
   return (
     <main className="page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-5)' }}>
       <h1>Suivi</h1>
+      <Rappels />
       {donnees.etapes.map((etape) =>
         etape.disponible ? (
           <FormulaireEtape key={etape.etape} etape={etape} onTermine={charger} />

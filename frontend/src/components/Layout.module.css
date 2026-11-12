@@ -64,6 +64,11 @@
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  /* Défilement au doigt conservé, sans la barre grise de Windows sous les onglets. */
+  scrollbar-width: none;
+}
+.nav::-webkit-scrollbar {
+  display: none;
 }
 
 .lien {

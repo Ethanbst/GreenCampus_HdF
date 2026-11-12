@@ -83,6 +83,18 @@ export function ProtectionDonnees() {
         </Card>
 
         <Card>
+          <h2>Rappels (facultatifs)</h2>
+          <p>
+            Si tu actives les rappels sur la page Suivi, ton navigateur fournit une adresse technique de
+            notification, enregistrée avec ton compte. Les deux messages (7 et 14 jours après ton premier bilan)
+            passent par le service de notification de ton navigateur (Google, Mozilla ou Apple selon l'appareil),
+            qui peut être situé hors de l'Union européenne. Ils ne contiennent aucune donnée personnelle ni aucun
+            résultat de bilan. Tu peux les désactiver à tout moment ; ils le sont aussi automatiquement quand tu te
+            déconnectes ou supprimes ton compte.
+          </p>
+        </Card>
+
+        <Card>
           <h2>Qui y a accès</h2>
           <p>
             L'équipe du projet peut consulter les pseudos et l'activité des comptes dans
