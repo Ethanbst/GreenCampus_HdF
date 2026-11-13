@@ -11,9 +11,13 @@
   --muted: #5b6b60;
   --border: #d9e3d4;
 
-  --brand: #ff6b52;
-  --brand-strong: #e14e36;
-  --eco: #1b8065;
+  /* Corail « brique » (variante C, choisie le 13/11/2026 pour la lisibilité) : texte clair dessus = 5,6:1,
+     texte corail sur fond clair = 5,3:1 (minimum WCAG AA : 4,5:1). Le logo garde le corail vif (--logo). */
+  --brand: #b33a26;
+  --brand-strong: #992f1d;
+  --sur-brand: #fff6f3;
+  --logo: #ff6b52;
+  --eco: #187459; /* un peu plus foncé que #1b8065 : 4,8:1 sur --eco-tint (badges), 13/11/2026 */
   --eco-tint: #dcefe6;
   --pop: #ffc845;
   --pop-ink: #6b4a00;
@@ -55,6 +59,9 @@
 
     --brand: #ff8268;
     --brand-strong: #ffa08a;
+    /* En sombre, texte foncé sur le corail clair (7,3:1) : un texte clair y serait illisible. */
+    --sur-brand: #0f1b15;
+    --logo: #ff8268;
     --eco: #3fbe95;
     --eco-tint: #163a2e;
     --pop: #ffd262;
@@ -79,6 +86,9 @@
 
   --brand: #ff8268;
   --brand-strong: #ffa08a;
+  /* En sombre, texte foncé sur le corail clair (7,3:1) : un texte clair y serait illisible. */
+  --sur-brand: #0f1b15;
+  --logo: #ff8268;
   --eco: #3fbe95;
   --eco-tint: #163a2e;
   --pop: #ffd262;

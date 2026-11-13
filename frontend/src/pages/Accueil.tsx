@@ -21,7 +21,7 @@ export function Accueil() {
   return (
     <main className="page">
       <h1>
-        Green<span style={{ color: 'var(--brand)' }}>Campus</span>
+        Green<span style={{ color: 'var(--logo)' }}>Campus</span>
       </h1>
       <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-2)' }}>
         Ton bilan carbone étudiant, tes défis de la semaine, en totale anonymité.

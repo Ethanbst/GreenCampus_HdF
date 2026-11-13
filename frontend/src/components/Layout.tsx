@@ -33,7 +33,7 @@ export function Layout() {
     <div>
       <header className={styles.header}>
         <Link to="/" className={styles.wordmark}>
-          Green<span style={{ color: 'var(--brand)' }}>Campus</span>
+          Green<span style={{ color: 'var(--logo)' }}>Campus</span>
         </Link>
         <div className={styles.session}>
           {participant ? (

@@ -32,7 +32,7 @@
 }
 .onglets .actif {
   background: var(--brand);
-  color: #fff6f3;
+  color: var(--sur-brand);
 }
 
 .form {

@@ -40,9 +40,11 @@
   --muted: #5b6b60;
   --border: #d9e3d4;
 
-  --brand: #ff6b52;
-  --brand-strong: #e14e36;
-  --eco: #1b8065;
+  /* Corail « brique » comme le site (13/11/2026) : texte clair sur les boutons lisible (5,6:1). */
+  --brand: #b33a26;
+  --brand-strong: #992f1d;
+  --logo: #ff6b52;
+  --eco: #187459; /* un peu plus foncé que #1b8065 : 4,8:1 sur --eco-tint (badges), 13/11/2026 */
   --eco-tint: #dcefe6;
   --pop: #ffc845;
   --pop-ink: #6b4a00;
@@ -74,7 +76,7 @@ header {
   background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap;
 }
 header strong { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
-header .accent { color: var(--brand); }
+header .accent { color: var(--logo); }
 header button { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 0; }
 #session { display: flex; align-items: center; gap: .9rem; font-size: .85rem; color: var(--muted); }
 .badge { font-size: .75rem; font-weight: 600; background: var(--eco-tint); color: var(--eco); padding: 3px 10px; border-radius: var(--r-pill); margin-left: .5rem; }

@@ -36,6 +36,11 @@ public/
 ```
 
 Identité visuelle : [charte graphique](https://claude.ai/artifact/8TXAdKZXBFRKRc94AGTESE).
+Depuis le 13/11/2026, les boutons et textes corail utilisent un **corail « brique »** (`--brand: #b33a26`)
+plus foncé que celui de la charte, pour être lisibles (contraste ≥ 4,5:1, norme WCAG AA, vérifié sur
+toutes les pages en clair et en sombre). Le logo garde le corail vif (`--logo`). Le texte posé sur le
+corail passe par `--sur-brand` (clair en thème clair, foncé en thème sombre) : ne jamais écrire de
+couleur en dur pour un texte sur fond `--brand`.
 
 ## Routage
 

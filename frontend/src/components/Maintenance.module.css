@@ -20,7 +20,7 @@
   font-weight: 700;
 }
 .marque span {
-  color: var(--brand);
+  color: var(--logo);
 }
 
 .carte h1 {

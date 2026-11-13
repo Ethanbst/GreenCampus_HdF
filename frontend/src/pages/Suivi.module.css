@@ -46,7 +46,7 @@
 .cranActif {
   background: var(--brand);
   border-color: var(--brand);
-  color: #fff6f3;
+  color: var(--sur-brand);
 }
 
 .legendeEchelle {
