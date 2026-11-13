@@ -1,7 +1,9 @@
 # Logo GreenCampus HdF
 
 Fichiers du logo, prêts à l'emploi. Les règles d'usage (couleurs, tailles, ce qu'il ne faut pas
-faire) sont dans la [charte graphique](https://claude.ai/artifact/8TXAdKZXBFRKRc94AGTESE), section « Logo ».
+faire) sont dans la charte graphique : en ligne ([lien](https://claude.ai/artifact/8TXAdKZXBFRKRc94AGTESE))
+ou en PDF A4 dans ce dossier, `charte-graphique.pdf` (à préférer pour l'imprimer ou l'envoyer :
+imprimer la page en ligne depuis claude.ai la découpe mal).
 
 **Privilégier le SVG** : il ne pixélise jamais, quelle que soit la taille (affiche A0, banderole…). Le
 texte y est déjà converti en formes, donc aucune police n'est nécessaire pour l'ouvrir. Canva,
@@ -48,5 +50,9 @@ node <projet>/identite/outils/generer-logo.mjs \
 
 Puis refaire les PNG (rendu des SVG à la taille voulue, fond transparent) et recopier
 `logo/logo-icone.svg` vers `frontend/public/favicon.svg` et `backend/admin/logo.svg`.
+
+`charte-graphique.pdf` est généré depuis la page de la charte avec un navigateur sans interface
+(Playwright, `page.pdf()` en média « print », `printBackground: true`) : la page contient ses
+propres règles d'impression (A4, fond conservé, aucun bloc coupé).
 
 La police Unbounded est sous licence SIL Open Font License : la vectoriser dans un logo est autorisé.
