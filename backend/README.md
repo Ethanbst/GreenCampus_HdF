@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**161 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**163 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -141,7 +141,7 @@ le proxy ne couvre que `/api`. Pour l'administration, toujours passer par
 | `npm run build` puis `npm start` | Compilation dans `dist/`, puis démarrage en production |
 | `npm run db:migrate` | Nouvelle migration après une modification de `prisma/schema.prisma` (terminal interactif) |
 | `npm run db:deploy` | Applique les migrations existantes sans prompt (`prisma migrate deploy`), utilisé par `scripts/dev.ps1` et le Dockerfile |
-| `npm run db:seed` | (Ré)insère les filières et le catalogue de défis, sans doublon ; amorce aussi le premier compte super-admin si `CompteAdmin` est vide (voir « Activer l'administration » ci-dessus) |
+| `npm run db:seed` | (Ré)insère les filières et le catalogue de défis, sans doublon ; crée les matières et types de vêtements de référence en complétant seulement les champs vides (voir section 6) ; amorce aussi le premier compte super-admin si `CompteAdmin` est vide (voir « Activer l'administration » ci-dessus) |
 | `npm run db:seed-demo` | Remplit la base de **dev** avec des données réalistes pour voir le rendu du site (classement des filières au tableau de bord, participants, défis, suivis, quiz) : vide d'abord `Participant` et `QuizReponse` (repart de zéro à chaque exécution), puis recrée tout via l'API réelle (`app.inject`, comme les tests) — donc le vrai moteur NGC et les vraies règles métier, rien d'inventé à la main. Ne touche jamais aux comptes admin, évènements, vêtements ni au référentiel filières/défis. **Jamais en production** (le script refuse de démarrer si `NODE_ENV=production`) |
 | `npm run db:suppression-finale` | **Fin du projet (21/12)** : vide toutes les tables de la base de `DATABASE_URL`. Sans option, affiche seulement ce qui serait effacé ; suppression réelle avec `-- --confirmer <nom de la base>`. En production, dans le conteneur : `node dist/outils/suppression-finale.js`. Procédure complète (sauvegardes, VM…) dans `RGPD.md` §6 |
 
@@ -479,9 +479,33 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
   activer/désactiver, supprimer (refusé si des quantités y sont déjà rattachées, pour ne pas
   perdre l'historique : désactiver à la place).
 - Chaque type a un **poids moyen** (grammes) et chaque matière un **facteur d'émission** (kg
-  CO2e par kg de matière) avec sa **source** — tous deux **facultatifs** : aucune valeur n'a été
-  inventée au moment d'écrire ce README, l'équipe les saisit elle-même une fois sourcées
-  (voir plus bas).
+  CO2e par kg de matière) avec sa **source**. Les deux restent facultatifs en base : jamais de
+  valeur inventée, et l'admin peut les corriger (par exemple après une vraie pesée).
+- **Valeurs de départ** : `npm run db:seed` crée les 12 matières et 11 types ci-dessous
+  (`prisma/vetements.ts`). Il ne remplit que les champs vides et n'écrase jamais une valeur déjà
+  saisie ; il affiche celles qui diffèrent des chiffres prévus. Relançable sans risque.
+
+  | Matière | kg CO2e/kg | | Type | Poids moyen |
+  |---|---|---|---|---|
+  | Coton | 17,79 | | T-shirt / Polo | 150 g |
+  | Coton biologique | 11,25 | | Chemise | 250 g |
+  | Coton recyclé | 12,01 | | Jupe / Robe | 300 g |
+  | Polyester | 15,31 | | Jean | 450 g |
+  | Polyester recyclé | 12,19 | | Pantalon / Short | 450 g |
+  | Nylon | 27,38 | | Pull | 550 g |
+  | Acrylique | 25,43 | | Manteau / Veste | 950 g |
+  | Élasthanne | 20,73 | | Maillot de bain | 100 g |
+  | Viscose | 18,85 | | Chaussettes | 40 g |
+  | Laine | 57,32 | | Caleçon (tissé) | 40 g |
+  | Lin | 11,03 | | Boxer / Slip (tricoté) | 30 g |
+  | Chanvre | 10,12 | | | |
+
+  Sources : facteurs = simulateur [Ecobalyse](https://ecobalyse.beta.gouv.fr) (outil
+  gouvernemental), t-shirt 170 g 100 % de la matière, fabriqué en France, nov. 2026 ; **ils
+  incluent la fabrication du vêtement, pas seulement la fibre** (à formuler ainsi dans le
+  rapport). Poids = vêtements de référence d'Ecobalyse (`public/data/textile/examples.json` du
+  dépôt MTES-MCT/ecobalyse, commit `a241f44` du 08/09/2026), souvent leur « majorant par
+  défaut » : à remplacer par une pesée réelle si l'équipe en fait une à la récolte.
 - Les quantités sont saisies par **jour × type × matière**, séparément pour récupéré et donné
   (`GET/POST/PATCH /api/admin/vetements/quantites/...`).
 - **Bilan CO2** (`GET /api/admin/vetements/bilan`) : `kg = quantité × poids moyen du type`,
@@ -489,15 +513,10 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
   par matière. Si le poids ou le facteur d'un type/matière utilisé est manquant, cette ligne est
   ignorée dans le calcul (jamais une valeur inventée) et `donneesIncompletes: true` le signale —
   le bilan est alors **sous-estimé**, pas faux.
-- **Sourcing des chiffres** : une recherche de blogs a donné des facteurs d'émission très
-  dispersés (coton entre 8 et 16,3 kg CO2e/kg selon la source) — pas assez fiable pour être
-  utilisé tel quel. Piste retenue : l'outil gouvernemental
-  [Ecobalyse](https://ecobalyse.beta.gouv.fr) (éco-score textile officiel), dont l'API donne de
-  vrais chiffres sourcés par simulation (ex. t-shirt 170 g, 100% coton, fabriqué en France :
-  3,02 kg CO2e sur tout son cycle de vie, soit environ 17,8 kg CO2e/kg) — nécessite un jeton
-  d'API personnel (inscription gratuite). Attention : ces chiffres mélangent matière **et**
-  procédé de fabrication du vêtement simulé (un jean en coton n'aurait pas exactement le même
-  facteur qu'un t-shirt en coton) — à garder en tête en les saisissant.
+- **Pourquoi Ecobalyse** : une recherche de blogs donnait des facteurs très dispersés (coton
+  entre 8 et 16,3 kg CO2e/kg selon la source). Les chiffres ont été récupérés une seule fois avec
+  un jeton d'API personnel ; le site n'appelle jamais Ecobalyse et n'a pas besoin de ce jeton.
+  Limite : un jean en coton n'aurait pas exactement le même facteur qu'un t-shirt en coton.
 
 ### Administration
 - **Accès** : comptes nominatifs (`CompteAdmin` : prénom unique + mot de passe généré aléatoirement
@@ -641,7 +660,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-161 tests, répartis en 19 fichiers :
+163 tests, répartis en 20 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -656,6 +675,7 @@ npm test
 | `comptes-admin.test.ts` | Accès réservé aux super-admins, création (mot de passe affiché une fois, prénom unique, limite de comptes), blocage (perte d'accès immédiate), garde-fous anti-auto-action et dernier super-admin, réinitialisation de mot de passe, suppression |
 | `compteurs.test.ts` | Jour J (personnes venues) : auth, valeur par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, historique, export CSV |
 | `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), export CSV |
+| `seed-vetements.test.ts` | Chiffres de référence des vêtements : 12 matières et 11 types sourcés, création de ce qui manque, champs vides complétés, valeur déjà saisie jamais écrasée, relance sans doublon |
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
 | `defis-delai.test.ts` | Délai minimum avant « Tenu » : `validableAt` renvoyé, refus 409 sans rien modifier, « Non tenu » toujours accepté, validation acceptée une fois le délai passé, changement d'avis soumis au délai |
 | `suppression.test.ts` | Script de fin de projet : nom de la base lu dans `DATABASE_URL`, mot de passe jamais affiché, rien de supprimé sans `--confirmer` |
@@ -717,9 +737,8 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
       sinon) ; « Non tenu » reste possible à tout moment. Chaque engagement renvoie `validableAt`, et le site
       grise « Tenu » jusque-là avec la date affichée. L'alerte de modération « validation rapide » reste
       en place (elle repère aussi un « Non tenu » suivi d'un changement d'avis).
-- [ ] **Renseigner les poids moyens et facteurs d'émission des vêtements** (onglet admin
-      « Vêtements ») : voir section 6, piste Ecobalyse à finaliser (jeton d'API déjà obtenu par
-      l'un de nous, pas encore exploité pour remplir les vraies valeurs en base).
+- [x] **Poids moyens et facteurs d'émission des vêtements** : valeurs Ecobalyse insérées par
+      `npm run db:seed` (voir section 6). À remplacer dans l'admin si l'équipe pèse de vrais vêtements.
 
 **Limites connues**
 - La validation des défis est **déclarative** : le CO2 évité est une estimation.
