@@ -110,3 +110,9 @@
   border-radius: var(--r-sm);
   display: inline-block;
 }
+
+.icone {
+  border-radius: 22%;
+  margin-bottom: var(--sp-3);
+  box-shadow: 0 8px 22px rgb(15 77 59 / 0.25);
+}

@@ -18,6 +18,13 @@
 
 .wordmark {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.icone {
+  border-radius: 22%;
+  flex: none;
 }
 
 .session {

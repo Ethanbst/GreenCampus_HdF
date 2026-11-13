@@ -142,6 +142,7 @@ export function Connexion() {
       </Link>
 
       <div className={styles.centre}>
+        <img src="/favicon.svg" alt="" width={72} height={72} className={styles.icone} />
         <h1>
           Green<span style={{ color: 'var(--logo)' }}>Campus</span>
         </h1>

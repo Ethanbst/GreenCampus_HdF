@@ -17,6 +17,8 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.titre, {
       body: data.corps,
       icon: '/icone-192.png',
+      // Petite icône de la barre d'état Android : la feuille seule, en blanc sur transparent.
+      badge: '/badge-96.png',
       data: { url: data.url },
     }),
   )

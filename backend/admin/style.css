@@ -77,6 +77,8 @@ header {
 }
 header strong { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
 header .accent { color: var(--logo); }
+header .marque { display: flex; align-items: center; gap: .55rem; }
+header .marque img { border-radius: 22%; flex: none; }
 header button { background: none; border: none; color: var(--muted); text-decoration: underline; padding: 0; }
 #session { display: flex; align-items: center; gap: .9rem; font-size: .85rem; color: var(--muted); }
 .badge { font-size: .75rem; font-weight: 600; background: var(--eco-tint); color: var(--eco); padding: 3px 10px; border-radius: var(--r-pill); margin-left: .5rem; }

@@ -33,7 +33,10 @@ export function Layout() {
     <div>
       <header className={styles.header}>
         <Link to="/" className={styles.wordmark}>
-          Green<span style={{ color: 'var(--logo)' }}>Campus</span>
+          <img src="/favicon.svg" alt="" width={30} height={30} className={styles.icone} />
+          <span>
+            Green<span style={{ color: 'var(--logo)' }}>Campus</span>
+          </span>
         </Link>
         <div className={styles.session}>
           {participant ? (
