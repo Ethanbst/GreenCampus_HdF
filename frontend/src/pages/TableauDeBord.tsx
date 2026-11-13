@@ -1,14 +1,57 @@
 import { useEffect, useState } from 'react'
 import { Badge } from '../components/Badge'
 import { Card } from '../components/Card'
-import { ApiError, tableauDeBord } from '../lib/api'
-import type { TableauDeBord as TableauDeBordData } from '../lib/api'
+import { MentionSource } from '../components/MentionSource'
+import { ApiError, collecteVetements, tableauDeBord } from '../lib/api'
+import type { CollecteVetements, TableauDeBord as TableauDeBordData } from '../lib/api'
 import styles from './TableauDeBord.module.css'
 
 const kg = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: v < 100 ? 1 : 0 })} kg`
 
+function Collecte({ c }: { c: CollecteVetements }) {
+  // Avant la journée de don, on montre ce que la collecte permettra d'éviter une fois donnée.
+  const dejaDonne = c.nombreDonnes > 0
+  return (
+    <section>
+      <h2>Collecte de vêtements</h2>
+      <div className={styles.tuiles} style={{ marginTop: 'var(--sp-3)' }}>
+        <Card className={styles.tuile}>
+          <strong>{c.nombreRecuperes.toLocaleString('fr-FR')}</strong>
+          <span>
+            {c.nombreRecuperes > 1 ? "vêtements récupérés" : "vêtement récupéré"}
+            {c.poidsRecupereKg > 0 && <> ({kg(c.poidsRecupereKg)})</>}
+          </span>
+        </Card>
+        <Card className={styles.tuile}>
+          <strong>{c.nombreDonnes.toLocaleString('fr-FR')}</strong>
+          <span>
+            {c.nombreDonnes > 1 ? "vêtements donnés" : "vêtement donné"}
+            {c.poidsDonneKg > 0 && <> ({kg(c.poidsDonneKg)})</>}
+          </span>
+        </Card>
+        <Card className={styles.tuile}>
+          <strong>{kg(dejaDonne ? c.co2EviteDonneKg : c.co2EviteRecupereKg)}</strong>
+          <span>{dejaDonne ? 'CO2e évité grâce aux dons' : 'CO2e évitable une fois donnés'}</span>
+        </Card>
+      </div>
+      <div style={{ marginTop: 'var(--sp-2)', display: 'flex', flexDirection: 'column', gap: 'var(--sp-1)' }}>
+        {c.donneesIncompletes && (
+          <p style={{ color: 'var(--muted)', fontSize: '.85rem' }}>
+            Certains vêtements n'ont pas encore de poids ou de matière chiffrés : les kilos et le CO2
+            sont sous-estimés.
+          </p>
+        )}
+        <MentionSource ancre="vetements">
+          Estimation à partir des poids moyens et facteurs d'émission d'Ecobalyse (outil public).
+        </MentionSource>
+      </div>
+    </section>
+  )
+}
+
 export function TableauDeBord() {
   const [donnees, setDonnees] = useState<TableauDeBordData | null>(null)
+  const [collecte, setCollecte] = useState<CollecteVetements | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
 
   // Rafraîchi toutes les 20 s (le serveur garde le résultat en cache quelques secondes), seulement
@@ -25,6 +68,10 @@ export function TableauDeBord() {
         .catch((e) => {
           if (!dejaCharge) setErreur(e instanceof ApiError ? e.message : 'Impossible de charger le tableau de bord.')
         })
+      // Encart secondaire : en cas d'échec, on garde le dernier affichage (ou rien).
+      collecteVetements()
+        .then(setCollecte)
+        .catch(() => {})
     }
     charger()
     const intervalle = setInterval(charger, 20_000)
@@ -62,6 +109,10 @@ export function TableauDeBord() {
           <span>défis validés</span>
         </Card>
       </div>
+      <MentionSource ancre="tableau">
+        CO2 évité : somme des défis validés par les participants (déclaratif), calculée avec le modèle
+        Nos Gestes Climat de l'ADEME.
+      </MentionSource>
 
       <section>
         <h2>Classement des filières</h2>
@@ -92,6 +143,8 @@ export function TableauDeBord() {
           </p>
         )}
       </section>
+
+      {collecte && collecte.nombreRecuperes + collecte.nombreDonnes > 0 && <Collecte c={collecte} />}
 
       {donnees.defisPopulaires.length > 0 && (
         <section>

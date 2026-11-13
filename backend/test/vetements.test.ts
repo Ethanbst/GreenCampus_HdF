@@ -156,6 +156,22 @@ describe('bilan CO2', () => {
     const res = await app.inject({ method: 'GET', url: '/api/admin/vetements/bilan', headers: admin });
     expect(res.json().donneesIncompletes).toBe(true);
   });
+
+  it('expose au public uniquement les totaux de la collecte, sans session', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/vetements/collecte' });
+    expect(res.statusCode).toBe(200);
+    const c = res.json();
+    // Pas de détail par journée, type ou matière : seulement des totaux.
+    expect(Object.keys(c).sort()).toEqual([
+      'co2EviteDonneKg', 'co2EviteRecupereKg', 'donneesIncompletes', 'nombreDonnes', 'nombreRecuperes', 'poidsDonneKg', 'poidsRecupereKg',
+    ]);
+    // Au moins les quantités créées plus haut dans ce fichier (d'autres fichiers en ajoutent en parallèle).
+    expect(c.nombreRecuperes).toBeGreaterThanOrEqual(8);
+    expect(c.nombreDonnes).toBeGreaterThanOrEqual(2);
+    expect(c.poidsRecupereKg).toBeGreaterThanOrEqual(1);
+    expect(c.co2EviteDonneKg).toBeGreaterThanOrEqual(4);
+    expect(c.donneesIncompletes).toBe(true);
+  });
 });
 
 describe('export CSV des vêtements', () => {

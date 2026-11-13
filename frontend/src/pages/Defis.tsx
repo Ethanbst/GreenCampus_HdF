@@ -13,6 +13,7 @@ import {
 } from '../lib/api'
 import type { Catalogue, Engagement, Impact } from '../lib/api'
 import styles from './Defis.module.css'
+import { MentionSource } from '../components/MentionSource'
 
 // Miroir de MAX_DEFIS_PAR_SEMAINE côté backend (src/modules/defis/service.ts) — seulement
 // pour désactiver les boutons par avance ; le serveur reste la seule source de vérité.
@@ -212,6 +213,9 @@ export function Defis() {
 
       <section>
         <h2>Catalogue</h2>
+        <MentionSource ancre="defis">
+          Gains estimés à partir de ton dernier bilan, avec le modèle Nos Gestes Climat de l'ADEME.
+        </MentionSource>
         <div className={styles.liste}>
           {catalogue.defis.map((d) => {
             const dejaChoisi = idsEngages.has(d.id)

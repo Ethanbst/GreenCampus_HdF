@@ -27,6 +27,7 @@ import participantsRoutes from './modules/participants/routes.js';
 import quizRoutes from './modules/quiz/routes.js';
 import suivisRoutes from './modules/suivis/routes.js';
 import tableauRoutes from './modules/tableau-de-bord/routes.js';
+import vetementsRoutes from './modules/vetements/routes.js';
 import auth from './plugins/auth.js';
 import maintenance from './plugins/maintenance.js';
 import ngc from './plugins/ngc.js';
@@ -131,6 +132,7 @@ export async function buildApp(config: Config) {
       await api.register(bilansRoutes);
       await api.register(defisRoutes, { delaiValidationMs: config.DEFI_DELAI_VALIDATION_HEURES * 60 * 60 * 1000 });
       await api.register(tableauRoutes, { seuil: config.SEUIL_ANONYMAT, cacheMs: config.TABLEAU_CACHE_SECONDES * 1000 });
+      await api.register(vetementsRoutes);
       await api.register(suivisRoutes, { clePublique: config.VAPID_PUBLIC_KEY });
       await api.register(guideIaRoutes);
       await api.register(quizRoutes);

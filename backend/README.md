@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**163 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**164 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -204,6 +204,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | POST | `/api/quiz/reponses` | `{ reponses: { "<question>": "<choix>" } }` → score, corrections, explications, sources, taux de réussite des autres joueurs |
 | **Tableau de bord** | | |
 | GET | `/api/tableau-de-bord` | Statistiques collectives anonymes (public) |
+| GET | `/api/vetements/collecte` | Totaux de la collecte de vêtements : pièces, kilos et CO2 évité (public, aucun détail par jour) |
 | **Page d'accueil** (public) | | |
 | GET | `/api/evenements` | Évènements publiés, triés par date de début (dates du/des évènements campus) |
 | **Administration** (si `ADMIN_ENABLED=true`) | | |
@@ -660,7 +661,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-163 tests, répartis en 20 fichiers :
+164 tests, répartis en 20 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -674,7 +675,7 @@ npm test
 | `admin.test.ts` | Format CSV et **neutralisation des formules**, connexion (bon/mauvais mot de passe, prénom inconnu), séparation des rôles, statistiques, activation des défis, exports sans pseudo ni code |
 | `comptes-admin.test.ts` | Accès réservé aux super-admins, création (mot de passe affiché une fois, prénom unique, limite de comptes), blocage (perte d'accès immédiate), garde-fous anti-auto-action et dernier super-admin, réinitialisation de mot de passe, suppression |
 | `compteurs.test.ts` | Jour J (personnes venues) : auth, valeur par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, historique, export CSV |
-| `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), export CSV |
+| `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), totaux publics de la collecte (sans session, sans détail), export CSV |
 | `seed-vetements.test.ts` | Chiffres de référence des vêtements : 12 matières et 11 types sourcés, création de ce qui manque, champs vides complétés, valeur déjà saisie jamais écrasée, relance sans doublon |
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
 | `defis-delai.test.ts` | Délai minimum avant « Tenu » : `validableAt` renvoyé, refus 409 sans rien modifier, « Non tenu » toujours accepté, validation acceptée une fois le délai passé, changement d'avis soumis au délai |

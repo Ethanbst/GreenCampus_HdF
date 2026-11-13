@@ -5,6 +5,7 @@ import { Card } from '../components/Card'
 import { ApiError, dernierBilan, enregistrerBilan, estimerBilan, questionsStand } from '../lib/api'
 import type { Bilan as BilanData, BilanDetail, Categorie, Estimation, Question } from '../lib/api'
 import styles from './Bilan.module.css'
+import { MentionSource } from '../components/MentionSource'
 
 const LIBELLES_CATEGORIES: Record<string, string> = {
   transport: 'Transport',
@@ -142,6 +143,7 @@ export function Bilan() {
               </div>
             ))}
           </div>
+          <MentionSource ancre="bilan">Calcul : modèle Nos Gestes Climat de l'ADEME.</MentionSource>
         </Card>
         {erreur && <p className={styles.erreur}>{erreur}</p>}
         <Button variant="secondary" onClick={() => setVue('formulaire')} style={{ width: 'fit-content' }}>

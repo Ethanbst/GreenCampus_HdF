@@ -204,6 +204,18 @@ export const listerEvenements = () => apiFetch<Evenement[]>('/evenements')
 
 export const tableauDeBord = () => apiFetch<TableauDeBord>('/tableau-de-bord')
 
+export type CollecteVetements = {
+  nombreRecuperes: number
+  nombreDonnes: number
+  poidsRecupereKg: number
+  poidsDonneKg: number
+  co2EviteDonneKg: number
+  co2EviteRecupereKg: number
+  donneesIncompletes: boolean
+}
+
+export const collecteVetements = () => apiFetch<CollecteVetements>('/vetements/collecte')
+
 export type SourceIa = { titre: string; url: string; date: string }
 
 export type GuideIa = {

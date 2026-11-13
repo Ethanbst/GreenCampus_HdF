@@ -193,3 +193,21 @@ export async function bilan(prisma: PrismaClient) {
       .sort((a, b) => b.co2EviteKg - a.co2EviteKg),
   };
 }
+
+// Version publique du bilan (tableau de bord du site) : uniquement des totaux, aucun détail par
+// journée. Le nombre de pièces est ajouté car il parle davantage au public que les kilos.
+export async function collectePublique(prisma: PrismaClient) {
+  const [b, totaux] = await Promise.all([
+    bilan(prisma),
+    prisma.quantiteVetement.aggregate({ _sum: { recuperes: true, donnes: true } }),
+  ]);
+  return {
+    nombreRecuperes: totaux._sum.recuperes ?? 0,
+    nombreDonnes: totaux._sum.donnes ?? 0,
+    poidsRecupereKg: b.poidsRecupereKg,
+    poidsDonneKg: b.poidsDonneKg,
+    co2EviteDonneKg: b.co2EviteDonneKg,
+    co2EviteRecupereKg: b.co2EviteRecupereKg,
+    donneesIncompletes: b.donneesIncompletes,
+  };
+}

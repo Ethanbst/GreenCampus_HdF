@@ -25,7 +25,7 @@ src/
 ├── lib/           client API (api.ts), contexte d'authentification (AuthContext.tsx), annees.ts,
 │                  push.ts (abonnement Web Push), maintenance.ts
 ├── pages/         un écran par fichier : Accueil, Connexion, Bilan, Defis, Suivi, TableauDeBord,
-│                  IaResponsable, MonCompte, ProtectionDonnees, Equipe
+│                  IaResponsable, MonCompte, ProtectionDonnees, Equipe, Sources
 ├── styles/        tokens.css (identité : couleurs, typo, rayons) + base.css (reset)
 ├── App.tsx        routage (React Router)
 └── main.tsx       point d'entrée, imports des polices auto-hébergées
@@ -52,6 +52,7 @@ accessible depuis le pied de page et depuis la case de consentement de l'inscrip
 `/equipe` (public) liste les développeurs et les autres membres du groupe (prénom seul +
 initiale du nom), accessible depuis le pied de page.
 `/ia-responsable` (public) : quiz anonyme puis guide sourcé (`GET /api/guide-ia`, `/api/quiz`).
+`/sources` (public, lien en pied de page) : d'où viennent les chiffres (ADEME / Nos Gestes Climat, Ecobalyse) et leurs limites ; le bilan, les défis et le tableau de bord y renvoient par une courte mention (`components/MentionSource`). Le tableau de bord affiche aussi la collecte de vêtements (`GET /api/vetements/collecte`) dès qu'une quantité est saisie.
 
 ## Comportements à connaître
 
