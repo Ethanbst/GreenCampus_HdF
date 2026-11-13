@@ -63,6 +63,21 @@ describe('évènements (page d’accueil)', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it('refuse une fin avant le début, à la création comme en modification partielle', async () => {
+    const avant = await creer({ titre: 'Fin avant début', dateDebut: '2027-03-10T09:00:00.000Z', dateFin: '2027-03-10T08:00:00.000Z' });
+    expect(avant.statusCode).toBe(400);
+    expect(avant.json().code).toBe('DATES_INCOHERENTES');
+
+    const ok = await creer({ titre: 'Dates cohérentes', dateDebut: '2027-03-10T09:00:00.000Z', dateFin: '2027-03-10T17:00:00.000Z' });
+    expect(ok.statusCode).toBe(201);
+    const url = `/api/admin/evenements/${ok.json().id}`;
+    // Seul le début change : comparé avec la fin déjà enregistrée.
+    const debutApresFin = await app.inject({ method: 'PATCH', url, headers: admin, payload: { dateDebut: '2027-03-10T18:00:00.000Z' } });
+    expect(debutApresFin.json().code).toBe('DATES_INCOHERENTES');
+    const finRetiree = await app.inject({ method: 'PATCH', url, headers: admin, payload: { dateDebut: '2027-03-10T18:00:00.000Z', dateFin: null } });
+    expect(finRetiree.statusCode).toBe(200);
+  });
+
   it('exige une session admin pour créer, lister, modifier ou supprimer', async () => {
     expect((await app.inject({ method: 'GET', url: '/api/admin/evenements' })).statusCode).toBe(401);
     expect((await app.inject({ method: 'POST', url: '/api/admin/evenements', payload: { titre: 'x', dateDebut: '2027-01-01T00:00:00.000Z' } })).statusCode).toBe(401);

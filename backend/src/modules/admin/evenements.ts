@@ -1,4 +1,5 @@
 import type { Evenement, PrismaClient, StatutEvenement } from '@prisma/client';
+import { ErreurApi } from '../../lib/errors.js';
 
 type Entree = {
   titre: string;
@@ -27,11 +28,26 @@ export async function lister(prisma: PrismaClient) {
   return (await prisma.evenement.findMany({ orderBy: { dateDebut: 'desc' } })).map(versPublic);
 }
 
+// Une fin avant le début afficherait un évènement incohérent sur la page d'accueil.
+function verifierDates(debut: Date, fin: Date | null | undefined) {
+  if (fin && fin.getTime() < debut.getTime()) {
+    throw new ErreurApi(400, 'DATES_INCOHERENTES', 'La fin de l’évènement doit être après son début.');
+  }
+}
+
 export async function creer(prisma: PrismaClient, donnees: Entree) {
+  verifierDates(donnees.dateDebut, donnees.dateFin);
   return versPublic(await prisma.evenement.create({ data: donnees }));
 }
 
 export async function modifier(prisma: PrismaClient, id: string, donnees: Partial<Entree>) {
+  if (donnees.dateDebut !== undefined || donnees.dateFin !== undefined) {
+    // Modification partielle : on compare avec la date déjà enregistrée pour le champ absent.
+    const actuel = await prisma.evenement.findUnique({ where: { id } });
+    if (actuel) {
+      verifierDates(donnees.dateDebut ?? actuel.dateDebut, donnees.dateFin === undefined ? actuel.dateFin : donnees.dateFin);
+    }
+  }
   return versPublic(await prisma.evenement.update({ where: { id }, data: donnees }));
 }
 

@@ -49,7 +49,67 @@ function el(tag, attributs = {}, ...enfants) {
 }
 const remplir = (zone, ...enfants) => zone.replaceChildren(...enfants.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
 const kg = (v) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: v < 100 ? 1 : 0 })} kg`;
+const nombre = (v) => v.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 const contenu = document.getElementById('contenu');
+
+// Date du jour à l'heure locale (et non UTC : entre minuit et 1 h, toISOString() donnait la veille).
+function aujourdhui() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// Tableau dans un conteneur qui défile horizontalement : sur téléphone, les tableaux larges ne
+// font plus déborder toute la page.
+const tableau = (...enfants) => el('div', { class: 'defilement' }, el('table', {}, ...enfants));
+
+// ---------- Messages et fenêtres de dialogue (à la place de alert/confirm/prompt) ----------
+
+const zoneNotifications = el('div', { class: 'notifications', role: 'status', 'aria-live': 'polite' });
+document.body.append(zoneNotifications);
+
+function notifier(message, genre = 'erreur') {
+  const n = el('div', { class: `alerte ${genre}` }, el('span', {}, message), el('button', { type: 'button', class: 'fermer', 'aria-label': 'Fermer', onclick: () => n.remove() }, '×'));
+  zoneNotifications.append(n);
+  setTimeout(() => n.remove(), genre === 'erreur' ? 8000 : 4000);
+}
+
+// Fenêtre modale : renvoie les valeurs des champs (objet), ou null si la personne annule
+// (bouton Annuler, touche Échap). Aucun champ : renvoie {} pour « confirmé ».
+function dialogue({ titre, texte, champs = [], valider = 'Valider', annuler = 'Annuler', danger = false }) {
+  return new Promise((resoudre) => {
+    let resultat = null;
+    const form = el(
+      'form',
+      {
+        method: 'dialog',
+        onsubmit: (ev) => {
+          ev.preventDefault();
+          resultat = Object.fromEntries(new FormData(ev.target));
+          boite.close();
+        },
+      },
+      el('h3', {}, titre),
+      texte ? el('p', { class: 'aide' }, texte) : null,
+      champs.map((c) => [
+        el('label', { for: `dlg-${c.nom}` }, c.libelle),
+        el('input', { id: `dlg-${c.nom}`, name: c.nom, type: c.type ?? 'text', value: c.valeur ?? '', min: c.min, max: c.max, step: c.step, required: c.requis, maxlength: c.maxlength }),
+      ]),
+      el(
+        'div',
+        { class: 'actions' },
+        el('button', { class: danger ? 'danger' : null }, valider),
+        el('button', { type: 'button', class: 'secondaire', onclick: () => boite.close() }, annuler),
+      ),
+    );
+    const boite = el('dialog', { class: 'dialogue', onclose: () => { boite.remove(); resoudre(resultat); } }, form);
+    document.body.append(boite);
+    boite.showModal();
+    (boite.querySelector('input') ?? boite.querySelector('button.secondaire')).focus();
+  });
+}
+
+const confirmer = async (titre, texte, valider, danger = true) => (await dialogue({ titre, texte, valider, danger })) !== null;
 
 async function api(methode, url, corps) {
   const reponse = await fetch(`/api/admin${url}`, {
@@ -97,7 +157,7 @@ function afficherConnexion(message) {
           const donnees = new FormData(ev.target);
           const r = await api('POST', '/session', { motDePasse: donnees.get('motDePasse'), nom: donnees.get('nom') });
           memoriser((await r.json()).token);
-          await afficherApp('ensemble');
+          await afficherApp();
         } catch (e) {
           remplir(erreur, el('div', { class: 'alerte erreur' }, e.message));
         }
@@ -134,7 +194,7 @@ async function telecharger(jeu, bouton) {
     lien.click();
     URL.revokeObjectURL(lien.href);
   } catch (e) {
-    alert(e.message);
+    notifier(e.message);
   } finally {
     bouton.disabled = false;
   }
@@ -185,9 +245,7 @@ async function afficherTableau(zone) {
       s.quotidien.length
         ? s.quotidien.map((j) => barre(new Date(j.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }), j.bilans, maxBilans))
         : el('p', { class: 'aide' }, 'Aucune activité pour le moment.'),
-      el(
-        'table',
-        {},
+      tableau(
         el('thead', {}, el('tr', {}, ['Date', 'Inscriptions', 'Bilans', 'Engagements', 'Défis validés', 'CO2 évité'].map((t, i) => el('th', { class: i ? 'nombre' : null }, t)))),
         el('tbody', {}, s.quotidien.map((j) =>
           el('tr', {}, el('td', {}, new Date(j.date).toLocaleDateString('fr-FR')), [j.inscriptions, j.bilans, j.engagements, j.defisValides, kg(j.co2EviteKg)].map((v) => el('td', { class: 'nombre' }, v))),
@@ -200,9 +258,7 @@ async function afficherTableau(zone) {
       { class: 'carte' },
       el('h3', {}, 'Défis'),
       el('p', { class: 'aide' }, 'Décocher un défi le retire du catalogue proposé aux étudiants (les engagements existants sont conservés).'),
-      el(
-        'table',
-        {},
+      tableau(
         el('thead', {}, el('tr', {}, ['Actif', 'Défi', 'Catégorie', 'Choisi', 'Validé', 'Non tenu', 'CO2 évité'].map((t, i) => el('th', { class: i > 2 ? 'nombre' : null }, t)))),
         el('tbody', {}, s.defis.map((d) =>
           el(
@@ -217,7 +273,7 @@ async function afficherTableau(zone) {
                   await api('PATCH', `/defis/${d.id}`, { actif: ev.target.checked });
                 } catch (e) {
                   ev.target.checked = !ev.target.checked;
-                  alert(e.message);
+                  notifier(e.message);
                 }
               },
             })),
@@ -256,9 +312,12 @@ async function afficherTableau(zone) {
 
 // ---------- Jour J : personnes venues ----------
 
-let standDate = new Date().toISOString().slice(0, 10);
+// Journée affichée : celle choisie dans le sélecteur, sinon aujourd'hui (recalculé à chaque
+// affichage, pour qu'un onglet resté ouvert depuis la veille passe bien au jour suivant).
+let standDateChoisie = null;
 
 async function afficherStand(zone) {
+  const standDate = standDateChoisie ?? aujourdhui();
   const c = await (await api('GET', `/compteurs/${standDate}`)).json();
 
   const agir = async (promesse) => {
@@ -266,7 +325,7 @@ async function afficherStand(zone) {
       await promesse();
       await afficherStand(zone);
     } catch (e) {
-      alert(e.message);
+      notifier(e.message);
     }
   };
 
@@ -280,8 +339,8 @@ async function afficherStand(zone) {
       el('input', {
         type: 'date',
         value: standDate,
-        max: new Date().toISOString().slice(0, 10),
-        onchange: (ev) => { standDate = ev.target.value; afficherStand(zone); },
+        max: aujourdhui(),
+        onchange: (ev) => { standDateChoisie = ev.target.value === aujourdhui() ? null : ev.target.value; afficherStand(zone); },
       }),
     ),
     el(
@@ -300,12 +359,13 @@ async function afficherStand(zone) {
         el('button', { onclick: () => agir(() => api('POST', `/compteurs/${standDate}/incrementer`, { delta: 1 })) }, '+1'),
         el('button', {
           class: 'secondaire',
-          onclick: () => {
-            const saisie = prompt('Nouveau total de personnes venues :', String(c.personnesVenues));
-            if (saisie === null) return;
-            const valeur = Number(saisie);
-            if (!Number.isInteger(valeur) || valeur < 0) return alert('Nombre entier positif attendu.');
-            agir(() => api('PATCH', `/compteurs/${standDate}`, { valeur }));
+          onclick: async () => {
+            const r = await dialogue({
+              titre: 'Modifier le total',
+              champs: [{ nom: 'valeur', libelle: 'Nombre de personnes venues', type: 'number', min: 0, step: 1, requis: true, valeur: c.personnesVenues }],
+              valider: 'Enregistrer',
+            });
+            if (r) agir(() => api('PATCH', `/compteurs/${standDate}`, { valeur: Number(r.valeur) }));
           },
         }, 'Modifier le total'),
       ),
@@ -315,7 +375,7 @@ async function afficherStand(zone) {
 
 // ---------- Vêtements (récolte et don, par type et matière) ----------
 
-let vetementsDate = new Date().toISOString().slice(0, 10);
+let vetementsDateChoisie = null; // même principe que standDateChoisie
 let typeEnEdition = null;
 let matiereEnEdition = null;
 
@@ -338,9 +398,7 @@ function bandeauBilanVetements(b) {
       ].map(([v, t]) => el('div', { class: 'carte' }, el('div', { class: 'gros-chiffre' }, v), el('small', {}, t))),
     ),
     b.parMatiere.length
-      ? el(
-          'table',
-          {},
+      ? tableau(
           el('thead', {}, el('tr', {}, ['Matière', 'kg récupérés', 'kg donnés', 'CO2 évité'].map((t, i) => el('th', { class: i ? 'nombre' : null }, t)))),
           el('tbody', {}, b.parMatiere.map((m) => el('tr', {},
             el('td', {}, m.matiere), el('td', { class: 'nombre' }, kg(m.kgRecupere)), el('td', { class: 'nombre' }, kg(m.kgDonne)), el('td', { class: 'nombre' }, kg(m.co2EviteKg)),
@@ -350,7 +408,7 @@ function bandeauBilanVetements(b) {
   );
 }
 
-function formulaireSaisieQuantite(zone, typesActifs, matieresActives, agir) {
+function formulaireSaisieQuantite(jour, typesActifs, matieresActives, agir) {
   if (!typesActifs.length || !matieresActives.length) {
     return el('div', { class: 'carte' }, el('p', { class: 'aide' }, 'Crée au moins un type et une matière actifs ci-dessous avant de pouvoir saisir des quantités.'));
   }
@@ -365,11 +423,12 @@ function formulaireSaisieQuantite(zone, typesActifs, matieresActives, agir) {
         const matiereId = Number(donnees.get('matiereId'));
         const sens = donnees.get('sens');
         const quantite = Number(donnees.get('quantite'));
-        if (!quantite || quantite <= 0) return alert('Quantité positive attendue.');
-        agir(() => api('POST', `/vetements/quantites/${vetementsDate}/incrementer`, { typeId, matiereId, sens, delta: quantite }));
+        if (!Number.isInteger(quantite) || quantite <= 0) return notifier('Quantité entière positive attendue.');
+        agir(() => api('POST', `/vetements/quantites/${jour}/incrementer`, { typeId, matiereId, sens, delta: quantite }));
       },
     },
     el('h3', {}, 'Ajouter une quantité'),
+    el('p', { class: 'aide' }, 'Pour une nouvelle combinaison type et matière. Elle apparaît ensuite dans le tableau du jour, avec des boutons −1 et +1 pour aller vite.'),
     el(
       'div',
       { class: 'grille' },
@@ -382,29 +441,57 @@ function formulaireSaisieQuantite(zone, typesActifs, matieresActives, agir) {
   );
 }
 
-function tableQuantitesJour(quantites, agir) {
+function tableQuantitesJour(jour, quantites, agir) {
   if (!quantites.length) return el('p', { class: 'aide' }, 'Rien de saisi pour cette journée.');
-  return el(
-    'table',
-    {},
-    el('thead', {}, el('tr', {}, ['Type', 'Matière', 'Récupérés', 'Donnés', ''].map((t, i) => el('th', { class: i === 2 || i === 3 ? 'nombre' : null }, t)))),
-    el('tbody', {}, quantites.map((q) => el('tr', {},
-      el('td', {}, q.type),
-      el('td', {}, q.matiere),
-      el('td', { class: 'nombre' }, q.recuperes),
-      el('td', { class: 'nombre' }, q.donnes),
-      el('td', {}, el('button', {
+  const cle = (q) => ({ typeId: q.typeId, matiereId: q.matiereId });
+  // Compteur −1 / valeur / +1 : la saisie la plus courante au stand se fait en un seul clic.
+  const compteur = (q, sens, libelle) =>
+    el(
+      'div',
+      { class: 'compteur' },
+      el('button', {
+        type: 'button',
         class: 'secondaire',
-        onclick: () => {
-          const sens = confirm('Corriger la quantité récupérée ? (Annuler pour corriger la quantité donnée)') ? 'recuperes' : 'donnes';
-          const actuel = sens === 'recuperes' ? q.recuperes : q.donnes;
-          const saisie = prompt(`Nouvelle quantité ${sens === 'recuperes' ? 'récupérée' : 'donnée'} pour « ${q.type} / ${q.matiere} » :`, String(actuel));
-          if (saisie === null) return;
-          const valeur = Number(saisie);
-          if (!Number.isInteger(valeur) || valeur < 0) return alert('Nombre entier positif attendu.');
-          agir(() => api('PATCH', `/vetements/quantites/${vetementsDate}`, { typeId: q.typeId, matiereId: q.matiereId, sens, valeur }));
-        },
-      }, 'Corriger')),
+        disabled: q[sens] <= 0,
+        'aria-label': `Retirer 1 ${libelle} (${q.type}, ${q.matiere})`,
+        onclick: () => agir(() => api('POST', `/vetements/quantites/${jour}/incrementer`, { ...cle(q), sens, delta: -1 })),
+      }, '−1'),
+      el('span', {}, q[sens]),
+      el('button', {
+        type: 'button',
+        'aria-label': `Ajouter 1 ${libelle} (${q.type}, ${q.matiere})`,
+        onclick: () => agir(() => api('POST', `/vetements/quantites/${jour}/incrementer`, { ...cle(q), sens, delta: 1 })),
+      }, '+1'),
+    );
+  const corriger = async (q) => {
+    const r = await dialogue({
+      titre: `Corriger « ${q.type}, ${q.matiere} »`,
+      texte: 'Remplace directement les totaux de cette journée.',
+      champs: [
+        { nom: 'recuperes', libelle: 'Récupérés', type: 'number', min: 0, step: 1, requis: true, valeur: q.recuperes },
+        { nom: 'donnes', libelle: 'Donnés', type: 'number', min: 0, step: 1, requis: true, valeur: q.donnes },
+      ],
+      valider: 'Enregistrer',
+    });
+    if (!r) return;
+    agir(async () => {
+      for (const sens of ['recuperes', 'donnes']) {
+        const valeur = Number(r[sens]);
+        if (valeur !== q[sens]) await api('PATCH', `/vetements/quantites/${jour}`, { ...cle(q), sens, valeur });
+      }
+    });
+  };
+  // Trois colonnes seulement, sans largeur minimale : sur téléphone, les deux compteurs restent
+  // visibles sans faire défiler le tableau.
+  return el('table', { class: 'quantites' },
+    el('thead', {}, el('tr', {}, ['Vêtement', 'Récupérés', 'Donnés'].map((t) => el('th', {}, t)))),
+    el('tbody', {}, quantites.map((q) => el('tr', {},
+      el('td', {},
+        el('strong', {}, q.type), el('small', { class: 'source' }, q.matiere),
+        el('button', { type: 'button', class: 'lien', onclick: () => corriger(q) }, 'Corriger'),
+      ),
+      el('td', {}, compteur(q, 'recuperes', 'récupéré')),
+      el('td', {}, compteur(q, 'donnes', 'donné')),
     ))),
   );
 }
@@ -413,6 +500,7 @@ function formulaireType(edition, agir) {
   return el(
     'form',
     {
+      id: 'form-type',
       class: 'carte',
       onsubmit: (ev) => {
         ev.preventDefault();
@@ -429,7 +517,7 @@ function formulaireType(edition, agir) {
     el('label', {}, 'Nom'),
     el('input', { name: 'nom', required: true, maxlength: 100, value: edition?.nom ?? '' }),
     el('label', {}, 'Poids moyen (grammes, facultatif pour l’instant)'),
-    el('input', { type: 'number', name: 'poids', min: 1, max: 20000, value: edition?.poidsMoyenGrammes ?? '' }),
+    el('input', { type: 'number', name: 'poids', min: 1, max: 20000, step: 1, value: edition?.poidsMoyenGrammes ?? '' }),
     el('div', { class: 'actions' },
       el('button', {}, edition ? 'Enregistrer' : 'Créer'),
       edition ? el('button', { type: 'button', class: 'secondaire', onclick: () => { typeEnEdition = null; agir(async () => {}); } }, 'Annuler') : null,
@@ -441,6 +529,7 @@ function formulaireMatiere(edition, agir) {
   return el(
     'form',
     {
+      id: 'form-matiere',
       class: 'carte',
       onsubmit: (ev) => {
         ev.preventDefault();
@@ -461,8 +550,9 @@ function formulaireMatiere(edition, agir) {
     el('label', {}, 'Nom'),
     el('input', { name: 'nom', required: true, maxlength: 100, value: edition?.nom ?? '' }),
     el('label', {}, 'Facteur d’émission (kg CO2e par kg de matière, facultatif pour l’instant)'),
-    el('input', { type: 'number', name: 'facteur', min: 0, step: 0.1, max: 1000, value: edition?.facteurEmissionKgCo2ParKg ?? '' }),
-    el('label', {}, 'Source du chiffre (ex. « ADEME Base Empreinte, 2024 »)'),
+    // step any : les facteurs Ecobalyse ont deux décimales (17,79), refusées avec un pas de 0,1.
+    el('input', { type: 'number', name: 'facteur', min: 0, step: 'any', max: 1000, value: edition?.facteurEmissionKgCo2ParKg ?? '' }),
+    el('label', {}, 'Source du chiffre (ex. « Ecobalyse (gouv.), simulation t-shirt 170 g, nov. 2026 »)'),
     el('input', { name: 'source', maxlength: 300, value: edition?.source ?? '' }),
     el('div', { class: 'actions' },
       el('button', {}, edition ? 'Enregistrer' : 'Créer'),
@@ -472,9 +562,7 @@ function formulaireMatiere(edition, agir) {
 }
 
 function tableCategories(lignes, colonneValeur, edition, onEditer, onSupprimer, onActif) {
-  return el(
-    'table',
-    {},
+  return tableau(
     el('thead', {}, el('tr', {}, ['Nom', colonneValeur.titre, 'Actif', ''].map((t) => el('th', {}, t)))),
     el('tbody', {}, lignes.map((l) => el('tr', {},
       el('td', {}, l.nom),
@@ -488,7 +576,7 @@ function tableCategories(lignes, colonneValeur, edition, onEditer, onSupprimer, 
             await onActif(l, ev.target.checked);
           } catch (e) {
             ev.target.checked = !ev.target.checked;
-            alert(e.message);
+            notifier(e.message);
           }
         },
       })),
@@ -501,11 +589,12 @@ function tableCategories(lignes, colonneValeur, edition, onEditer, onSupprimer, 
 }
 
 async function afficherVetements(zone) {
+  const jour = vetementsDateChoisie ?? aujourdhui();
   const [bilanData, types, matieres, quantites] = await Promise.all([
     api('GET', '/vetements/bilan').then((r) => r.json()),
     api('GET', '/vetements/types').then((r) => r.json()),
     api('GET', '/vetements/matieres').then((r) => r.json()),
-    api('GET', `/vetements/quantites/${vetementsDate}`).then((r) => r.json()),
+    api('GET', `/vetements/quantites/${jour}`).then((r) => r.json()),
   ]);
 
   const agir = async (promesse) => {
@@ -513,12 +602,12 @@ async function afficherVetements(zone) {
       await promesse();
       await afficherVetements(zone);
     } catch (e) {
-      alert(e.message);
+      notifier(e.message);
     }
   };
 
-  const supprimer = (jeu, libelle) => (l) => {
-    if (!confirm(`Supprimer « ${l.nom} » ?`)) return;
+  const supprimer = (jeu) => async (l) => {
+    if (!(await confirmer(`Supprimer « ${l.nom} » ?`, 'Refusé s’il a déjà servi à une saisie : décoche alors « Actif » pour le masquer.', 'Supprimer'))) return;
     agir(() => api('DELETE', `/vetements/${jeu}/${l.id}`));
   };
 
@@ -530,10 +619,10 @@ async function afficherVetements(zone) {
     el('h3', {}, 'Saisie du jour'),
     el('div', { class: 'carte' },
       el('label', {}, 'Journée'),
-      el('input', { type: 'date', value: vetementsDate, max: new Date().toISOString().slice(0, 10), onchange: (ev) => { vetementsDate = ev.target.value; afficherVetements(zone); } }),
+      el('input', { type: 'date', value: jour, max: aujourdhui(), onchange: (ev) => { vetementsDateChoisie = ev.target.value === aujourdhui() ? null : ev.target.value; afficherVetements(zone); } }),
     ),
-    formulaireSaisieQuantite(zone, types.filter((t) => t.actif), matieres.filter((m) => m.actif), agir),
-    el('div', { class: 'carte' }, tableQuantitesJour(quantites, agir)),
+    formulaireSaisieQuantite(jour, types.filter((t) => t.actif), matieres.filter((m) => m.actif), agir),
+    el('div', { class: 'carte' }, tableQuantitesJour(jour, quantites, agir)),
 
     el('h3', {}, 'Types de vêtements'),
     formulaireType(typeEnEdition ? types.find((t) => t.id === typeEnEdition) : null, agir),
@@ -542,7 +631,7 @@ async function afficherVetements(zone) {
       { titre: 'Poids moyen', texte: (t) => (t.poidsMoyenGrammes == null ? '—' : `${t.poidsMoyenGrammes} g`) },
       typeEnEdition,
       (t) => { typeEnEdition = t.id; afficherVetements(zone); },
-      supprimer('types', 'type'),
+      supprimer('types'),
       (t, actif) => api('PATCH', `/vetements/types/${t.id}`, { actif }),
     )),
 
@@ -550,13 +639,19 @@ async function afficherVetements(zone) {
     formulaireMatiere(matiereEnEdition ? matieres.find((m) => m.id === matiereEnEdition) : null, agir),
     el('div', { class: 'carte' }, tableCategories(
       matieres,
-      { titre: 'Facteur (kg CO2e/kg)', texte: (m) => (m.facteurEmissionKgCo2ParKg == null ? '—' : m.facteurEmissionKgCo2ParKg) },
+      {
+        titre: 'Facteur (kg CO2e/kg) et source',
+        texte: (m) => [m.facteurEmissionKgCo2ParKg == null ? '—' : nombre(m.facteurEmissionKgCo2ParKg), m.source ? el('small', { class: 'source' }, m.source) : null],
+      },
       matiereEnEdition,
       (m) => { matiereEnEdition = m.id; afficherVetements(zone); },
-      supprimer('matieres', 'matière'),
+      supprimer('matieres'),
       (m, actif) => api('PATCH', `/vetements/matieres/${m.id}`, { actif }),
     )),
   );
+  // Le formulaire de modification est en haut de sa section : on l'amène à l'écran (utile sur téléphone).
+  if (typeEnEdition) document.getElementById('form-type')?.scrollIntoView({ block: 'center' });
+  if (matiereEnEdition) document.getElementById('form-matiere')?.scrollIntoView({ block: 'center' });
 }
 
 // ---------- Évènements (page d'accueil publique) ----------
@@ -596,7 +691,7 @@ async function afficherEvenements(zone) {
           evenementEnEdition = null;
           await afficherEvenements(zone);
         } catch (e) {
-          alert(e.message);
+          notifier(e.message);
         }
       },
     },
@@ -630,9 +725,7 @@ async function afficherEvenements(zone) {
       'div',
       { class: 'carte' },
       liste.length
-        ? el(
-            'table',
-            {},
+        ? tableau(
             el('thead', {}, el('tr', {}, ['Titre', 'Début', 'Fin', 'Lieu', 'Statut', ''].map((t) => el('th', {}, t)))),
             el(
               'tbody',
@@ -658,7 +751,7 @@ async function afficherEvenements(zone) {
                             await api('PATCH', `/evenements/${e.id}`, { statut: e.statut === 'PUBLIE' ? 'BROUILLON' : 'PUBLIE' });
                             await afficherEvenements(zone);
                           } catch (err) {
-                            alert(err.message);
+                            notifier(err.message);
                           }
                         },
                       },
@@ -670,12 +763,12 @@ async function afficherEvenements(zone) {
                       {
                         class: 'danger',
                         onclick: async () => {
-                          if (!confirm(`Supprimer définitivement « ${e.titre} » ?`)) return;
+                          if (!(await confirmer(`Supprimer « ${e.titre} » ?`, 'Il disparaît aussi de la page d’accueil. C’est définitif.', 'Supprimer'))) return;
                           try {
                             await api('DELETE', `/evenements/${e.id}`);
                             await afficherEvenements(zone);
                           } catch (err) {
-                            alert(err.message);
+                            notifier(err.message);
                           }
                         },
                       },
@@ -727,7 +820,7 @@ async function afficherSecurite(zone) {
     bandeauAlertes(s.alertes) ?? el('div', { class: 'alerte info' }, 'Aucune alerte active sur la dernière heure.'),
     el('div', { class: 'carte' },
       el('h3', {}, 'Dernières 24 heures'),
-      el('table', {},
+      tableau(
         el('thead', {}, el('tr', {}, el('th', {}, 'Événement'), el('th', {}, 'Niveau'), el('th', { class: 'nombre' }, 'Nombre'))),
         el('tbody', {}, s.dernieres24h.map((t) => el('tr', {},
           el('td', {}, LIBELLES_EVENEMENTS[t.type] ?? t.type),
@@ -744,7 +837,7 @@ async function afficherSecurite(zone) {
         exporter,
       ),
       el('p', { class: 'aide' }, `${s.total} événement(s)`),
-      el('table', {},
+      tableau(
         el('thead', {}, el('tr', {}, ['Date', 'Événement', 'Niveau', 'IP', 'Détails'].map((t) => el('th', {}, t)))),
         el('tbody', {}, s.evenements.map((e) => el('tr', {},
           el('td', {}, date(e.createdAt)),
@@ -776,8 +869,24 @@ function bandeauMotDePasse(zone) {
     { class: 'alerte info' },
     el('strong', {}, `Mot de passe de « ${prenom} » : `),
     el('code', {}, motDePasse),
-    ' — note-le maintenant, il ne sera plus affiché.',
-    el('div', { class: 'actions' }, el('button', { type: 'button', class: 'secondaire', onclick: () => { motDePasseGenere = null; afficherComptesAdmin(zone); } }, 'C’est noté')),
+    '. Note-le maintenant : il ne sera plus affiché.',
+    el(
+      'div',
+      { class: 'actions' },
+      el('button', {
+        type: 'button',
+        onclick: async () => {
+          // L'API presse-papiers n'existe qu'en HTTPS (ou sur localhost) : sinon on le dit.
+          try {
+            await navigator.clipboard.writeText(motDePasse);
+            notifier('Mot de passe copié.', 'info');
+          } catch {
+            notifier('Copie impossible ici : sélectionne le mot de passe et copie-le à la main.');
+          }
+        },
+      }, 'Copier'),
+      el('button', { type: 'button', class: 'secondaire', onclick: () => { motDePasseGenere = null; afficherComptesAdmin(zone); } }, 'C’est noté'),
+    ),
   );
 }
 
@@ -796,7 +905,7 @@ async function afficherComptesAdmin(zone) {
           motDePasseGenere = { prenom: compte.prenom, motDePasse: compte.motDePasse };
           await afficherComptesAdmin(zone);
         } catch (e) {
-          alert(e.message);
+          notifier(e.message);
         }
       },
     },
@@ -817,9 +926,7 @@ async function afficherComptesAdmin(zone) {
     el(
       'div',
       { class: 'carte' },
-      el(
-        'table',
-        {},
+      tableau(
         el('thead', {}, el('tr', {}, ['Prénom', 'Rôle', 'Bloqué', 'Créé le', 'Dernière connexion', ''].map((t) => el('th', {}, t)))),
         el(
           'tbody',
@@ -846,7 +953,7 @@ async function afficherComptesAdmin(zone) {
                       await afficherComptesAdmin(zone);
                     } catch (e) {
                       ev.target.checked = !ev.target.checked;
-                      alert(e.message);
+                      notifier(e.message);
                     }
                   },
                 }),
@@ -861,12 +968,16 @@ async function afficherComptesAdmin(zone) {
                   {
                     class: 'secondaire',
                     onclick: async () => {
+                      const texte = soiMeme
+                        ? 'Ton mot de passe actuel ne marchera plus : note bien le nouveau, affiché une seule fois.'
+                        : `L’ancien mot de passe de ${c.prenom} ne marchera plus. Il faudra lui transmettre le nouveau, affiché une seule fois.`;
+                      if (!(await confirmer(`Réinitialiser le mot de passe de « ${c.prenom} » ?`, texte, 'Réinitialiser'))) return;
                       try {
                         const res = await (await api('POST', `/comptes-admin/${c.id}/reinitialiser-mot-de-passe`)).json();
                         motDePasseGenere = { prenom: c.prenom, motDePasse: res.motDePasse };
                         await afficherComptesAdmin(zone);
                       } catch (e) {
-                        alert(e.message);
+                        notifier(e.message);
                       }
                     },
                   },
@@ -879,12 +990,12 @@ async function afficherComptesAdmin(zone) {
                       {
                         class: 'danger',
                         onclick: async () => {
-                          if (!confirm(`Supprimer définitivement le compte de « ${c.prenom} » ?`)) return;
+                          if (!(await confirmer(`Supprimer le compte de « ${c.prenom} » ?`, 'Cette personne ne pourra plus se connecter. C’est définitif ; son nom reste dans le journal.', 'Supprimer'))) return;
                           try {
                             await api('DELETE', `/comptes-admin/${c.id}`);
                             await afficherComptesAdmin(zone);
                           } catch (e) {
-                            alert(e.message);
+                            notifier(e.message);
                           }
                         },
                       },
@@ -910,7 +1021,8 @@ const VUES_BASE = [
   ['journal', 'Journal'],
   ['securite', 'Sécurité'],
 ];
-let vueCourante = 'ensemble';
+// Onglet gardé dans l'adresse (#vetements…) : recharger la page ne ramène plus à la Vue d'ensemble.
+let vueCourante = location.hash.slice(1) || 'ensemble';
 // Identité du compte connecté ({ prenom, role }), chargée une fois après connexion : conditionne
 // l'affichage de l'onglet « Comptes admin », réservé aux super-admins.
 let moi = null;
@@ -928,13 +1040,13 @@ async function afficherMaintenance(zone) {
   }
   const basculer = async (actif) => {
     const question = actif
-      ? 'Mettre le site en maintenance ? Les étudiants verront une page « Site en maintenance » et ne pourront plus rien faire tant que tu ne l’auras pas remis en ligne. L’administration reste accessible.'
-      : 'Remettre le site en ligne pour tout le monde ?';
-    if (!confirm(question)) return;
+      ? 'Les étudiants verront une page « Site en maintenance » et ne pourront plus rien faire tant que tu ne l’auras pas remis en ligne. L’administration reste accessible.'
+      : 'Le site redevient utilisable pour tout le monde.';
+    if (!(await confirmer(actif ? 'Passer en maintenance ?' : 'Remettre le site en ligne ?', question, actif ? 'Passer en maintenance' : 'Remettre en ligne', actif))) return;
     try {
       await api('PUT', '/maintenance', { actif });
     } catch (e) {
-      alert(e.message);
+      notifier(e.message);
     }
     await afficherMaintenance(zone);
   };
@@ -957,7 +1069,6 @@ async function afficherMaintenance(zone) {
 }
 
 async function afficherApp(vue = vueCourante) {
-  vueCourante = vue;
   if (!moi) {
     try {
       moi = await (await api('GET', '/moi')).json();
@@ -965,6 +1076,10 @@ async function afficherApp(vue = vueCourante) {
       moi = null;
     }
   }
+  // Onglet inconnu, ou réservé aux super-admins : retour à la Vue d'ensemble.
+  if (!onglets().some(([id]) => id === vue)) vue = 'ensemble';
+  vueCourante = vue;
+  history.replaceState(null, '', `#${vue}`);
   afficherSession();
   const zone = el('div');
   const zoneMaintenance = el('div');
@@ -1029,9 +1144,7 @@ async function afficherParticipants(zone) {
       el('button', {}, 'Rechercher'),
     ),
     el('p', { class: 'aide' }, `${r.total} participant(s)`),
-    el(
-      'table',
-      {},
+    tableau(
       el('thead', {}, el('tr', {}, ['Pseudo', 'Filière', 'Inscrit le', 'Bilans', 'Dernier bilan', 'Défis validés', 'CO2 évité', 'État', ''].map((t, i) => el('th', { class: [3, 4, 5, 6].includes(i) ? 'nombre' : null }, t)))),
       el('tbody', {}, r.participants.map((p) =>
         el(
@@ -1066,11 +1179,14 @@ async function afficherFiche(id, zone) {
       await action();
       await afficherFiche(id, zone);
     } catch (e) {
-      alert(e.message);
+      notifier(e.message);
     }
   };
-  const basculer = (champ, valeur, confirmation) => () =>
-    (!confirmation || confirm(confirmation)) && agir(() => api('PATCH', `/participants/${id}`, { [champ]: valeur }));
+  // confirmation : [titre, texte, bouton] ; absente pour les actions qui annulent une sanction.
+  const basculer = (champ, valeur, confirmation) => async () => {
+    if (confirmation && !(await confirmer(...confirmation))) return;
+    agir(() => api('PATCH', `/participants/${id}`, { [champ]: valeur }));
+  };
 
   remplir(
     zone,
@@ -1088,20 +1204,27 @@ async function afficherFiche(id, zone) {
         { class: 'actions' },
         p.exclu
           ? el('button', { class: 'secondaire', onclick: basculer('exclu', false) }, 'Réintégrer dans les statistiques')
-          : el('button', { class: 'secondaire', onclick: basculer('exclu', true, 'Exclure ce compte du tableau de bord et du classement ? Ses données sont conservées.') }, 'Exclure des statistiques'),
+          : el('button', { class: 'secondaire', onclick: basculer('exclu', true, ['Exclure des statistiques ?', 'Ce compte ne compte plus dans le tableau de bord ni le classement. Ses données sont conservées et la décision est réversible.', 'Exclure']) }, 'Exclure des statistiques'),
         p.bloque
           ? el('button', { class: 'secondaire', onclick: basculer('bloque', false) }, 'Débloquer')
-          : el('button', { class: 'danger', onclick: basculer('bloque', true, 'Bloquer ce compte ? Il ne pourra plus se connecter ni rien faire.') }, 'Bloquer'),
+          : el('button', { class: 'danger', onclick: basculer('bloque', true, ['Bloquer ce compte ?', 'Il ne pourra plus se connecter ni rien faire. Réversible avec « Débloquer ».', 'Bloquer']) }, 'Bloquer'),
         el('button', {
           class: 'danger',
           onclick: async () => {
-            if (!confirm(`Supprimer définitivement ${p.pseudo} et toutes ses données ?`)) return;
-            const motif = prompt('Motif (facultatif, enregistré dans le journal) :');
+            // Une seule fenêtre : Annuler arrête tout (avant, annuler la saisie du motif supprimait quand même).
+            const r = await dialogue({
+              titre: `Supprimer ${p.pseudo} ?`,
+              texte: 'Le compte et toutes ses données (bilans, défis, suivis) sont effacés définitivement.',
+              champs: [{ nom: 'motif', libelle: 'Motif (facultatif, enregistré dans le journal)', maxlength: 200 }],
+              valider: 'Supprimer définitivement',
+              danger: true,
+            });
+            if (!r) return;
             try {
-              await api('DELETE', `/participants/${id}`, { motif: motif || undefined });
+              await api('DELETE', `/participants/${id}`, { motif: r.motif.trim() || undefined });
               await afficherParticipants(zone);
             } catch (e) {
-              alert(e.message);
+              notifier(e.message);
             }
           },
         }, 'Supprimer le compte'),
@@ -1111,7 +1234,7 @@ async function afficherFiche(id, zone) {
       'div',
       { class: 'carte' },
       el('h3', {}, `Bilans (${p.bilans.length})`),
-      el('table', {},
+      tableau(
         el('thead', {}, el('tr', {}, ['Date', 'Type', 'Réponses', 'Empreinte', ''].map((t) => el('th', {}, t)))),
         el('tbody', {}, p.bilans.map((b) => el('tr', {},
           el('td', {}, date(b.createdAt)), el('td', {}, b.type), el('td', {}, b.nbReponses),
@@ -1124,7 +1247,7 @@ async function afficherFiche(id, zone) {
       'div',
       { class: 'carte' },
       el('h3', {}, `Défis (${p.engagements.length})`),
-      el('table', {},
+      tableau(
         el('thead', {}, el('tr', {}, ['Défi', 'Semaine', 'Choisi le', 'Répondu le', 'Statut', 'CO2', ''].map((t) => el('th', {}, t)))),
         el('tbody', {}, p.engagements.map((e) => el('tr', {},
           el('td', {}, e.defi), el('td', {}, new Date(e.semaine).toLocaleDateString('fr-FR')), el('td', {}, date(e.createdAt)),
@@ -1133,10 +1256,17 @@ async function afficherFiche(id, zone) {
           el('td', {}, kg(e.co2EviteKgSemaine)),
           el('td', {}, el('button', {
             class: 'danger',
-            onclick: () => {
-              if (!confirm(`Annuler le défi « ${e.defi} » ? Il sera retiré des résultats.`)) return;
-              const motif = prompt('Motif (facultatif) :') ?? undefined;
-              agir(() => api('DELETE', `/engagements/${e.id}`, { motif: motif || undefined }));
+            onclick: async () => {
+              const r = await dialogue({
+                titre: `Annuler le défi « ${e.defi} » ?`,
+                texte: 'Il sera retiré des résultats (CO2 évité, classement).',
+                champs: [{ nom: 'motif', libelle: 'Motif (facultatif, enregistré dans le journal)', maxlength: 200 }],
+                valider: 'Annuler le défi',
+                annuler: 'Garder le défi',
+                danger: true,
+              });
+              if (!r) return;
+              agir(() => api('DELETE', `/engagements/${e.id}`, { motif: r.motif.trim() || undefined }));
             },
           }, 'Annuler')),
         ))),
@@ -1190,7 +1320,7 @@ async function afficherJournal(zone) {
     el('h2', {}, 'Journal des actions de l’équipe'),
     el('p', { class: 'aide' }, 'Les 200 dernières actions de l’équipe (modération, comptes admin, évènements, vêtements, corrections des compteurs), avec le prénom du compte. Les +1/-1 tapés au stand ne sont pas listés.'),
     actions.length
-      ? el('table', {},
+      ? tableau(
           el('thead', {}, el('tr', {}, ['Date', 'Par', 'Action', 'Cible', 'Détails'].map((t) => el('th', {}, t)))),
           el('tbody', {}, actions.map((a) => el('tr', {},
             el('td', {}, date(a.createdAt)), el('td', {}, a.auteur), el('td', {}, LIBELLES_ACTIONS[a.action] ?? a.action), el('td', {}, a.cible),

@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**164 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**165 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -277,6 +277,7 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE`, `VALIDATION_TROP_TOT` | 409 | Règle des défis non respectée (`VALIDATION_TROP_TOT` : « Tenu » avant `validableAt`) |
 | `NOM_DEJA_UTILISE`, `TYPE_UTILISE`, `MATIERE_UTILISEE` | 409 | Type/matière de vêtement : nom déjà pris, ou suppression refusée car déjà utilisé (désactiver plutôt) |
 | `PRENOM_DEJA_UTILISE`, `LIMITE_COMPTES_ATTEINTE`, `ACTION_SUR_SOI_MEME`, `DERNIER_SUPER_ADMIN` | 409 | Comptes admin : prénom déjà pris, `ADMIN_LIMITE_COMPTES` atteinte, auto-blocage/auto-suppression refusé, dernier super-admin actif |
+| `DATES_INCOHERENTES` | 400 | Évènement dont la fin est avant le début (création ou modification) |
 | `SUIVI_PAS_ENCORE_DISPONIBLE`, `SUIVI_DEJA_REMPLI` | 409 | Questionnaire trop tôt ou déjà rempli |
 | `TROP_DE_REQUETES` | 429 | Limite de débit atteinte |
 | `ADMIN_VERROUILLE` | 429 | Connexion admin verrouillée après trop d'échecs (15 minutes) |
@@ -546,6 +547,7 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
   s'amorce via `npm run db:seed` et `ADMIN_SUPER_PRENOM`/`ADMIN_SUPER_MOT_DE_PASSE` (voir
   section 5) : les comptes suivants se créent ensuite depuis cet onglet, pas depuis l'env.
 - **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Jour J* (nombre de personnes venues) ; *Vêtements* (catégories, quantités récupérées/données, bilan CO2 — voir ci-dessous) ; *Participants* (modération) ; *Journal* (actions de l'équipe, y compris la gestion des comptes admin) ; *Sécurité* (journal et alertes, OWASP A09) ; *Comptes admin* (super-admin seulement, voir ci-dessus). Même identité visuelle que le site public (`admin/style.css`, `admin/fonts/`).
+- **Utilisation au stand (téléphone)** : l'onglet ouvert reste dans l'adresse (`/admin/#vetements`), donc recharger la page ne fait pas changer d'onglet. Les tableaux larges défilent dans leur cadre. Dans *Vêtements*, chaque combinaison type et matière déjà saisie dans la journée a ses boutons −1 / +1 (récupérés et donnés), et « Corriger » modifie les deux totaux ensemble. La journée proposée par défaut est celle du jour en heure locale, recalculée à chaque affichage. Les confirmations et saisies passent par une fenêtre intégrée à la page (Échap ou « Annuler » n'exécutent rien), les erreurs par un message en haut de l'écran.
 - **Exports CSV** pour Excel ou LibreOffice en français : séparateur `;`, virgule décimale, BOM UTF-8, dates à l'heure de Paris. Les cellules commençant par `= + - @` sont neutralisées (**injection de formules**). Les participants n'y figurent que par leur identifiant aléatoire (ni pseudo, ni code) : ce sont des données pseudonymes, à ne pas publier telles quelles.
 
 | Export | Contenu |
@@ -661,7 +663,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-164 tests, répartis en 20 fichiers :
+165 tests, répartis en 20 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -684,7 +686,7 @@ npm test
 | `maintenance.test.ts` | Mode maintenance : coupé par défaut, activable par un admin simple, 503 sur l'API publique et participant (même sur une route inconnue), admin et `/health` toujours joignables, remise en ligne, journal (une ligne par bascule réelle), session admin exigée |
 | `journal-admin.test.ts` | Journal des actions de l'équipe : évènements, saisie directe des compteurs (avec l'ancienne valeur, sans les +1/−1), catalogue et quantités de vêtements, suppression refusée non journalisée, consultation via `/journal` |
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
-| `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, CRUD admin, 404, auth requise |
+| `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, fin avant le début refusée, CRUD admin, 404, auth requise |
 
 Les tests utilisent la base `greencampus_test`. Ils y appliquent les migrations puis vident ses tables, et **refusent de tourner sur une base dont le nom ne finit pas par `_test`**.
 

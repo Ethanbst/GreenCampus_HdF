@@ -168,3 +168,56 @@ form.filtres input, form.filtres select { width: auto; flex: 1 1 10rem; }
 .maintenance.en-ligne { margin: 0 0 .8rem; font-size: .85rem; color: var(--muted); }
 .maintenance.en-ligne button { padding: .3rem .8rem; font-size: .8rem; }
 .alerte.maintenance { margin-top: 0; }
+
+/* ---------- Ajouts du 13/11/2026 : mobile, fenêtres, notifications, compteurs ---------- */
+
+/* Tableaux larges : défilement horizontal dans leur cadre au lieu de faire déborder la page. */
+.defilement { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.defilement table { min-width: 34rem; }
+td small.source { display: block; color: var(--muted); font-size: .78rem; margin-top: .15rem; }
+
+/* Compteur −1 / valeur / +1 (saisie rapide des vêtements au stand). */
+.compteur { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.compteur span { min-width: 2.2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.compteur button { padding: .35rem .7rem; }
+
+/* Fenêtre de dialogue (remplace confirm/prompt du navigateur). */
+dialog.dialogue {
+  border: 1px solid var(--border); border-radius: var(--r-lg); padding: 1.3rem;
+  width: min(30rem, calc(100vw - 2rem)); background: var(--surface); color: var(--ink);
+}
+dialog.dialogue::backdrop { background: rgb(22 38 30 / .45); }
+dialog.dialogue h3 { margin-top: 0; }
+
+/* Messages en haut de l'écran (remplacent alert). */
+.notifications {
+  position: fixed; top: .8rem; left: 50%; transform: translateX(-50%); z-index: 10;
+  width: min(32rem, calc(100vw - 2rem)); display: flex; flex-direction: column; gap: .4rem;
+}
+.notifications .alerte {
+  margin: 0; display: flex; justify-content: space-between; align-items: center; gap: .8rem;
+  border: 1px solid currentColor; box-shadow: 0 6px 20px rgb(22 38 30 / .15);
+}
+.notifications .fermer { background: none; border: none; color: inherit; font-size: 1.3rem; line-height: 1; padding: 0 .2rem; }
+.notifications .fermer:hover:not(:disabled) { background: none; }
+
+@media (max-width: 600px) {
+  .carte { padding: 1rem; border-radius: var(--r-md); }
+  .barre { grid-template-columns: 6.5rem 1fr 3.5rem; font-size: .85rem; }
+  .gros-chiffre { font-size: 1.6rem; }
+  .defi { flex-direction: column; align-items: flex-start; gap: .5rem; }
+  /* Gros boutons au stand : plus faciles à toucher. */
+  .compteur button { padding: .55rem .9rem; }
+}
+
+/* Tableau des quantités du jour : compact, sans défilement. */
+table.quantites td { vertical-align: middle; }
+table.quantites strong { display: block; }
+button.lien { background: none; border: none; color: var(--ink); text-decoration: underline; padding: 0; font-weight: 600; font-size: .8rem; margin-top: .2rem; }
+button.lien:hover:not(:disabled) { background: none; color: var(--brand-strong); }
+@media (max-width: 600px) {
+  table.quantites { font-size: .85rem; }
+  table.quantites th, table.quantites td { padding: .5rem .2rem; }
+  table.quantites .compteur { gap: .25rem; }
+  table.quantites .compteur button { padding: .5rem .6rem; }
+}
