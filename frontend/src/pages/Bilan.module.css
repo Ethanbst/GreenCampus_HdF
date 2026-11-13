@@ -29,6 +29,8 @@
   font-family: var(--font-mono);
   font-size: 0.78rem;
   text-align: right;
+  /* « 1 997 kg » sur une seule ligne, même sur un petit écran. */
+  white-space: nowrap;
 }
 
 .erreur {
@@ -113,6 +115,8 @@
 
 @media (max-width: 480px) {
   .ligneCategorie {
-    grid-template-columns: 6rem 1fr 3.5rem;
+    /* Dernière colonne de largeur fixe (assez pour « 10 000 kg ») : les barres restent alignées d'une ligne à l'autre. */
+    grid-template-columns: 5.5rem 1fr 4.6rem;
+    gap: var(--sp-2);
   }
 }

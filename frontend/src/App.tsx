@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { ErreurInattendue } from './components/ErreurInattendue'
 import { Layout } from './components/Layout'
 import { Maintenance } from './components/Maintenance'
 import { ProtectedRoute } from './components/ProtectedRoute'
@@ -16,28 +17,30 @@ import { TableauDeBord } from './pages/TableauDeBord'
 
 function App() {
   return (
-    <Maintenance>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/connexion" element={<Connexion />} />
-            <Route element={<Layout />}>
-              <Route path="/" element={<Accueil />} />
-              <Route path="/tableau-de-bord" element={<TableauDeBord />} />
-              <Route path="/confidentialite" element={<ProtectionDonnees />} />
-              <Route path="/equipe" element={<Equipe />} />
-              <Route path="/ia-responsable" element={<IaResponsable />} />
-              <Route element={<ProtectedRoute />}>
-                <Route path="/bilan" element={<Bilan />} />
-                <Route path="/defis" element={<Defis />} />
-                <Route path="/suivi" element={<Suivi />} />
-                <Route path="/mon-compte" element={<MonCompte />} />
+    <ErreurInattendue>
+      <Maintenance>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/connexion" element={<Connexion />} />
+              <Route element={<Layout />}>
+                <Route path="/" element={<Accueil />} />
+                <Route path="/tableau-de-bord" element={<TableauDeBord />} />
+                <Route path="/confidentialite" element={<ProtectionDonnees />} />
+                <Route path="/equipe" element={<Equipe />} />
+                <Route path="/ia-responsable" element={<IaResponsable />} />
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/bilan" element={<Bilan />} />
+                  <Route path="/defis" element={<Defis />} />
+                  <Route path="/suivi" element={<Suivi />} />
+                  <Route path="/mon-compte" element={<MonCompte />} />
+                </Route>
               </Route>
-            </Route>
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-    </Maintenance>
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </Maintenance>
+    </ErreurInattendue>
   )
 }
 

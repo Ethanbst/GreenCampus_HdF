@@ -1,5 +1,7 @@
 .badge {
   display: inline-flex;
+  /* Dans une carte (flex en colonne), un badge garde la largeur de son texte au lieu de s'étirer. */
+  align-self: flex-start;
   align-items: center;
   gap: 0.35rem;
   font-size: 0.78rem;
