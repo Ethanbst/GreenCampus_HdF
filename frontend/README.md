@@ -25,7 +25,7 @@ src/
 ├── lib/           client API (api.ts), contexte d'authentification (AuthContext.tsx), annees.ts,
 │                  push.ts (abonnement Web Push), maintenance.ts
 ├── pages/         un écran par fichier : Accueil, Connexion, Bilan, Defis, Suivi, TableauDeBord,
-│                  IaResponsable, MonCompte, ProtectionDonnees, Equipe, Sources
+│                  IaResponsable, MonCompte, ProtectionDonnees, Equipe, Sources, Installer
 ├── styles/        tokens.css (identité : couleurs, typo, rayons) + base.css (reset)
 ├── App.tsx        routage (React Router)
 └── main.tsx       point d'entrée, imports des polices auto-hébergées
@@ -51,6 +51,7 @@ pseudo dans l'en-tête. `/confidentialite` (public) est la page de protection de
 accessible depuis le pied de page et depuis la case de consentement de l'inscription.
 `/equipe` (public) liste les développeurs et les autres membres du groupe (prénom seul +
 initiale du nom), accessible depuis le pied de page.
+`/installer` (public) : comment installer l'application sur iPhone (Safari, iOS 16.4+, obligatoire pour les rappels) ou Android (bouton d'installation direct quand le navigateur le propose, astuce Xiaomi), avec l'onglet du téléphone détecté ouvert d'office ; lien depuis la carte « Rappels » de la page Suivi.
 `/ia-responsable` (public) : quiz anonyme puis guide sourcé (`GET /api/guide-ia`, `/api/quiz`).
 `/sources` (public, lien en pied de page) : d'où viennent les chiffres (ADEME / Nos Gestes Climat, Ecobalyse) et leurs limites ; le bilan, les défis et le tableau de bord y renvoient par une courte mention (`components/MentionSource`). Le tableau de bord affiche aussi la collecte de vêtements (`GET /api/vetements/collecte`) dès qu'une quantité est saisie.
 

@@ -214,8 +214,57 @@ export async function annulerEngagement(prisma: PrismaClient, auteur: string, id
   });
 }
 
-export async function journal(prisma: PrismaClient) {
-  const actions = await prisma.actionAdmin.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
+// Actions dont la cible est le pseudo d'un participant : masqué dans l'export CSV (jamais de pseudo
+// dans un export, voir CLAUDE.md), visible seulement à l'écran pour l'équipe.
+export const ACTIONS_SUR_PARTICIPANT = new Set([
+  'EXCLURE_DES_STATISTIQUES',
+  'REINTEGRER_DANS_LES_STATISTIQUES',
+  'BLOQUER',
+  'DEBLOQUER',
+  'SUPPRIMER_PARTICIPANT',
+  'ANNULER_DEFI',
+]);
+
+export type FiltresJournal = { auteur?: string; action?: string; du?: string; au?: string };
+
+// du/au : journées (AAAA-MM-JJ) en heure de Paris, bornes incluses.
+function filtreJournal(f: FiltresJournal): Prisma.ActionAdminWhereInput {
+  const createdAt: Prisma.DateTimeFilter = {};
+  if (f.du) createdAt.gte = debutJourneeParis(f.du);
+  if (f.au) createdAt.lt = debutJourneeParis(f.au, 1);
+  return {
+    ...(f.auteur ? { auteur: f.auteur } : {}),
+    ...(f.action ? { action: f.action } : {}),
+    ...(f.du || f.au ? { createdAt } : {}),
+  };
+}
+
+// Minuit à Paris pour la journée donnée (+ décalage en jours), heure d'été comprise.
+function debutJourneeParis(jour: string, decalageJours = 0) {
+  const [a, m, j] = jour.split('-').map(Number);
+  const midiUtc = new Date(Date.UTC(a, m - 1, j + decalageJours, 12));
+  const heureParis = Number(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' })
+      .formatToParts(midiUtc)
+      .find((p) => p.type === 'hour')!.value,
+  );
+  return new Date(midiUtc.getTime() - heureParis * 3_600_000);
+}
+
+export async function filtresDisponibles(prisma: PrismaClient) {
+  const [auteurs, actions] = await Promise.all([
+    prisma.actionAdmin.findMany({ distinct: ['auteur'], select: { auteur: true }, orderBy: { auteur: 'asc' } }),
+    prisma.actionAdmin.findMany({ distinct: ['action'], select: { action: true }, orderBy: { action: 'asc' } }),
+  ]);
+  return { auteurs: auteurs.map((a) => a.auteur), actions: actions.map((a) => a.action) };
+}
+
+export async function journalComplet(prisma: PrismaClient, filtres: FiltresJournal = {}) {
+  return prisma.actionAdmin.findMany({ where: filtreJournal(filtres), orderBy: { createdAt: 'asc' } });
+}
+
+export async function journal(prisma: PrismaClient, filtres: FiltresJournal = {}) {
+  const actions = await prisma.actionAdmin.findMany({ where: filtreJournal(filtres), orderBy: { createdAt: 'desc' }, take: 200 });
   return actions.map((a) => ({
     auteur: a.auteur,
     action: a.action,

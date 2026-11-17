@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**165 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**190 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -209,23 +209,24 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | GET | `/api/evenements` | Évènements publiés, triés par date de début (dates du/des évènements campus) |
 | **Administration** (si `ADMIN_ENABLED=true`) | | |
 | POST | `/api/admin/session` | `{ motDePasse, nom }` (prénom = identifiant du compte) → jeton admin (12 h). Compte inconnu/bloqué/mauvais mot de passe → même erreur générique. 5 essais par minute et par IP, verrou de 15 min après 20 échecs sur un même prénom |
-| GET (admin) | `/api/admin/moi` | Prénom et rôle (`ADMIN`/`SUPER_ADMIN`) du compte connecté |
+| GET (admin, bénévole) | `/api/admin/moi` | Prénom et rôle (`ADMIN`/`SUPER_ADMIN`/`BENEVOLE`) du compte connecté |
 | GET / PUT (admin) | `/api/admin/maintenance` | État du mode maintenance / l'activer ou le couper (`{ actif }`, tout compte admin, journalisé) |
 | GET (super-admin) | `/api/admin/comptes-admin` | Liste des comptes admin |
-| POST (super-admin) | `/api/admin/comptes-admin` | `{ prenom, role? }` → crée un compte, mot de passe généré renvoyé **une seule fois**. Refusé (409) au-delà de `ADMIN_LIMITE_COMPTES` ou si le prénom existe déjà |
+| POST (super-admin) | `/api/admin/comptes-admin` | `{ prenom, role? }` → crée un compte, mot de passe généré renvoyé **une seule fois**. Refusé (409) au-delà de `ADMIN_LIMITE_COMPTES` (admins) ou `ADMIN_LIMITE_BENEVOLES` (bénévoles), ou si le prénom existe déjà |
 | PATCH (super-admin) | `/api/admin/comptes-admin/:id` | `{ bloque }` : bloquer/débloquer un compte (sauf soi-même, et sauf le dernier super-admin actif) |
 | POST (super-admin) | `/api/admin/comptes-admin/:id/reinitialiser-mot-de-passe` | Nouveau mot de passe généré, renvoyé une seule fois |
 | DELETE (super-admin) | `/api/admin/comptes-admin/:id` | Supprime définitivement un compte (sauf soi-même, et sauf le dernier super-admin actif) |
-| GET (admin) | `/api/admin/stats` | Activité jour par jour, statistiques par défi, répartition des réponses au suivi |
+| GET (admin) | `/api/admin/stats` | Activité jour par jour, statistiques par défi, répartition des réponses au suivi, rappels (abonnés, relances envoyées par étape) et résumé de l'évènement (personnes venues, vêtements, CO2 évité) |
 | PATCH (admin) | `/api/admin/defis/:id` | `{ actif }` : retirer ou remettre un défi dans le catalogue |
 | GET (admin) | `/api/admin/participants` | Liste filtrable (`recherche`, `filtre=tous\|suspects\|exclus\|bloques`, `tri=recents\|alertes\|co2\|bilans`, `page`) avec activité et alertes |
 | GET (admin) | `/api/admin/participants/:id` | Fiche : bilans, défis (avec dates de choix et de validation), suivis, alertes |
 | PATCH (admin) | `/api/admin/participants/:id` | `{ exclu?, bloque? }` : exclure des statistiques, bloquer (ou annuler) |
 | DELETE (admin) | `/api/admin/participants/:id` | Supprimer le compte et ses données, `{ motif? }` |
 | DELETE (admin) | `/api/admin/engagements/:id` | Annuler un défi (validation frauduleuse), `{ motif? }` |
-| GET (admin) | `/api/admin/journal` | 200 dernières actions de l'équipe (qui, quoi, quand, motif) |
+| GET (admin) | `/api/admin/journal` | 200 dernières actions de l'équipe (qui, quoi, quand, motif). Filtres : `?auteur=&action=&du=AAAA-MM-JJ&au=AAAA-MM-JJ` (journées en heure de Paris) |
+| GET (admin) | `/api/admin/journal/filtres` | Auteurs et actions présents dans le journal (listes des filtres) |
 | GET (admin) | `/api/admin/securite` | Journal de sécurité (OWASP A09) : alertes actives, compteurs des dernières 24 h, événements paginés (`type?`, `page`, `parPage`) |
-| GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `engagements`, `suivis`, `participants`, `quiz`, `stand`, `vetements`, `securite` |
+| GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `engagements`, `suivis`, `participants`, `quiz`, `stand`, `vetements`, `securite`, `journal` (tout le journal ; le pseudo d'un participant visé par une modération y est remplacé par `participant`) |
 | GET (admin) | `/api/admin/evenements` | Tous les évènements de la page d'accueil, brouillons compris |
 | POST (admin) | `/api/admin/evenements` | Créer un évènement (`BROUILLON` par défaut) : `{ titre, description?, lieu?, dateDebut, dateFin?, statut? }` |
 | PATCH (admin) | `/api/admin/evenements/:id` | Modifier un évènement, y compris `statut` (publier/dépublier) |
@@ -276,7 +277,7 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `EVENEMENT_INCONNU`, `TYPE_INCONNU`, `MATIERE_INCONNUE`, `COMPTE_ADMIN_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE`, `VALIDATION_TROP_TOT` | 409 | Règle des défis non respectée (`VALIDATION_TROP_TOT` : « Tenu » avant `validableAt`) |
 | `NOM_DEJA_UTILISE`, `TYPE_UTILISE`, `MATIERE_UTILISEE` | 409 | Type/matière de vêtement : nom déjà pris, ou suppression refusée car déjà utilisé (désactiver plutôt) |
-| `PRENOM_DEJA_UTILISE`, `LIMITE_COMPTES_ATTEINTE`, `ACTION_SUR_SOI_MEME`, `DERNIER_SUPER_ADMIN` | 409 | Comptes admin : prénom déjà pris, `ADMIN_LIMITE_COMPTES` atteinte, auto-blocage/auto-suppression refusé, dernier super-admin actif |
+| `PRENOM_DEJA_UTILISE`, `LIMITE_COMPTES_ATTEINTE`, `ACTION_SUR_SOI_MEME`, `DERNIER_SUPER_ADMIN` | 409 | Comptes admin : prénom déjà pris, `ADMIN_LIMITE_COMPTES` ou `ADMIN_LIMITE_BENEVOLES` atteinte, auto-blocage/auto-suppression refusé, dernier super-admin actif |
 | `DATES_INCOHERENTES` | 400 | Évènement dont la fin est avant le début (création ou modification) |
 | `SUIVI_PAS_ENCORE_DISPONIBLE`, `SUIVI_DEJA_REMPLI` | 409 | Questionnaire trop tôt ou déjà rempli |
 | `TROP_DE_REQUETES` | 429 | Limite de débit atteinte |
@@ -380,7 +381,8 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 | `VAPID_SUJET` | `mailto:` d'un contact du groupe | Exigé par le protocole Web Push |
 | `DEMO_ENABLED` | ne pas définir (désactivé par défaut) | Routes de test `/api/dev/*` (jamais actives en production) |
 | `ADMIN_ENABLED` | `true` pour activer | Active `/admin/` et `/api/admin/*`. Les comptes eux-mêmes vivent en base (`CompteAdmin`), pas dans l'env |
-| `ADMIN_LIMITE_COMPTES` | `3` | Nombre maximum de comptes admin simultanés |
+| `ADMIN_LIMITE_COMPTES` | `3` | Nombre maximum de comptes admin simultanés (`ADMIN` + `SUPER_ADMIN`) |
+| `ADMIN_LIMITE_BENEVOLES` | `5` | Nombre maximum de comptes bénévoles (saisie au stand), comptés à part |
 | `ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN` | `5` | Tentatives de connexion admin autorisées par minute et par IP |
 | `ADMIN_SUPER_PRENOM` / `ADMIN_SUPER_MOT_DE_PASSE` | à retirer après le premier `db:seed` | Amorce le tout premier compte (`SUPER_ADMIN`), lu une seule fois si la table `CompteAdmin` est vide |
 | `ADMIN_SESSION_TTL` | `12h` | Durée d'une session d'administration |
@@ -529,12 +531,20 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
   super-admin peut créer un compte (prénom + rôle, mot de passe généré affiché **une seule
   fois**), le bloquer/débloquer, réinitialiser son mot de passe (nouveau mot de passe affiché
   une seule fois) ou le supprimer définitivement. Nombre de comptes limité par
-  `ADMIN_LIMITE_COMPTES` (défaut 3). Garde-fous : un super-admin ne peut ni se bloquer ni se
+  `ADMIN_LIMITE_COMPTES` (défaut 3) pour les admins et `ADMIN_LIMITE_BENEVOLES` (défaut 5) pour les
+  bénévoles, deux limites séparées. Garde-fous : un super-admin ne peut ni se bloquer ni se
   supprimer lui-même, et il est impossible de bloquer/supprimer le dernier super-admin actif
   (sinon plus personne ne pourrait gérer les comptes). Le tout premier compte (super-admin)
   s'amorce via `npm run db:seed` et `ADMIN_SUPER_PRENOM`/`ADMIN_SUPER_MOT_DE_PASSE` (voir
   section 5) : les comptes suivants se créent ensuite depuis cet onglet, pas depuis l'env.
-- **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Jour J* (nombre de personnes venues) ; *Vêtements* (catégories, quantités récupérées/données, bilan CO2 — voir ci-dessous) ; *Participants* (modération) ; *Journal* (actions de l'équipe, y compris la gestion des comptes admin) ; *Sécurité* (journal et alertes, OWASP A09) ; *Comptes admin* (super-admin seulement, voir ci-dessus). Même identité visuelle que le site public (`admin/style.css`, `admin/fonts/`).
+- **Rôle bénévole** (`BENEVOLE`, depuis le 17/11/2026) : pour les personnes qui saisissent au
+  stand. Elles ne voient que les onglets *Jour J* et *Vêtements* (saisie des quantités ; catalogue
+  des types et matières en lecture seule). Côté serveur, une **liste blanche** (`ROUTES_BENEVOLE`
+  dans `modules/admin/routes.ts`) n'ouvre que ces routes : toute autre route d'administration,
+  y compris une route ajoutée plus tard, renvoie 403 et est notée au journal de sécurité
+  (`ADMIN_ACCES_BENEVOLE_REFUSE`, alerte au-delà de 5 par heure). Leurs corrections de compteurs
+  figurent au journal avec leur prénom, comme pour les admins.
+- **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, résumé de l'évènement — personnes venues, vêtements récupérés et donnés, CO2 évité —, rappels — participants abonnés, relances envoyées et questionnaires remplis par étape —, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Jour J* (nombre de personnes venues) ; *Vêtements* (catégories, quantités récupérées/données, bilan CO2 — voir ci-dessous) ; *Participants* (modération) ; *Journal* (actions de l'équipe, y compris la gestion des comptes admin, filtrables par membre, action et période, export CSV) ; *Sécurité* (journal et alertes, OWASP A09) ; *Comptes admin* (super-admin seulement, voir ci-dessus). Même identité visuelle que le site public (`admin/style.css`, `admin/fonts/`).
 - **Utilisation au stand (téléphone)** : l'onglet ouvert reste dans l'adresse (`/admin/#vetements`), donc recharger la page ne fait pas changer d'onglet. Les tableaux larges défilent dans leur cadre. Dans *Vêtements*, chaque combinaison type et matière déjà saisie dans la journée a ses boutons −1 / +1 (récupérés et donnés), et « Corriger » modifie les deux totaux ensemble. La journée proposée par défaut est celle du jour en heure locale, recalculée à chaque affichage. Les confirmations et saisies passent par une fenêtre intégrée à la page (Échap ou « Annuler » n'exécutent rien), les erreurs par un message en haut de l'écran.
 - **Exports CSV** pour Excel ou LibreOffice en français : séparateur `;`, virgule décimale, BOM UTF-8, dates à l'heure de Paris. Les cellules commençant par `= + - @` sont neutralisées (**injection de formules**). Les participants n'y figurent que par leur identifiant aléatoire (ni pseudo, ni code) : ce sont des données pseudonymes, à ne pas publier telles quelles.
 
@@ -651,7 +661,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-165 tests, répartis en 20 fichiers :
+190 tests, répartis en 21 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -672,6 +682,7 @@ npm test
 | `suppression.test.ts` | Script de fin de projet : nom de la base lu dans `DATABASE_URL`, mot de passe jamais affiché, rien de supprimé sans `--confirmer` |
 | `rotation-jwt.test.ts` | Changement de `JWT_SECRET` : anciennes sessions participant et admin refusées, reconnexion par code de récupération avec les données intactes |
 | `maintenance.test.ts` | Mode maintenance : coupé par défaut, activable par un admin simple, 503 sur l'API publique et participant (même sur une route inconnue), admin et `/health` toujours joignables, remise en ligne, journal (une ligne par bascule réelle), session admin exigée |
+| `benevoles-stats.test.ts` | Rôle bénévole (routes ouvertes, refus en 403 journalisés avant même la validation du corps, liste blanche cohérente avec les routes), limite séparée des bénévoles, statistiques des rappels et de l'évènement, filtres du journal (membre, action, période), export CSV du journal sans pseudo |
 | `journal-admin.test.ts` | Journal des actions de l'équipe : évènements, saisie directe des compteurs (avec l'ancienne valeur, sans les +1/−1), catalogue et quantités de vêtements, suppression refusée non journalisée, consultation via `/journal` |
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
 | `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, fin avant le début refusée, CRUD admin, 404, auth requise |

@@ -16,6 +16,9 @@ const EXPORTS = [
 
 let jeton = lire();
 
+const LIBELLES_ROLES = { SUPER_ADMIN: 'Super-admin', ADMIN: 'Admin', BENEVOLE: 'Bénévole' };
+const libelleRole = (role) => LIBELLES_ROLES[role] ?? role;
+
 function lire() {
   try {
     return sessionStorage.getItem(CLE_JETON);
@@ -137,7 +140,7 @@ function afficherSession() {
     document.getElementById('session'),
     jeton
       ? [
-          moi ? el('span', { class: 'aide' }, `${moi.prenom} (${moi.role === 'SUPER_ADMIN' ? 'super-admin' : 'admin'})`) : null,
+          moi ? el('span', { class: 'aide' }, `${moi.prenom} (${libelleRole(moi.role).toLowerCase()})`) : null,
           el('button', { onclick: () => { memoriser(null); moi = null; afficherConnexion(); } }, 'Se déconnecter'),
         ]
       : null,
@@ -226,6 +229,9 @@ async function afficherTableau(zone) {
       ].map(([v, t]) => el('div', { class: 'carte' }, el('div', { class: 'gros-chiffre' }, v), el('small', {}, t))),
     ),
 
+    carteEvenement(s.evenement),
+    carteRappels(s.rappels),
+
     el(
       'div',
       { class: 'carte' },
@@ -307,6 +313,48 @@ async function afficherTableau(zone) {
         }),
       ),
     ),
+  );
+}
+
+const chiffres = (liste) =>
+  el('div', { class: 'chiffres' }, liste.map(([v, t]) => el('div', { class: 'carte' }, el('div', { class: 'gros-chiffre' }, v), el('small', {}, t))));
+
+function carteEvenement(e) {
+  return el(
+    'div',
+    { class: 'carte' },
+    el('h3', {}, 'Évènement (stand)'),
+    el('p', { class: 'aide' }, e.joursDeStand
+      ? `Cumul des ${e.joursDeStand} journée(s) où des personnes venues ont été comptées (onglets Jour J et Vêtements).`
+      : 'Rien n’a encore été saisi dans les onglets Jour J et Vêtements.'),
+    e.donneesVetementsIncompletes
+      ? el('div', { class: 'alerte attention' }, 'Certains vêtements saisis n’ont pas de poids ou de facteur d’émission : le CO2 évité est sous-estimé.')
+      : null,
+    chiffres([
+      [e.personnesVenues, 'personnes venues'],
+      [e.vetementsRecuperes, 'vêtements récupérés'],
+      [e.vetementsDonnes, 'vêtements donnés'],
+      [kg(e.poidsVetementsKg), 'de vêtements'],
+      [kg(e.co2EviteVetementsKg), 'CO2 évité (vêtements)'],
+    ]),
+  );
+}
+
+function carteRappels(r) {
+  return el(
+    'div',
+    { class: 'carte' },
+    el('h3', {}, 'Rappels (notifications)'),
+    el('p', { class: 'aide' }, `${r.participantsAbonnes} participant(s) ont activé les rappels, sur ${r.abonnements} appareil(s). Une relance part 7 puis 14 jours après le premier bilan, une seule fois par étape.`),
+    tableau(
+      el('thead', {}, el('tr', {}, ['Étape', 'Relances envoyées', 'Questionnaires remplis'].map((t, i) => el('th', { class: i ? 'nombre' : null }, t)))),
+      el('tbody', {}, r.etapes.map((e) => el('tr', {},
+        el('td', {}, e.etape === 'J7' ? 'J+7' : 'J+14'),
+        el('td', { class: 'nombre' }, e.relancesEnvoyees),
+        el('td', { class: 'nombre' }, e.questionnairesRemplis),
+      ))),
+    ),
+    el('p', { class: 'aide' }, 'Les questionnaires remplis comptent aussi les personnes revenues sans rappel : la comparaison avec les relances donne un ordre d’idée, pas une mesure exacte.'),
   );
 }
 
@@ -624,6 +672,16 @@ async function afficherVetements(zone) {
     formulaireSaisieQuantite(jour, types.filter((t) => t.actif), matieres.filter((m) => m.actif), agir),
     el('div', { class: 'carte' }, tableQuantitesJour(jour, quantites, agir)),
 
+    // Catalogue (types, matières, poids, facteurs) : modifiable par les admins seulement.
+    estBenevole() ? null : catalogueVetements(types, matieres, zone, agir, supprimer),
+  );
+  // Le formulaire de modification est en haut de sa section : on l'amène à l'écran (utile sur téléphone).
+  if (typeEnEdition) document.getElementById('form-type')?.scrollIntoView({ block: 'center' });
+  if (matiereEnEdition) document.getElementById('form-matiere')?.scrollIntoView({ block: 'center' });
+}
+
+function catalogueVetements(types, matieres, zone, agir, supprimer) {
+  return [
     el('h3', {}, 'Types de vêtements'),
     formulaireType(typeEnEdition ? types.find((t) => t.id === typeEnEdition) : null, agir),
     el('div', { class: 'carte' }, tableCategories(
@@ -648,10 +706,7 @@ async function afficherVetements(zone) {
       supprimer('matieres'),
       (m, actif) => api('PATCH', `/vetements/matieres/${m.id}`, { actif }),
     )),
-  );
-  // Le formulaire de modification est en haut de sa section : on l'amène à l'écran (utile sur téléphone).
-  if (typeEnEdition) document.getElementById('form-type')?.scrollIntoView({ block: 'center' });
-  if (matiereEnEdition) document.getElementById('form-matiere')?.scrollIntoView({ block: 'center' });
+  ];
 }
 
 // ---------- Évènements (page d'accueil publique) ----------
@@ -792,6 +847,7 @@ const LIBELLES_EVENEMENTS = {
   ADMIN_VERROUILLE: 'Connexion admin verrouillée',
   ADMIN_ACCES_REFUSE: 'Accès admin refusé',
   ADMIN_ACCES_SUPER_REFUSE: 'Accès à la gestion des comptes refusé (pas super-admin)',
+  ADMIN_ACCES_BENEVOLE_REFUSE: 'Accès refusé à un compte bénévole',
   ADMIN_COMPTE_BLOQUE_TENTATIVE: 'Tentative d’un compte admin bloqué',
   CODE_INVALIDE: 'Code de récupération invalide',
   TROP_DE_REQUETES: 'Limite de débit atteinte',
@@ -913,14 +969,18 @@ async function afficherComptesAdmin(zone) {
     el('label', {}, 'Prénom'),
     el('input', { name: 'prenom', required: true, minlength: 2, maxlength: 40 }),
     el('label', {}, 'Rôle'),
-    el('select', { name: 'role' }, el('option', { value: 'ADMIN', selected: true }, 'Admin'), el('option', { value: 'SUPER_ADMIN' }, 'Super-admin')),
+    el('select', { name: 'role' },
+      el('option', { value: 'ADMIN', selected: true }, 'Admin'),
+      el('option', { value: 'SUPER_ADMIN' }, 'Super-admin'),
+      el('option', { value: 'BENEVOLE' }, 'Bénévole (Jour J et vêtements seulement)')),
+    el('p', { class: 'aide' }, 'Un bénévole saisit les personnes venues et les vêtements au stand, rien d’autre : pas de statistiques, de participants, de journal ni de catalogue. Les comptes bénévoles ont leur propre limite, séparée de celle des admins.'),
     el('div', { class: 'actions' }, el('button', {}, 'Créer')),
   );
 
   remplir(
     zone,
     el('h2', {}, 'Comptes admin'),
-    el('p', { class: 'aide' }, `${comptes.length} compte(s). Un compte bloqué perd l’accès immédiatement, même avec une session déjà ouverte.`),
+    el('p', { class: 'aide' }, `${comptes.filter((c) => c.role !== 'BENEVOLE').length} compte(s) admin et ${comptes.filter((c) => c.role === 'BENEVOLE').length} bénévole(s). Un compte bloqué perd l’accès immédiatement, même avec une session déjà ouverte.`),
     bandeauMotDePasse(zone),
     form,
     el(
@@ -937,7 +997,7 @@ async function afficherComptesAdmin(zone) {
               'tr',
               {},
               el('td', {}, c.prenom),
-              el('td', {}, c.role === 'SUPER_ADMIN' ? 'Super-admin' : 'Admin'),
+              el('td', {}, libelleRole(c.role)),
               el(
                 'td',
                 {},
@@ -1026,7 +1086,16 @@ let vueCourante = location.hash.slice(1) || 'ensemble';
 // Identité du compte connecté ({ prenom, role }), chargée une fois après connexion : conditionne
 // l'affichage de l'onglet « Comptes admin », réservé aux super-admins.
 let moi = null;
-const onglets = () => (moi?.role === 'SUPER_ADMIN' ? [...VUES_BASE, ['comptes-admin', 'Comptes admin']] : VUES_BASE);
+// Un bénévole ne voit que la saisie du stand (le serveur refuse de toute façon le reste).
+const VUES_BENEVOLE = [
+  ['stand', 'Jour J'],
+  ['vetements', 'Vêtements'],
+];
+const estBenevole = () => moi?.role === 'BENEVOLE';
+const onglets = () => {
+  if (estBenevole()) return VUES_BENEVOLE;
+  return moi?.role === 'SUPER_ADMIN' ? [...VUES_BASE, ['comptes-admin', 'Comptes admin']] : VUES_BASE;
+};
 const date = (d) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
 // ---------- Mode maintenance (visible depuis tous les onglets) ----------
@@ -1076,8 +1145,8 @@ async function afficherApp(vue = vueCourante) {
       moi = null;
     }
   }
-  // Onglet inconnu, ou réservé aux super-admins : retour à la Vue d'ensemble.
-  if (!onglets().some(([id]) => id === vue)) vue = 'ensemble';
+  // Onglet inconnu, ou fermé à ce rôle : retour au premier onglet autorisé.
+  if (!onglets().some(([id]) => id === vue)) vue = onglets()[0][0];
   vueCourante = vue;
   history.replaceState(null, '', `#${vue}`);
   afficherSession();
@@ -1089,7 +1158,8 @@ async function afficherApp(vue = vueCourante) {
     el('nav', { id: 'onglets' }, onglets().map(([id, titre]) => el('button', { class: id === vue ? 'actif' : null, onclick: () => afficherApp(id) }, titre))),
     zone,
   );
-  void afficherMaintenance(zoneMaintenance);
+  // Le mode maintenance ne concerne pas les bénévoles (route fermée à leur rôle).
+  if (!estBenevole()) void afficherMaintenance(zoneMaintenance);
   try {
     await {
       ensemble: afficherTableau,
@@ -1313,12 +1383,40 @@ function detailsLisibles(details) {
     .join(' · ');
 }
 
+const filtresJournal = { auteur: '', action: '', du: '', au: '' };
+
 async function afficherJournal(zone) {
-  const actions = await (await api('GET', '/journal')).json();
+  const params = new URLSearchParams(Object.entries(filtresJournal).filter(([, v]) => v));
+  const [actions, disponibles] = await Promise.all([
+    api('GET', `/journal${params.size ? `?${params}` : ''}`).then((r) => r.json()),
+    api('GET', '/journal/filtres').then((r) => r.json()),
+  ]);
+  const changer = (nom) => (ev) => { filtresJournal[nom] = ev.target.value; afficherJournal(zone); };
+  const exporter = el('button', { class: 'secondaire', type: 'button' }, 'Exporter tout le journal (CSV)');
+  exporter.addEventListener('click', () => telecharger('journal', exporter));
+  const filtreActif = Object.values(filtresJournal).some(Boolean);
+
   remplir(
     zone,
     el('h2', {}, 'Journal des actions de l’équipe'),
-    el('p', { class: 'aide' }, 'Les 200 dernières actions de l’équipe (modération, comptes admin, évènements, vêtements, corrections des compteurs), avec le prénom du compte. Les +1/-1 tapés au stand ne sont pas listés.'),
+    el('p', { class: 'aide' }, 'Les 200 dernières actions correspondant aux filtres (modération, comptes admin, évènements, vêtements, corrections des compteurs), avec le prénom du compte. Les +1/-1 tapés au stand ne sont pas listés. L’export contient tout le journal ; le pseudo des participants y est remplacé par « participant ».'),
+    el(
+      'div',
+      { class: 'carte filtres' },
+      el('select', { 'aria-label': 'Filtrer par membre', onchange: changer('auteur') },
+        el('option', { value: '' }, 'Tous les membres'),
+        disponibles.auteurs.map((a) => el('option', { value: a, selected: filtresJournal.auteur === a }, a))),
+      el('select', { 'aria-label': 'Filtrer par action', onchange: changer('action') },
+        el('option', { value: '' }, 'Toutes les actions'),
+        disponibles.actions.map((a) => el('option', { value: a, selected: filtresJournal.action === a }, LIBELLES_ACTIONS[a] ?? a))),
+      el('label', {}, 'Du ', el('input', { type: 'date', value: filtresJournal.du, max: filtresJournal.au || undefined, onchange: changer('du') })),
+      el('label', {}, 'Au ', el('input', { type: 'date', value: filtresJournal.au, min: filtresJournal.du || undefined, onchange: changer('au') })),
+      filtreActif
+        ? el('button', { class: 'secondaire', type: 'button', onclick: () => { Object.keys(filtresJournal).forEach((k) => { filtresJournal[k] = ''; }); afficherJournal(zone); } }, 'Effacer les filtres')
+        : null,
+      exporter,
+    ),
+    el('p', { class: 'aide' }, `${actions.length}${actions.length === 200 ? ' (maximum affiché)' : ''} action(s)`),
     actions.length
       ? tableau(
           el('thead', {}, el('tr', {}, ['Date', 'Par', 'Action', 'Cible', 'Détails'].map((t) => el('th', {}, t)))),
@@ -1326,7 +1424,7 @@ async function afficherJournal(zone) {
             el('td', {}, date(a.createdAt)), el('td', {}, a.auteur), el('td', {}, LIBELLES_ACTIONS[a.action] ?? a.action), el('td', {}, a.cible),
             el('td', {}, a.details ? detailsLisibles(a.details) : ''),
           ))))
-      : el('p', { class: 'aide' }, 'Aucune action pour le moment.'),
+      : el('p', { class: 'aide' }, filtreActif ? 'Aucune action ne correspond à ces filtres.' : 'Aucune action pour le moment.'),
   );
 }
 

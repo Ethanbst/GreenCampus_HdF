@@ -4,6 +4,7 @@ import { ErreurApi } from '../../lib/errors.js';
 import { genererMotDePasse } from '../../lib/mot-de-passe.js';
 
 export const LIMITE_COMPTES_DEFAUT = 3;
+export const LIMITE_BENEVOLES_DEFAUT = 5;
 
 async function journaliser(prisma: PrismaClient, auteur: string, action: string, cible: string, details?: Prisma.InputJsonValue) {
   await prisma.actionAdmin.create({ data: { auteur, action, cible, details } });
@@ -25,10 +26,26 @@ export async function lister(prisma: PrismaClient) {
   return comptes.map(versPublic);
 }
 
-export async function creer(prisma: PrismaClient, auteur: string, prenom: string, role: RoleAdmin, limite = LIMITE_COMPTES_DEFAUT) {
-  const total = await prisma.compteAdmin.count();
-  if (total >= limite) {
-    throw new ErreurApi(409, 'LIMITE_COMPTES_ATTEINTE', `Limite de ${limite} comptes admin atteinte : bloque ou supprime un compte avant d’en créer un autre.`);
+// Deux limites séparées : les comptes admin (ADMIN + SUPER_ADMIN) et les comptes bénévoles, pour que
+// créer des bénévoles pour le stand ne prenne jamais la place d'un compte admin, et inversement.
+export async function creer(
+  prisma: PrismaClient,
+  auteur: string,
+  prenom: string,
+  role: RoleAdmin,
+  limite = LIMITE_COMPTES_DEFAUT,
+  limiteBenevoles = LIMITE_BENEVOLES_DEFAUT,
+) {
+  if (role === 'BENEVOLE') {
+    const benevoles = await prisma.compteAdmin.count({ where: { role: 'BENEVOLE' } });
+    if (benevoles >= limiteBenevoles) {
+      throw new ErreurApi(409, 'LIMITE_COMPTES_ATTEINTE', `Limite de ${limiteBenevoles} comptes bénévoles atteinte : bloque ou supprime un compte avant d’en créer un autre.`);
+    }
+  } else {
+    const admins = await prisma.compteAdmin.count({ where: { role: { not: 'BENEVOLE' } } });
+    if (admins >= limite) {
+      throw new ErreurApi(409, 'LIMITE_COMPTES_ATTEINTE', `Limite de ${limite} comptes admin atteinte : bloque ou supprime un compte avant d’en créer un autre.`);
+    }
   }
   const motDePasse = genererMotDePasse();
   try {

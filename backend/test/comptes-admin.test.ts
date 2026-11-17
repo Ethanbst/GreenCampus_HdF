@@ -63,8 +63,9 @@ describe('création de comptes', () => {
 
   it('refuse de dépasser la limite de comptes', async () => {
     // La base est partagée avec les autres fichiers de test exécutés en parallèle : la limite est
-    // fixée relativement au total déjà présent, pas à une valeur absolue.
-    const totalActuel = await app.prisma.compteAdmin.count();
+    // fixée relativement au total déjà présent, pas à une valeur absolue. Les bénévoles ont leur
+    // propre limite et ne comptent pas ici.
+    const totalActuel = await app.prisma.compteAdmin.count({ where: { role: { not: 'BENEVOLE' } } });
     const limitee = await buildApp(
       loadConfig({ ...process.env, ADMIN_ENABLED: 'true', ADMIN_LIMITE_COMPTES: String(totalActuel + 1), ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN: '50' }),
     );

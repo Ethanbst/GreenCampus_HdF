@@ -140,6 +140,7 @@ export async function buildApp(config: Config) {
         await api.register(adminRoutes, {
           prefix: '/admin',
           limiteComptes: config.ADMIN_LIMITE_COMPTES,
+          limiteBenevoles: config.ADMIN_LIMITE_BENEVOLES,
           limiteConnexionParMin: config.ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN,
         });
       }

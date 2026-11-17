@@ -54,7 +54,7 @@ de conservation est à fixer lors du déploiement (section 6).
 |---|---|
 | Finalité | Donner accès à l'administration aux seuls membres de l'équipe, et tracer qui fait quoi (journal `ActionAdmin`). |
 | Base légale | Intérêt légitime (organisation du projet). |
-| Données | Prénom, rôle, mot de passe haché (argon2), état bloqué, dates de création et de dernière connexion ; journal des actions (auteur, action, cible, détails). La cible d'une action de modération est le pseudo du participant concerné : elle reste dans le journal après la suppression de son compte. |
+| Données | Prénom, rôle (admin, super-admin ou bénévole), mot de passe haché (argon2), état bloqué, dates de création et de dernière connexion ; journal des actions (auteur, action, cible, détails). La cible d'une action de modération est le pseudo du participant concerné : elle reste dans le journal après la suppression de son compte. |
 | Durée | Jusqu'à la fin du projet. |
 
 ### Hors périmètre : quiz « IA responsable »

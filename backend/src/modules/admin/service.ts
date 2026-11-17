@@ -1,9 +1,10 @@
-import type { PrismaClient } from '@prisma/client';
+import { EtapeSuivi, type PrismaClient } from '@prisma/client';
 import { versCsv } from '../../lib/csv.js';
 import { arrondir, CATEGORIES, type Categorie } from '../../lib/ngc.js';
 import { versDateIso } from '../../lib/semaine.js';
 import { QUESTIONS_QUIZ } from '../quiz/questions.js';
-import { nombreExclus } from './moderation.js';
+import { ACTIONS_SUR_PARTICIPANT, journalComplet, nombreExclus } from './moderation.js';
+import { bilan as bilanVetements } from './vetements.js';
 import { statistiques as statsQuiz } from '../quiz/service.js';
 import { QUESTIONNAIRES } from '../suivis/questionnaire.js';
 
@@ -88,8 +89,48 @@ async function statsSuivis(prisma: PrismaClient) {
   });
 }
 
+// Rappels Web Push : combien de participants les ont activés et combien de relances sont parties,
+// pour le rapport (taux d'activation, efficacité des relances). Comptes exclus non comptés.
+async function statsRappels(prisma: PrismaClient) {
+  const [abonnements, abonnes, relances, reponses] = await Promise.all([
+    prisma.pushAbonnement.count({ where: { participant: { exclu: false } } }),
+    prisma.pushAbonnement.findMany({ where: { participant: { exclu: false } }, distinct: ['participantId'], select: { participantId: true } }),
+    prisma.relance.groupBy({ by: ['etape'], where: { participant: { exclu: false } }, _count: { _all: true } }),
+    prisma.suivi.groupBy({ by: ['etape'], where: { participant: { exclu: false } }, _count: { _all: true } }),
+  ]);
+  const compte = (lignes: { etape: EtapeSuivi; _count: { _all: number } }[], etape: EtapeSuivi) =>
+    lignes.find((l) => l.etape === etape)?._count._all ?? 0;
+  return {
+    participantsAbonnes: abonnes.length,
+    abonnements,
+    etapes: Object.values(EtapeSuivi).map((etape) => ({
+      etape,
+      relancesEnvoyees: compte(relances, etape),
+      questionnairesRemplis: compte(reponses, etape),
+    })),
+  };
+}
+
+// Résumé de l'évènement (stand) : personnes venues et vêtements, tous jours confondus.
+async function statsEvenement(prisma: PrismaClient) {
+  const [stand, vetements, b] = await Promise.all([
+    prisma.compteurJour.aggregate({ _sum: { personnesVenues: true }, _count: { _all: true }, where: { personnesVenues: { gt: 0 } } }),
+    prisma.quantiteVetement.aggregate({ _sum: { recuperes: true, donnes: true } }),
+    bilanVetements(prisma),
+  ]);
+  return {
+    joursDeStand: stand._count._all,
+    personnesVenues: stand._sum.personnesVenues ?? 0,
+    vetementsRecuperes: vetements._sum.recuperes ?? 0,
+    vetementsDonnes: vetements._sum.donnes ?? 0,
+    poidsVetementsKg: arrondir(b.poidsRecupereKg + b.poidsDonneKg),
+    co2EviteVetementsKg: arrondir(b.co2EviteRecupereKg + b.co2EviteDonneKg),
+    donneesVetementsIncompletes: b.donneesIncompletes,
+  };
+}
+
 export async function statistiques(prisma: PrismaClient) {
-  const [participants, participantsExclus, bilans, quotidien, defis, suivis, quiz] = await Promise.all([
+  const [participants, participantsExclus, bilans, quotidien, defis, suivis, quiz, rappels, evenement] = await Promise.all([
     prisma.participant.count({ where: { exclu: false } }),
     nombreExclus(prisma),
     prisma.bilan.count({ where: { participant: { exclu: false } } }),
@@ -97,6 +138,8 @@ export async function statistiques(prisma: PrismaClient) {
     statsDefis(prisma),
     statsSuivis(prisma),
     statsQuiz(prisma),
+    statsRappels(prisma),
+    statsEvenement(prisma),
   ]);
   return {
     participants,
@@ -109,6 +152,8 @@ export async function statistiques(prisma: PrismaClient) {
     defis,
     suivis,
     quiz,
+    rappels,
+    evenement,
   };
 }
 
@@ -119,7 +164,7 @@ export async function changerActivationDefi(prisma: PrismaClient, id: number, ac
 // ---------- exports CSV ----------
 // Les participants n'y apparaissent que par leur identifiant aléatoire (pas de pseudo, aucune donnée personnelle).
 
-export const JEUX_EXPORT = ['participants', 'bilans', 'engagements', 'suivis', 'quotidien', 'quiz', 'stand', 'vetements', 'securite'] as const;
+export const JEUX_EXPORT = ['participants', 'bilans', 'engagements', 'suivis', 'quotidien', 'quiz', 'stand', 'vetements', 'securite', 'journal'] as const;
 export type JeuExport = (typeof JEUX_EXPORT)[number];
 
 export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<string> {
@@ -247,6 +292,19 @@ export async function exporter(prisma: PrismaClient, jeu: JeuExport): Promise<st
           l.donnes,
           l.type.poidsMoyenGrammes,
           l.matiere.facteurEmissionKgCo2ParKg,
+        ]),
+      );
+    }
+    case 'journal': {
+      const lignes = await journalComplet(prisma);
+      return versCsv(
+        ['date', 'auteur', 'action', 'cible', 'details'],
+        lignes.map((a) => [
+          a.createdAt,
+          a.auteur,
+          a.action,
+          ACTIONS_SUR_PARTICIPANT.has(a.action) ? 'participant' : a.cible,
+          a.details ? JSON.stringify(a.details) : '',
         ]),
       );
     }

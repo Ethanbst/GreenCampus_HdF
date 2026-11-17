@@ -35,6 +35,8 @@ const schema = z
     // base (CompteAdmin) : voir ADMIN_SUPER_PRENOM/ADMIN_SUPER_MOT_DE_PASSE pour amorcer le premier.
     ADMIN_ENABLED: booleenFacultatif.transform((v) => v ?? false),
     ADMIN_LIMITE_COMPTES: z.coerce.number().int().positive().default(3),
+    // Comptes « bénévole » (saisie au stand seulement), comptés à part des comptes admin.
+    ADMIN_LIMITE_BENEVOLES: z.coerce.number().int().positive().default(5),
     ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN: z.coerce.number().int().positive().default(5),
     ADMIN_SESSION_TTL: z.string().default('12h'),
     TABLEAU_CACHE_SECONDES: z.coerce.number().min(0).default(10),

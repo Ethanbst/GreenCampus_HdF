@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { activerRappels, desactiverRappels, etatRappels } from '../lib/push'
 import type { EtatRappels } from '../lib/push'
 import { Button } from './Button'
@@ -73,8 +74,14 @@ export function Rappels() {
 
       {etat === 'indisponible' && (
         <p className={styles.note}>
-          Ton navigateur ne gère pas les rappels. Sur iPhone, ajoute d'abord le site à ton écran d'accueil (bouton
-          Partager, puis « Sur l'écran d'accueil ») et ouvre-le depuis là.
+          Ton navigateur ne gère pas les rappels ici. Sur iPhone, il faut d'abord installer l'application sur ton
+          écran d'accueil et l'ouvrir depuis l'icône.
+        </p>
+      )}
+
+      {etat !== 'actif' && (
+        <p className={styles.note}>
+          <Link to="/installer">Comment installer l'application sur iPhone ou Android</Link>
         </p>
       )}
 

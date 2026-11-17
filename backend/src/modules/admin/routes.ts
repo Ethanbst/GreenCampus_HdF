@@ -1,5 +1,5 @@
 import argon2 from 'argon2';
-import { CategorieDefi, EtapeSuivi } from '@prisma/client';
+import { CategorieDefi, EtapeSuivi, RoleAdmin } from '@prisma/client';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -75,9 +75,40 @@ const statsSchema = z.object({
       ),
     }),
   ),
+  rappels: z.object({
+    participantsAbonnes: z.number().int().describe('Participants ayant activé les rappels sur au moins un appareil'),
+    abonnements: z.number().int().describe('Appareils abonnés (un participant peut en avoir plusieurs)'),
+    etapes: z.array(z.object({ etape: z.enum(EtapeSuivi), relancesEnvoyees: z.number().int(), questionnairesRemplis: z.number().int() })),
+  }),
+  evenement: z.object({
+    joursDeStand: z.number().int(),
+    personnesVenues: z.number().int(),
+    vetementsRecuperes: z.number().int(),
+    vetementsDonnes: z.number().int(),
+    poidsVetementsKg: z.number(),
+    co2EviteVetementsKg: z.number(),
+    donneesVetementsIncompletes: z.boolean(),
+  }),
 });
 
 const securiteOpenapi = [{ bearerAuth: [] }];
+
+// Seules routes ouvertes aux comptes BENEVOLE (saisie au stand) : identité, compteur de personnes
+// venues (Jour J) et quantités de vêtements, avec le catalogue en lecture seule. Liste blanche :
+// toute nouvelle route d'administration reste fermée aux bénévoles tant qu'on ne l'ajoute pas ici.
+export const ROUTES_BENEVOLE = new Set([
+  'GET /moi',
+  'GET /compteurs',
+  'GET /compteurs/:date',
+  'POST /compteurs/:date/incrementer',
+  'PATCH /compteurs/:date',
+  'GET /vetements/types',
+  'GET /vetements/matieres',
+  'GET /vetements/quantites/:date',
+  'POST /vetements/quantites/:date/incrementer',
+  'PATCH /vetements/quantites/:date',
+  'GET /vetements/bilan',
+]);
 
 // Au-delà de 20 mots de passe faux en 15 minutes sur un même prénom (toutes IP confondues), la connexion
 // à ce compte est verrouillée 15 minutes.
@@ -86,7 +117,7 @@ export const VERROU_ADMIN = { seuil: 20, fenetreMs: 15 * 60_000, dureeMs: 15 * 6
 // inactives, pour que des essais avec des prénoms aléatoires ne fassent pas grossir la mémoire sans fin.
 export const VERROUS_ADMIN_MAX = 1000;
 
-const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParMin: number }> = async (app, opts) => {
+const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteBenevoles?: number; limiteConnexionParMin: number }> = async (app, opts) => {
   // Un verrou par prénom (et non global) : les échecs sur un compte n'en verrouillent pas un autre.
   const verrous = new Map<string, VerrouEchecs>();
   const verrouDe = (prenom: string) => {
@@ -142,7 +173,19 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
   // Toutes les autres routes demandent une session d'administration.
   await app.register(async (contexte) => {
     const prive = contexte.withTypeProvider<ZodTypeProvider>();
-    prive.addHook('preHandler', app.authenticateAdmin);
+    // preValidation (avant la validation du corps) : une requête non autorisée est refusée en
+    // 401/403 sans que son contenu soit examiné.
+    prive.addHook('preValidation', app.authenticateAdmin);
+    // Après authenticateAdmin (les hooks s'exécutent dans l'ordre) : un bénévole n'atteint que les
+    // routes de ROUTES_BENEVOLE, tout le reste est refusé et journalisé.
+    prive.addHook('preValidation', async (request) => {
+      if (request.compteAdmin?.role !== 'BENEVOLE') return;
+      const chemin = (request.routeOptions.url ?? '').replace(/^\/api\/admin/, '');
+      if (!ROUTES_BENEVOLE.has(`${request.method} ${chemin}`)) {
+        await app.journalSecurite(request, 'ADMIN_ACCES_BENEVOLE_REFUSE', { compteId: request.compteAdmin.id, route: `${request.method} ${chemin}` });
+        throw new ErreurApi(403, 'ACCES_REFUSE', 'Ton compte bénévole donne accès au Jour J et aux vêtements seulement.');
+      }
+    });
 
     // Réservé aux comptes SUPER_ADMIN : à ajouter en plus de authenticateAdmin sur une route.
     async function exigerSuperAdmin(request: FastifyRequest) {
@@ -159,7 +202,7 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
           tags: ['Administration'],
           summary: 'Identité et rôle du compte admin connecté',
           security: securiteOpenapi,
-          response: { 200: z.object({ prenom: z.string(), role: z.enum(['ADMIN', 'SUPER_ADMIN']) }), 401: erreurSchema },
+          response: { 200: z.object({ prenom: z.string(), role: z.enum(RoleAdmin) }), 401: erreurSchema },
         },
       },
       async (request) => ({ prenom: request.compteAdmin!.prenom, role: request.compteAdmin!.role }),
@@ -406,8 +449,15 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
       {
         schema: {
           tags: ['Administration'],
-          summary: 'Journal des 200 dernières actions de l’équipe',
+          summary: 'Journal des 200 dernières actions de l’équipe (filtrable)',
+          description: 'Filtres facultatifs : auteur (prénom exact), action (code), du / au (journées AAAA-MM-JJ, heure de Paris, incluses). Export complet : GET /export/journal.',
           security: securiteOpenapi,
+          querystring: z.object({
+            auteur: z.string().max(40).optional(),
+            action: z.string().max(60).optional(),
+            du: z.iso.date().optional(),
+            au: z.iso.date().optional(),
+          }),
           response: {
             200: z.array(
               z.object({
@@ -423,7 +473,20 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
           },
         },
       },
-      async () => moderation.journal(app.prisma),
+      async (request) => moderation.journal(app.prisma, request.query),
+    );
+
+    prive.get(
+      '/journal/filtres',
+      {
+        schema: {
+          tags: ['Administration'],
+          summary: 'Auteurs et actions présents dans le journal (pour les filtres)',
+          security: securiteOpenapi,
+          response: { 200: z.object({ auteurs: z.array(z.string()), actions: z.array(z.string()) }), 401: erreurSchema, 403: erreurSchema },
+        },
+      },
+      async () => moderation.filtresDisponibles(app.prisma),
     );
 
     // ---------- Comptes admin (réservé aux super-admins) ----------
@@ -431,7 +494,7 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
     const compteAdminSchema = z.object({
       id: z.uuid(),
       prenom: z.string(),
-      role: z.enum(['ADMIN', 'SUPER_ADMIN']),
+      role: z.enum(RoleAdmin),
       bloque: z.boolean(),
       createdAt: z.iso.datetime(),
       derniereConnexionAt: z.iso.datetime().nullable(),
@@ -460,7 +523,7 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
           tags: ['Administration'],
           summary: 'Créer un compte admin (mot de passe généré, affiché une seule fois dans la réponse)',
           security: securiteOpenapi,
-          body: z.object({ prenom: z.string().trim().min(2).max(40), role: z.enum(['ADMIN', 'SUPER_ADMIN']).default('ADMIN') }),
+          body: z.object({ prenom: z.string().trim().min(2).max(40), role: z.enum(RoleAdmin).default('ADMIN') }),
           response: {
             201: compteAdminSchema.extend({ motDePasse: z.string() }),
             401: erreurSchema,
@@ -472,7 +535,7 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
       async (request, reply) =>
         reply
           .status(201)
-          .send(await comptes.creer(app.prisma, request.compteAdmin!.prenom, request.body.prenom, request.body.role, opts.limiteComptes)),
+          .send(await comptes.creer(app.prisma, request.compteAdmin!.prenom, request.body.prenom, request.body.role, opts.limiteComptes, opts.limiteBenevoles)),
     );
 
     prive.patch(
@@ -996,7 +1059,7 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteConnexionParM
           tags: ['Administration'],
           summary: 'Export CSV (séparateur « ; », compatible Excel)',
           description:
-            'Jeux : participants, bilans, engagements, suivis, quotidien, quiz. ' +
+            'Jeux : participants, bilans, engagements, suivis, quotidien, quiz, stand, vetements, securite, journal. ' +
             'Les participants n’y figurent que par leur identifiant aléatoire (ni pseudo, ni code).',
           security: securiteOpenapi,
           params: z.object({ jeu: z.enum(service.JEUX_EXPORT) }),

@@ -156,8 +156,9 @@ table button { padding: .3rem .7rem; font-size: .85rem; }
 #journal summary { padding: .5rem 1rem; cursor: pointer; }
 #journal pre { margin: 0; padding: 0 1rem 1rem; white-space: pre-wrap; word-break: break-word; }
 
-form.filtres { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
-form.filtres input, form.filtres select { width: auto; flex: 1 1 10rem; }
+.filtres { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.filtres input, .filtres select { width: auto; flex: 1 1 10rem; }
+.filtres label { display: flex; align-items: center; gap: .4rem; margin: 0; flex: 1 1 12rem; }
 
 .statut.niveau-info { background: var(--eco-tint); color: var(--eco); }
 .statut.niveau-alerte { background: var(--warning-tint); color: var(--warning); }

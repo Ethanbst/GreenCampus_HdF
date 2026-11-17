@@ -238,6 +238,8 @@ model QuantiteVetement {
 enum RoleAdmin {
   ADMIN
   SUPER_ADMIN
+  // Saisie au stand seulement (Jour J et quantités de vêtements), voir modules/admin/routes.ts.
+  BENEVOLE
 }
 
 // Compte admin nominatif (prénom + mot de passe généré, voir lib/mot-de-passe.ts). Remplace l'ancien
