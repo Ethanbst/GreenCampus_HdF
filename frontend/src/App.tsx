@@ -12,6 +12,7 @@ import { Equipe } from './pages/Equipe'
 import { IaResponsable } from './pages/IaResponsable'
 import { Installer } from './pages/Installer'
 import { MonCompte } from './pages/MonCompte'
+import { PageIntrouvable } from './pages/PageIntrouvable'
 import { ProtectionDonnees } from './pages/ProtectionDonnees'
 import { Sources } from './pages/Sources'
 import { Suivi } from './pages/Suivi'
@@ -39,6 +40,7 @@ function App() {
                   <Route path="/suivi" element={<Suivi />} />
                   <Route path="/mon-compte" element={<MonCompte />} />
                 </Route>
+                <Route path="*" element={<PageIntrouvable />} />
               </Route>
             </Routes>
           </BrowserRouter>
