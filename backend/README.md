@@ -32,7 +32,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Catalogue de 22 défis, gains de CO2 calculés par le modèle de l'ADEME | Fonctionnel | Tests automatiques, essai manuel |
 | Engagements (3 par semaine), validation, impact personnel | Fonctionnel | Tests automatiques, essai manuel |
 | Questionnaires de suivi J+7 et J+14 | Fonctionnel | Tests automatiques, essai manuel |
-| Notifications de relance Web Push | Fonctionnel | Tests automatiques avec un faux envoyeur ; réception réelle vérifiée le 12/11/2026 sur Android (navigateur Brave, site installé sur l'écran d'accueil). Reste à vérifier sur iPhone |
+| Notifications de relance Web Push | Fonctionnel | Tests automatiques avec un faux envoyeur ; réception réelle vérifiée le 12/11/2026 sur Android (navigateur Brave, site installé sur l'écran d'accueil) et le 17/11/2026 sur iPhone (Safari, site ajouté à l'écran d'accueil, via un tunnel HTTPS) |
 | Tableau de bord collectif (seuil d'anonymat, classement des filières) | Fonctionnel | Tests automatiques, essai manuel |
 | Documentation interactive de l'API (Swagger / OpenAPI) | Fonctionnel | `/docs` |
 | Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord, mon compte, protection des données | En construction | Essai manuel au fil du développement (captures d'écran Playwright) ; pas de suite de tests automatisés |
@@ -728,7 +728,7 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
 **À faire côté backend**
 - [x] **Script de suppression des données** au 21/12 : `npm run db:suppression-finale` (fait le 12/11/2026, procédure dans `RGPD.md` §6 ; commandes de l'hébergeur à ajouter une fois la VM connue).
 - [x] Vérifier la **réception réelle d'une notification** sur Android (fait le 12/11/2026 : relances J+7 et J+14 reçues, app fermée comprise ; l'appui ouvre la page Suivi).
-- [ ] La vérifier aussi sur **iPhone** une fois le site en ligne en HTTPS (le site doit être ajouté à l'écran d'accueil).
+- [x] La vérifier aussi sur **iPhone** (fait le 17/11/2026 : relance J+7 reçue, l'appui ouvre la page Suivi). Test fait avant la mise en ligne grâce à un tunnel HTTPS (`cloudflared tunnel --url http://localhost:5173`, Vite lancé avec `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.trycloudflare.com`), site ajouté à l'écran d'accueil depuis Safari, et `VAPID_SUJET` réglé sur une vraie adresse `mailto:`.
 - Astuce pour tester depuis un téléphone avant la mise en ligne : lancer Vite avec `--host`, puis dans Chrome Android activer `chrome://flags/#unsafely-treat-insecure-origin-as-secure` pour `http://<IP du PC>:5173` (les notifications exigent HTTPS sinon). Sur les téléphones **Xiaomi** (MIUI/HyperOS), deux réglages du navigateur sont nécessaires (Paramètres, Applications, <navigateur>) : « Raccourcis sur l'écran d'accueil » pour installer le site, et **« Démarrage automatique » + économiseur de batterie « Aucune restriction »** pour recevoir les rappels quand le navigateur est fermé. Sans ce dernier réglage, Android jette les notifications reçues pendant que l'app est fermée, sans erreur côté serveur (vécu le 12/11/2026). À rappeler sur l'affiche ou au stand.
 - [ ] Construire et tester l'**image Docker** sur le serveur choisi (avec Mahdi).
 - [ ] Choisir, avec le groupe, les **questions définitives du stand** et les éventuelles questions complémentaires.
