@@ -45,7 +45,7 @@ Dernière mise à jour : 11/11/2026.
 | Destinataires | Équipe du projet (onglet « Sécurité » de l'administration, export `securite`). |
 | Durée | **30 jours**, purge automatique (`modules/securite/service.ts`, `CONSERVATION_JOURS`). |
 
-Les journaux techniques du serveur web (Caddy) et de l'API contiendront aussi des IP : leur durée
+Les journaux techniques du serveur web (Nginx, load balancer AWS) et de l'API contiendront aussi des IP : leur durée
 de conservation est à fixer lors du déploiement (section 6).
 
 ### Traitement 3 : comptes de l'équipe (administration)
@@ -87,7 +87,7 @@ réexaminer si le projet collecte un jour une donnée d'identité (email pour le
 
 | Prestataire | Rôle | Localisation | État |
 |---|---|---|---|
-| Hébergeur de la VM et de la base | Héberge l'API, le site et la base PostgreSQL | **À confirmer** (doit être dans l'UE) | À renseigner au déploiement |
+| Amazon Web Services (AWS) | Héberge l'API, le site et la base PostgreSQL (VM EC2, base RDS, load balancer, journaux CloudWatch) | **France, région eu-west-3 (Paris)** ; sauvegardes de la base dans la même région, 7 jours | Choisi le 17/11/2026. Contrat de sous-traitance : avenant de traitement des données d'AWS (inclus dans les conditions de service). Société mère américaine (Cloud Act) : risque accepté, données stockées en France et pseudonymes |
 | Services de notification push des navigateurs (Google, Mozilla, Apple) | Acheminent les rappels J+7/J+14 si la personne les active | Hors UE possible (États-Unis pour Google/Apple) | Actif dans le front depuis le 12/11/2026 (page Suivi, opt-in) ; le message ne contient aucune donnée de bilan. Mentionné sur `/confidentialite`. |
 | ADEME (modèle Nos Gestes Climat) | Bibliothèque de calcul exécutée **sur notre serveur** | — | Aucune donnée envoyée à l'ADEME |
 
@@ -111,8 +111,8 @@ nécessaire au service : pas de consentement « cookies » requis, mais à menti
 
 - [x] Désigner le **responsable du traitement** et une **adresse de contact**, puis les afficher sur `/confidentialite` (fait le 11/11/2026 ; faire confirmer le responsable par l'encadrant).
 - [x] Compléter `/confidentialite` : base légale (consentement), journal de sécurité (IP, 30 jours), date de dernière visite, jeton stocké dans le navigateur, droit de réclamation auprès de la CNIL ; nuancer « personne ne peut relier ton compte à ton identité » (fait le 11/11/2026).
-- [ ] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page.
-- [ ] Fixer la **durée de conservation des journaux** du serveur (Caddy, API, Docker) : 30 jours maximum, comme le journal de sécurité.
+- [x] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page (AWS Paris, 17/11/2026).
+- [ ] Fixer la **durée de conservation des journaux** du serveur (Nginx, API, load balancer) : 30 jours maximum, comme le journal de sécurité. Prévu : CloudWatch à 30 jours (annoncé par l'équipe infra le 17/11/2026) ; à vérifier sur chaque groupe de logs et sur les logs d'accès du load balancer s'ils sont activés (`deploiement/README.md` §8).
 - [ ] Le **21/12/2026** : supprimer le site, la base et ses sauvegardes. **Responsables désignés
       (12/11/2026) : Ethan Bastien, Ethan Joets et Mahdi Fahs.** Procédure (première version du
       12/11/2026, à compléter avec les commandes de l'hébergeur une fois la VM en place) :
@@ -126,9 +126,10 @@ nécessaire au service : pas de consentement « cookies » requis, mais à menti
          défis, suivis, abonnements push, quiz, journaux, comptes admin, vêtements…) puis vérifie
          qu'il ne reste aucune ligne. Essayé le 12/11/2026 sur une base jetable remplie avec les
          données de démo : 645 lignes effacées, 18 tables vides.
-      4. Chez l'hébergeur : supprimer les **sauvegardes** de la base, la base, puis la VM (disque
-         compris) ; les journaux du serveur et du proxy s'ils sont stockés ailleurs ; le nom de
-         domaine. Supprimer le `.env` du serveur et toute copie locale de secrets ou d'exports CSV.
+      4. Chez AWS (liste détaillée dans `deploiement/README.md` §9) : base RDS **sans instantané
+         final et sans conserver les sauvegardes automatisées**, VM et volumes, load balancer, NAT
+         Gateway, journaux CloudWatch, paramètres SSM (secrets), dépôt d'images, nom de domaine.
+         Supprimer aussi toute copie locale de secrets ou d'exports CSV.
       5. Noter ici la date et les personnes qui ont effectué la suppression.
       Décision de l'équipe (11/11/2026) : le site sera très probablement **supprimé entièrement** à
       la fin du projet. Seule exception envisagée : si l'application prend de l'ampleur et qu'un

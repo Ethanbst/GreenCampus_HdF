@@ -9,7 +9,7 @@ COPY package*.json ./
 RUN npm ci
 COPY prisma ./prisma
 RUN npx prisma generate
-COPY tsconfig.json ./
+COPY tsconfig.json tsconfig.seed.json ./
 COPY src ./src
 COPY admin ./admin
 RUN npm run build && npm prune --omit=dev
@@ -25,5 +25,7 @@ COPY --from=build /app/admin ./admin
 COPY package.json ./
 USER node
 EXPOSE 4000
-# Applique les migrations puis démarre l'API.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+# Applique les migrations, puis le seed (idempotent : filières et défis mis à jour, valeurs des
+# vêtements remplies seulement si vides, premier super-admin créé seulement si aucun compte
+# n'existe), puis démarre l'API. Relancer le conteneur ne modifie donc pas les données saisies.
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/seed/seed.js && node dist/server.js"]

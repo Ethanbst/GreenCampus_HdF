@@ -372,8 +372,8 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 | Variable | Production | Rôle |
 |---|---|---|
 | `NODE_ENV` | `production` | Active les garde-fous de production (voir ci-dessous), désactive par défaut `/docs` et `/api/dev/*` |
-| `TRUST_PROXY` | `1` par défaut en production | Nombre de reverse proxys devant l'API (Caddy = 1). À ajuster si l'architecture change |
-| `DATABASE_URL` | obligatoire | Connexion PostgreSQL |
+| `TRUST_PROXY` | **`2` sur AWS** (`1` par défaut en production) | Nombre de relais devant l'API : load balancer AWS puis Nginx = 2. À ajuster si l'architecture change |
+| `DATABASE_URL` | obligatoire | Connexion PostgreSQL. Sur AWS RDS, terminer par `?sslmode=require` |
 | `JWT_SECRET` | obligatoire, ≥ 32 caractères, **secret** | Signature des sessions |
 | `CORS_ORIGIN` | URL du front | Origines autorisées (séparées par des virgules) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | à générer, la clé privée est **secrète** | Notifications (`npx web-push generate-vapid-keys`). Vide = notifications désactivées |
@@ -390,47 +390,35 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 | `TOKEN_TTL`, `RATE_LIMIT_*`, `RELANCE_INTERVALLE_MIN`, `TABLEAU_CACHE_SECONDES` | valeurs par défaut | Réglages fins |
 
 ### Déploiement
-- **Image Docker** : `backend/Dockerfile` (multi-étapes, Node 22 Alpine, utilisateur non root). Au démarrage, elle applique les migrations (`prisma migrate deploy`) puis lance l'API sur le **port 4000**. Elle inclut l'interface `/admin/`.
-- **Reverse proxy** (par exemple Caddy) devant l'API pour le HTTPS. **Le HTTPS est indispensable** pour les notifications et le service worker. Avec `NODE_ENV=production`, l'API lit l'IP réelle dans `X-Forwarded-For` pour la limitation de débit.
+**Architecture retenue (17/11/2026) : AWS Paris**, procédure complète et configuration Nginx dans [`deploiement/`](../deploiement/README.md).
+
+- **Image Docker** : `backend/Dockerfile` (multi-étapes, Node 22 Alpine, utilisateur non root). Au démarrage, elle applique les migrations (`prisma migrate deploy`), puis le seed compilé (`node dist/seed/seed.js` : filières, défis, valeurs des vêtements si vides, premier super-admin si aucun compte), puis lance l'API sur le **port 4000**. Elle inclut l'interface `/admin/`.
+- **Reverse proxy** : load balancer AWS (HTTPS, certificat ACM) puis Nginx sur la VM. **Le HTTPS est indispensable** pour les notifications et le service worker. Avec `NODE_ENV=production`, l'API lit l'IP réelle dans `X-Forwarded-For` pour la limitation de débit.
 - **Une seule instance** de l'API : la limitation de débit, le cache du tableau de bord et le minuteur des relances sont en mémoire. Avec plusieurs instances, les relances partiraient en double.
-- **Sauvegardes** quotidiennes de PostgreSQL (`pg_dump`).
+- **Sauvegardes** quotidiennes de PostgreSQL (RDS : 7 jours, même région).
 - **Supervision** : `GET /health` vérifie la base de données. Réponse `200 { "status": "ok", "base": "ok" }`, ou `503 { "status": "indisponible" }` si la base ne répond pas sous 2 s. À utiliser comme sonde de santé du conteneur.
 - **Garde-fous de production** : avec `NODE_ENV=production`, l'API **refuse de démarrer** si `JWT_SECRET` est la valeur d'exemple, ou si une origine CORS n'est pas en `https://`. `*` est refusé partout.
-- **CSP du front** : la CSP de l'API ne s'applique qu'à ce qu'elle sert (`/admin/`, JSON). Le serveur qui héberge le front (Caddy) doit envoyer la même politique : `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`. Les polices du front sont déjà auto-hébergées, donc compatibles.
+- **CSP du front** : la CSP de l'API ne s'applique qu'à ce qu'elle sert (`/admin/`, JSON). Le serveur qui héberge le front (Nginx, `deploiement/nginx/greencampus/entetes-front.conf`) envoie la même politique : `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`. Les polices du front sont déjà auto-hébergées, donc compatibles.
 - **Ressources** : environ 150 Mo de RAM. Le modèle Nos Gestes Climat est chargé une fois au démarrage (environ 0,2 s).
 - `docker-compose.yml` à la racine ne sert qu'au **développement** (PostgreSQL seul).
 
 ### Déploiement du frontend (`frontend/`)
 
 Décision (2026-10-16) : le front (React + Vite) est déployé **séparément** de l'image Docker
-du backend, mais sous le **même nom de domaine**, via le reverse proxy déjà prévu ci-dessus.
+du backend, mais sous le **même nom de domaine**, via le reverse proxy déjà prévu ci-dessus
+(Nginx sur la VM AWS depuis le 17/11/2026, voir `deploiement/`).
 Même origine pour les deux ⇒ **pas de CORS à gérer en production**, et chaque partie se
 redéploie indépendamment (changer le front ne redémarre pas l'API, et inversement).
 
 - **Build** : `npm run build` dans `frontend/` → fichiers statiques dans `frontend/dist/`.
   Pas de Dockerfile nécessaire pour le front : c'est juste un dossier à copier sur le serveur
   (ou dans l'image du reverse proxy) à chaque redéploiement.
-- **Routage chez le reverse proxy** (Caddy) : les chemins `/api/*` et `/admin/*` partent vers
-  le backend (`localhost:4000`), tout le reste sert les fichiers de `frontend/dist/` avec un
-  repli sur `index.html` (obligatoire : React Router gère des routes comme `/bilan` ou
-  `/defis` qui ne sont pas de vrais fichiers — sans ce repli, actualiser la page sur un de ces
-  chemins renverrait une 404 du serveur statique).
-
-  ```caddyfile
-  greencampus.exemple.fr {
-      handle /api/* {
-          reverse_proxy localhost:4000
-      }
-      handle /admin/* {
-          reverse_proxy localhost:4000
-      }
-      handle {
-          root * /var/www/greencampus/frontend/dist
-          try_files {path} /index.html
-          file_server
-      }
-  }
-  ```
+- **Routage chez le reverse proxy** (Nginx, `deploiement/nginx/greencampus.conf`) : les chemins
+  `/api/*`, `/admin*` et `/health` partent vers le backend (`127.0.0.1:4000`), tout le reste sert
+  les fichiers de `frontend/dist/` avec un repli sur `index.html` (obligatoire : React Router gère
+  des routes comme `/bilan` ou `/defis` qui ne sont pas de vrais fichiers — sans ce repli,
+  actualiser la page sur un de ces chemins renverrait une 404 du serveur statique). `sw.js`,
+  `manifest.webmanifest` et `index.html` ne sont jamais mis en cache, `/assets/` l'est un an.
 - Le code du front appelle toujours l'API en **chemins relatifs**
   (`fetch('/api/...')`, voir `frontend/src/lib/api.ts`) — rien à configurer côté front pour
   que ça fonctionne une fois derrière ce même reverse proxy, pas de variable d'URL d'API à

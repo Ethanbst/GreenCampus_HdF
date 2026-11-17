@@ -95,6 +95,16 @@ export function ProtectionDonnees() {
         </Card>
 
         <Card>
+          <h2>Où sont stockées tes données</h2>
+          <p>
+            Le site et sa base de données sont hébergés par Amazon Web Services (AWS), dans un
+            centre de données situé à Paris. AWS agit uniquement comme prestataire technique et
+            n'utilise pas ces données pour son propre compte. Les sauvegardes quotidiennes de la
+            base restent en France et sont gardées 7 jours.
+          </p>
+        </Card>
+
+        <Card>
           <h2>Qui y a accès</h2>
           <p>
             L'équipe du projet peut consulter les pseudos et l'activité des comptes dans
@@ -117,7 +127,8 @@ export function ProtectionDonnees() {
           <h2>Combien de temps</h2>
           <p>
             Les données sont conservées le temps du projet, jusqu'au 21 décembre 2026, puis
-            supprimées de la base. Le journal de sécurité, lui, est effacé au bout de 30 jours.
+            supprimées de la base et de ses sauvegardes. Le journal de sécurité et les journaux
+            techniques du serveur, eux, sont effacés au bout de 30 jours.
           </p>
         </Card>
 
