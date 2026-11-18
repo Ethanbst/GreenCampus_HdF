@@ -55,8 +55,10 @@ jobs:
       - run: npx prisma generate
       - run: npm run typecheck
       - run: npm test
+      # Échoue sur toute vulnérabilité « high » ou plus, sauf exception datée et justifiée
+      # dans .github/audit-exceptions.json (npm audit ne sait pas ignorer une alerte précise).
       - name: Audit des dépendances (échoue sur une vulnérabilité « high » ou plus)
-        run: npm audit --audit-level=high
+        run: node ../.github/scripts/audit.mjs
       - run: npm run build
 
   frontend:
@@ -76,8 +78,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      # Échoue sur toute vulnérabilité « high » ou plus, sauf exception datée et justifiée
+      # dans .github/audit-exceptions.json (npm audit ne sait pas ignorer une alerte précise).
       - name: Audit des dépendances (échoue sur une vulnérabilité « high » ou plus)
-        run: npm audit --audit-level=high
+        run: node ../.github/scripts/audit.mjs
       - run: npm run build
 
   docker:
