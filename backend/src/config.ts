@@ -10,6 +10,10 @@ const booleenFacultatif = z
 // Valeurs d'exemple de .env.example : refusées en production (OWASP A02, mauvaise configuration).
 const SECRETS_EXEMPLE = ['a-remplacer-par-un-secret-de-plus-de-32-caracteres'];
 
+// Durées de session : un nombre suivi de s, m, h ou d (ex. 60d, 12h).
+const DUREE = /^\d+[smhd]$/;
+const enSecondes = (duree: string) => Number(duree.slice(0, -1)) * { s: 1, m: 60, h: 3600, d: 86400 }[duree.slice(-1) as 's' | 'm' | 'h' | 'd'];
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -19,7 +23,7 @@ const schema = z
     JWT_SECRET: z.string().min(32, 'JWT_SECRET doit faire au moins 32 caractères'),
     // Durée de validité d'une session (format @fastify/jwt : "60d", "12h"...). Sert aussi de durée
     // au cookie de session, d'où le format restreint (nombre + s, m, h ou d).
-    TOKEN_TTL: z.string().regex(/^\d+[smhd]$/, 'TOKEN_TTL : un nombre suivi de s, m, h ou d (ex. 60d).').default('60d'),
+    TOKEN_TTL: z.string().regex(DUREE, 'TOKEN_TTL : un nombre suivi de s, m, h ou d (ex. 60d).').default('60d'),
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
     // Nombre de reverse proxys devant l'API (Caddy = 1). L'IP du client est lue dans X-Forwarded-For
     // en ne faisant confiance qu'à ces proxys : sinon un client pourrait inventer son IP et contourner
@@ -39,7 +43,7 @@ const schema = z
     // Comptes « bénévole » (saisie au stand seulement), comptés à part des comptes admin.
     ADMIN_LIMITE_BENEVOLES: z.coerce.number().int().positive().default(5),
     ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN: z.coerce.number().int().positive().default(5),
-    ADMIN_SESSION_TTL: z.string().default('12h'),
+    ADMIN_SESSION_TTL: z.string().regex(DUREE, 'ADMIN_SESSION_TTL : un nombre suivi de s, m, h ou d (ex. 12h).').default('12h'),
     TABLEAU_CACHE_SECONDES: z.coerce.number().min(0).default(10),
     VAPID_PUBLIC_KEY: z.string().default(''),
     VAPID_PRIVATE_KEY: z.string().default(''),
@@ -68,7 +72,8 @@ const schema = z
     return {
       ...c,
       TRUST_PROXY: c.TRUST_PROXY ?? (production ? 1 : 0),
-      TOKEN_TTL_SECONDES: Number(c.TOKEN_TTL.slice(0, -1)) * { s: 1, m: 60, h: 3600, d: 86400 }[c.TOKEN_TTL.slice(-1) as 's' | 'm' | 'h' | 'd'],
+      TOKEN_TTL_SECONDES: enSecondes(c.TOKEN_TTL),
+      ADMIN_SESSION_TTL_SECONDES: enSecondes(c.ADMIN_SESSION_TTL),
       DOCS_ENABLED: c.DOCS_ENABLED ?? !production,
       DEMO_ENABLED: c.DEMO_ENABLED ?? !production,
     };

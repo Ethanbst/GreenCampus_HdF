@@ -29,7 +29,7 @@ Dernière mise à jour : 11/11/2026.
 | Finalité | Proposer un bilan carbone et des défis personnalisés ; mesurer l'impact collectif de l'action (tableau de bord anonyme, statistiques du projet) ; limiter les abus (modération). |
 | Base légale | **Consentement** (art. 6.1.a) : case obligatoire à l'inscription, date enregistrée (`Participant.consentementAt`). Retrait à tout moment = suppression du compte. |
 | Personnes concernées | Étudiants qui créent un compte (au stand ou en ligne). |
-| Données | Pseudo et code de récupération **générés** (code haché, jamais stocké en clair) ; filière et année ; dates d'inscription et de dernière visite ; réponses au bilan carbone (habitudes de transport, alimentation, logement, numérique, vêtements) ; défis choisis et leur résultat ; réponses aux questionnaires J+7/J+14 (choix et échelles, aucun texte libre) ; abonnement aux notifications push (adresse technique fournie par le navigateur) le cas échéant ; indicateurs de modération (`exclu`, `bloque`). **Aucun nom, email, téléphone ni numéro étudiant.** |
+| Données | Pseudo et code de récupération **générés** (code haché, jamais stocké en clair) ; filière et année ; dates d'inscription et de dernière visite ; réponses au bilan carbone (habitudes de transport, alimentation, logement, numérique, vêtements) ; défis choisis et leur résultat ; réponses aux questionnaires J+7/J+14 (choix et échelles, aucun texte libre) ; abonnement aux notifications push (adresse technique fournie par le navigateur) le cas échéant ; sessions de connexion ouvertes (dates de création et d'expiration seulement, ni IP ni navigateur, supprimées à la déconnexion ou à l'expiration) ; indicateurs de modération (`exclu`, `bloque`). **Aucun nom, email, téléphone ni numéro étudiant.** |
 | Destinataires | L'équipe du projet, via l'administration nominative (`/admin/`), pour la modération : elle voit les pseudos et l'activité, jamais d'identité. Statistiques publiques uniquement agrégées, et masquées sous 5 participants par filière (`SEUIL_ANONYMAT`). Exports CSV sans pseudo ni code. |
 | Durée | Jusqu'à la fin du projet (21/12/2026), puis suppression de la base. Effacement immédiat à la demande (`DELETE /api/me`, bouton dans « Mon compte »). |
 | Transferts hors UE | Aucun, sous réserve de l'hébergeur (section 4) et des services de notification push (section 4). |
@@ -54,7 +54,7 @@ de conservation est à fixer lors du déploiement (section 6).
 |---|---|
 | Finalité | Donner accès à l'administration aux seuls membres de l'équipe, et tracer qui fait quoi (journal `ActionAdmin`). |
 | Base légale | Intérêt légitime (organisation du projet). |
-| Données | Prénom, rôle (admin, super-admin ou bénévole), mot de passe haché (argon2), état bloqué, dates de création et de dernière connexion ; journal des actions (auteur, action, cible, détails). La cible d'une action de modération est le pseudo du participant concerné : elle reste dans le journal après la suppression de son compte. |
+| Données | Prénom, rôle (admin, super-admin ou bénévole), mot de passe haché (argon2), état bloqué, dates de création et de dernière connexion ; sessions ouvertes (dates seulement, 12 h au plus) ; journal des actions (auteur, action, cible, détails). La cible d'une action de modération est le pseudo du participant concerné : elle reste dans le journal après la suppression de son compte. |
 | Durée | Jusqu'à la fin du projet. |
 
 ### Hors périmètre : quiz « IA responsable »

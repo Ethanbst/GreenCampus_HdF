@@ -105,9 +105,8 @@ export async function buildApp(config: Config) {
   await app.register(securite);
   await app.register(auth, {
     secret: config.JWT_SECRET,
-    ttl: config.TOKEN_TTL,
-    ttlAdmin: config.ADMIN_SESSION_TTL,
     ttlSecondes: config.TOKEN_TTL_SECONDES,
+    ttlAdminSecondes: config.ADMIN_SESSION_TTL_SECONDES,
     cookieSecure: config.NODE_ENV === 'production',
     origines: config.CORS_ORIGIN.split(',').map((o) => o.trim()),
   });

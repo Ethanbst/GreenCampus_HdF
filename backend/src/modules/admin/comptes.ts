@@ -91,7 +91,13 @@ export async function bloquer(prisma: PrismaClient, auteur: string, id: string, 
 export async function reinitialiserMotDePasse(prisma: PrismaClient, auteur: string, id: string) {
   const compte = await trouver(prisma, id);
   const motDePasse = genererMotDePasse();
-  await prisma.compteAdmin.update({ where: { id }, data: { motDePasseHash: await argon2.hash(motDePasse) } });
+  // Une réinitialisation suppose souvent un mot de passe compromis : les sessions ouvertes avec
+  // l'ancien sont fermées en même temps.
+  const hash = await argon2.hash(motDePasse);
+  await prisma.$transaction([
+    prisma.compteAdmin.update({ where: { id }, data: { motDePasseHash: hash } }),
+    prisma.session.deleteMany({ where: { compteAdminId: id } }),
+  ]);
   await journaliser(prisma, auteur, 'REINITIALISATION_MOT_DE_PASSE_ADMIN', compte.prenom);
   return { motDePasse };
 }

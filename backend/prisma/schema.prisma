@@ -55,6 +55,7 @@ model Participant {
   suivis          Suivi[]
   pushAbonnements PushAbonnement[]
   relances        Relance[]
+  sessions        Session[]
 
   @@index([filiereId])
 }
@@ -253,6 +254,25 @@ model CompteAdmin {
   bloque              Boolean   @default(false)
   createdAt           DateTime  @default(now())
   derniereConnexionAt DateTime?
+  sessions            Session[]
+}
+
+// Sessions ouvertes (participant OU compte admin, jamais les deux : contrainte CHECK dans la
+// migration). L'id est repris dans le jeton (jti) : se déconnecter supprime la ligne, et le jeton,
+// même copié, ne vaut plus rien. Aucune donnée d'identification (ni IP ni navigateur).
+// Lignes expirées purgées automatiquement.
+model Session {
+  id            String       @id @default(uuid()) @db.Uuid
+  participantId String?      @db.Uuid
+  participant   Participant? @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  compteAdminId String?      @db.Uuid
+  compteAdmin   CompteAdmin? @relation(fields: [compteAdminId], references: [id], onDelete: Cascade)
+  createdAt     DateTime     @default(now())
+  expiresAt     DateTime
+
+  @@index([participantId])
+  @@index([compteAdminId])
+  @@index([expiresAt])
 }
 
 // Journal des événements de sécurité (OWASP A09). Contient des adresses IP : conservé 30 jours au plus.

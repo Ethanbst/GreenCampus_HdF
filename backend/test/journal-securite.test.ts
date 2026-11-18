@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { alertesActives, enregistrer, purger } from '../src/modules/securite/service.js';
@@ -38,9 +38,13 @@ describe('journal des événements de sécurité', () => {
     for (let i = 0; i < 4; i++) {
       await app.inject({ method: 'POST', url: '/api/sessions', headers: ip(20), payload: { codeRecuperation: 'ZZZZ-ZZZZ-ZZZZ-ZZZZ' } });
     }
-    const types = (await evenements('192.0.2.20')).map((x) => x.type);
-    expect(types.filter((t) => t === 'CODE_INVALIDE')).toHaveLength(3);
-    expect(types).toContain('TROP_DE_REQUETES');
+    // Le dépassement de limite est journalisé sans être attendu (hook onExceeded) : on laisse
+    // le temps à l'écriture d'aboutir, sinon le test échoue quand la machine est chargée.
+    await vi.waitFor(async () => {
+      const types = (await evenements('192.0.2.20')).map((x) => x.type);
+      expect(types.filter((t) => t === 'CODE_INVALIDE')).toHaveLength(3);
+      expect(types).toContain('TROP_DE_REQUETES');
+    });
   });
 
   it('trace les accès à l’administration avec un jeton non autorisé, mais pas l’absence de jeton', async () => {

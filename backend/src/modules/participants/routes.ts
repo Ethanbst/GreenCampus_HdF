@@ -38,7 +38,7 @@ const routes: FastifyPluginAsyncZod<Options> = async (app, opts) => {
     },
     async (request, reply) => {
       const { participant, codeRecuperation } = await service.inscrire(app.prisma, request.body);
-      app.ouvrirSession(reply, participant.id);
+      await app.ouvrirSession(reply, participant.id);
       return reply.status(201).send({ participant: service.versPublic(participant), codeRecuperation });
     },
   );
@@ -61,7 +61,7 @@ const routes: FastifyPluginAsyncZod<Options> = async (app, opts) => {
     async (request, reply) => {
       try {
         const participant = await service.connecter(app.prisma, request.body.codeRecuperation);
-        app.ouvrirSession(reply, participant.id);
+        await app.ouvrirSession(reply, participant.id);
         return { participant: service.versPublic(participant) };
       } catch (e) {
         if (e instanceof ErreurApi && e.code === 'CODE_INVALIDE') await app.journalSecurite(request, 'CODE_INVALIDE');
@@ -82,8 +82,8 @@ const routes: FastifyPluginAsyncZod<Options> = async (app, opts) => {
         response: { 204: z.null() },
       },
     },
-    async (_request, reply) => {
-      app.fermerSession(reply);
+    async (request, reply) => {
+      await app.fermerSession(request, reply);
       return reply.status(204).send(null);
     },
   );
@@ -136,7 +136,7 @@ const routes: FastifyPluginAsyncZod<Options> = async (app, opts) => {
     },
     async (request, reply) => {
       await service.supprimer(app.prisma, request.participantId);
-      app.fermerSession(reply);
+      await app.fermerSession(request, reply);
       return reply.status(204).send(null);
     },
   );

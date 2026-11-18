@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**207 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**215 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -176,7 +176,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | GET | `/api/filieres` | Liste des filières pour le formulaire d'inscription |
 | POST | `/api/participants` | Inscription anonyme : `{ filiereId, annee, consentement: true }` → pseudo, code de récupération (affiché une seule fois) ; ouvre la session (cookie `gc_session`, 60 jours) |
 | POST | `/api/sessions` | Reconnexion : `{ codeRecuperation }` → profil ; ouvre la session (cookie `gc_session`) |
-| DELETE | `/api/sessions` | Déconnexion : efface le cookie de session (sans session requise, ouverte aussi pendant une maintenance) |
+| DELETE | `/api/sessions` | Déconnexion : ferme la session en base (le jeton, même recopié, ne vaut plus rien ; les autres appareils restent connectés) et efface le cookie. Sans session requise, ouverte aussi pendant une maintenance |
 | GET (participant) | `/api/me` | Mon profil |
 | PATCH (participant) | `/api/me` | Modifier filière ou année |
 | DELETE (participant) | `/api/me` | Supprimer mon compte et **toutes** mes données (efface aussi le cookie de session) |
@@ -210,7 +210,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | GET | `/api/evenements` | Évènements publiés, triés par date de début (dates du/des évènements campus) |
 | **Administration** (si `ADMIN_ENABLED=true`) | | |
 | POST | `/api/admin/session` | `{ motDePasse, nom }` (prénom = identifiant du compte) → 204 et cookie `gc_admin` (limité à `/api/admin`, sans durée : effacé à la fermeture du navigateur ; jeton valable 12 h). Compte inconnu/bloqué/mauvais mot de passe → même erreur générique. 5 essais par minute et par IP, verrou de 15 min après 20 échecs sur un même prénom |
-| DELETE | `/api/admin/session` | Déconnexion : efface le cookie `gc_admin` |
+| DELETE | `/api/admin/session` | Déconnexion : ferme la session en base et efface le cookie `gc_admin` |
 | GET (admin, bénévole) | `/api/admin/moi` | Prénom et rôle (`ADMIN`/`SUPER_ADMIN`/`BENEVOLE`) du compte connecté |
 | GET / PUT (admin) | `/api/admin/maintenance` | État du mode maintenance / l'activer ou le couper (`{ actif }`, tout compte admin, journalisé) |
 | GET (super-admin) | `/api/admin/comptes-admin` | Liste des comptes admin |
@@ -318,7 +318,7 @@ Le code de `frontend/` montre un exemple qui fonctionne pour chaque point ci-des
 - **Afficher le code de récupération une seule fois**, en grand, avec un **QR code** (bibliothèque côté front, par exemple `qrcode`) et un bouton « copier ». L'API ne le renverra jamais. Insister pour qu'il soit gardé (capture d'écran).
 - **Ne rien stocker** : l'API pose la session dans un cookie `HttpOnly; SameSite=Strict` (`gc_session`, `Secure` en production), que le navigateur renvoie tout seul sur `/api`. Le JavaScript ne voit jamais le jeton (protection contre le vol de session par XSS). Le front garde seulement un indicateur non secret (`greencampus-session` dans `localStorage`) pour ne pas appeler `/api/me` chez quelqu'un qui ne s'est jamais connecté.
 - Appeler l'API en chemins relatifs, **depuis le même site** : le cookie n'est pas envoyé à un autre domaine, et les requêtes qui modifient des données doivent porter l'en-tête `Origin` du site (le navigateur l'ajoute).
-- Se déconnecter avec `DELETE /api/sessions` (seule l'API peut effacer un cookie `HttpOnly`).
+- Se déconnecter avec `DELETE /api/sessions` : seule l'API peut effacer un cookie `HttpOnly`, et elle ferme aussi la session en base (une copie du cookie devient inutilisable).
 - Sur une erreur `401 SESSION_INVALIDE` : oublier la session et proposer la reconnexion par code.
 - Sur une erreur `403 COMPTE_BLOQUE` : afficher le message renvoyé (compte suspendu par l'équipe) et ne pas proposer de reconnexion.
 - La case de consentement est obligatoire (`consentement: true`), liée à la page `/confidentialite` (voir [section 7](#7-sécurité-et-rgpd)).
@@ -613,6 +613,7 @@ Le tableau de bord public étant mis en cache 10 s, une exclusion y apparaît au
 | `TypeVetement` | Référentiel admin-gérable des types de vêtements, avec poids moyen (grammes) |
 | `Matiere` | Référentiel admin-gérable des matières, avec facteur d'émission (kg CO2e/kg) et sa source |
 | `QuantiteVetement` | Quantités récupérées/données, par jour × type × matière |
+| `Session` | Sessions ouvertes (participant **ou** compte admin, contrainte `CHECK`) : l'id est repris dans le jeton (`jti`). Déconnexion = ligne supprimée, donc un cookie recopié ne vaut plus rien. Aucune IP ni navigateur. Effacées avec le compte, et à la réinitialisation d'un mot de passe admin ; lignes expirées purgées automatiquement (au plus une fois par heure) |
 | `EvenementSecurite` | Journal des événements de sécurité (OWASP A09), contient des IP, purgé à 30 jours |
 | `Evenement` | Évènements de la page d'accueil publique, statut brouillon/publié |
 | `Maintenance` | Mode maintenance du site (une seule ligne : actif, depuis quand, activé par qui), basculé depuis l'admin |
@@ -667,7 +668,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-207 tests, répartis en 22 fichiers :
+215 tests, répartis en 22 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -686,7 +687,7 @@ npm test
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
 | `defis-delai.test.ts` | Délai minimum avant « Tenu » : `validableAt` renvoyé, refus 409 sans rien modifier, « Non tenu » toujours accepté, validation acceptée une fois le délai passé, changement d'avis soumis au délai |
 | `suppression.test.ts` | Script de fin de projet : nom de la base lu dans `DATABASE_URL`, mot de passe jamais affiché, rien de supprimé sans `--confirmer` |
-| `session-cookie.test.ts` | Cookies de session participant et admin (`HttpOnly`, `SameSite=Strict`, chemin, durée, `Secure` en production), aucun jeton dans le corps des réponses, déconnexion et suppression qui effacent le cookie, rôles séparés, **protection CSRF** par l'en-tête `Origin` (même site et `CORS_ORIGIN` acceptés, autre site ou absence refusés et journalisés, Bearer non concerné) |
+| `session-cookie.test.ts` | Cookies de session participant et admin (`HttpOnly`, `SameSite=Strict`, chemin, durée, `Secure` en production), aucun jeton dans le corps des réponses, déconnexion et suppression qui effacent le cookie, rôles séparés, **révocation côté serveur** (cookie recopié refusé après déconnexion, autres appareils non touchés, jeton sans session ou à session expirée/d'un autre compte refusé, sessions effacées avec le compte et à la réinitialisation d'un mot de passe admin, tentative journalisée), **protection CSRF** par l'en-tête `Origin` (même site et `CORS_ORIGIN` acceptés, autre site ou absence refusés et journalisés, Bearer non concerné) |
 | `rotation-jwt.test.ts` | Changement de `JWT_SECRET` : anciennes sessions participant et admin refusées, reconnexion par code de récupération avec les données intactes |
 | `maintenance.test.ts` | Mode maintenance : coupé par défaut, activable par un admin simple, 503 sur l'API publique et participant (même sur une route inconnue), admin et `/health` toujours joignables, remise en ligne, journal (une ligne par bascule réelle), session admin exigée |
 | `benevoles-stats.test.ts` | Rôle bénévole (routes ouvertes, refus en 403 journalisés avant même la validation du corps, liste blanche cohérente avec les routes), limite séparée des bénévoles, statistiques des rappels et de l'évènement, filtres du journal (membre, action, période), export CSV du journal sans pseudo |

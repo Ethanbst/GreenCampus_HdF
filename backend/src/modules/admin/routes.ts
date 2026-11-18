@@ -167,7 +167,7 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteBenevoles?: n
       }
       await app.prisma.compteAdmin.update({ where: { id: compte.id }, data: { derniereConnexionAt: new Date() } });
       await app.journalSecurite(request, 'ADMIN_CONNEXION', { nom: prenom });
-      app.ouvrirSessionAdmin(reply, compte);
+      await app.ouvrirSessionAdmin(reply, compte);
       return reply.status(204).send(null);
     },
   );
@@ -176,8 +176,8 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteBenevoles?: n
   app.delete(
     '/session',
     { schema: { tags: ['Administration'], summary: 'Fermer la session d’administration', response: { 204: z.null() } } },
-    async (_request, reply) => {
-      app.fermerSessionAdmin(reply);
+    async (request, reply) => {
+      await app.fermerSessionAdmin(request, reply);
       return reply.status(204).send(null);
     },
   );

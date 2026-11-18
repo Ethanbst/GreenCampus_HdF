@@ -15,7 +15,8 @@ const SITE = { host: 'greencampus.test' };
 const MEME_ORIGINE = { ...SITE, origin: 'https://greencampus.test' };
 
 beforeAll(async () => {
-  app = await buildApp(loadConfig({ ...process.env, ADMIN_ENABLED: 'true', CORS_ORIGIN: 'http://localhost:5173' }));
+  // Beaucoup de connexions admin dans ce fichier : limite par minute relevée (sinon 429).
+  app = await buildApp(loadConfig({ ...process.env, ADMIN_ENABLED: 'true', CORS_ORIGIN: 'http://localhost:5173', ADMIN_RATE_LIMIT_CONNEXION_PAR_MIN: '100' }));
   filiereId = (await app.inject({ method: 'GET', url: '/api/filieres' })).json()[0].id;
 });
 
@@ -150,6 +151,86 @@ describe('cookie de session admin', () => {
     const res = await app.inject({ method: 'DELETE', url: '/api/admin/session', headers: SITE });
     expect(res.statusCode).toBe(204);
     expect(cookieDe(res, 'gc_admin')).toMatchObject({ value: '', path: '/api/admin' });
+  });
+});
+
+describe('révocation côté serveur (table Session)', () => {
+  const me = (jeton: string) => app.inject({ method: 'GET', url: '/api/me', headers: SITE, cookies: { gc_session: jeton } });
+
+  it('un cookie participant recopié ne vaut plus rien après la déconnexion', async () => {
+    const copie = jetonDe(await inscrire());
+    expect((await me(copie)).statusCode).toBe(200);
+    const sortie = await app.inject({ method: 'DELETE', url: '/api/sessions', headers: MEME_ORIGINE, cookies: { gc_session: copie } });
+    expect(sortie.statusCode).toBe(204);
+    const res = await me(copie);
+    expect(res.statusCode).toBe(401);
+    expect(res.json().code).toBe('SESSION_INVALIDE');
+  });
+
+  it('se déconnecter sur un appareil ne ferme pas les autres sessions du même compte', async () => {
+    const inscription = await inscrire();
+    const telephone = jetonDe(inscription);
+    const { codeRecuperation } = inscription.json();
+    const tablette = jetonDe(await app.inject({ method: 'POST', url: '/api/sessions', headers: SITE, payload: { codeRecuperation } }));
+    await app.inject({ method: 'DELETE', url: '/api/sessions', headers: MEME_ORIGINE, cookies: { gc_session: tablette } });
+    expect((await me(tablette)).statusCode).toBe(401);
+    expect((await me(telephone)).statusCode).toBe(200);
+  });
+
+  it('la déconnexion avec un jeton Bearer ferme aussi la session', async () => {
+    const jeton = jetonDe(await inscrire());
+    await app.inject({ method: 'DELETE', url: '/api/sessions', headers: { authorization: `Bearer ${jeton}` } });
+    expect((await me(jeton)).statusCode).toBe(401);
+  });
+
+  it('la suppression du compte efface toutes ses sessions', async () => {
+    const inscription = await inscrire();
+    const id = inscription.json().participant.id;
+    const autre = jetonDe(await app.inject({ method: 'POST', url: '/api/sessions', headers: SITE, payload: { codeRecuperation: inscription.json().codeRecuperation } }));
+    expect(await app.prisma.session.count({ where: { participantId: id } })).toBe(2);
+    await app.inject({ method: 'DELETE', url: '/api/me', headers: MEME_ORIGINE, cookies: { gc_session: jetonDe(inscription) } });
+    expect(await app.prisma.session.count({ where: { participantId: id } })).toBe(0);
+    expect((await me(autre)).statusCode).toBe(401);
+  });
+
+  it('refuse un jeton authentique sans session (ancien format) ou dont la session a expiré', async () => {
+    const { participant } = (await inscrire()).json();
+    expect((await me(app.jwt.sign({ sub: participant.id } as never))).statusCode).toBe(401);
+    const expiree = await app.prisma.session.create({ data: { participantId: participant.id, expiresAt: new Date(Date.now() - 1000) } });
+    expect((await me(app.jwt.sign({ sub: participant.id, jti: expiree.id }))).statusCode).toBe(401);
+  });
+
+  it('refuse le jeton d’une session appartenant à un autre participant', async () => {
+    const a = (await inscrire()).json().participant.id;
+    const b = (await inscrire()).json().participant.id;
+    const sessionDeB = await app.prisma.session.findFirstOrThrow({ where: { participantId: b } });
+    expect((await me(app.jwt.sign({ sub: a, jti: sessionDeB.id }))).statusCode).toBe(401);
+  });
+
+  it('un cookie admin recopié ne vaut plus rien après la déconnexion, et l’essai est journalisé', async () => {
+    const admin = await connecterAdmin(app);
+    const copie = admin.authorization.slice('Bearer '.length);
+    const moi = () => app.inject({ method: 'GET', url: '/api/admin/moi', headers: SITE, cookies: { gc_admin: copie } });
+    expect((await moi()).statusCode).toBe(200);
+    await app.inject({ method: 'DELETE', url: '/api/admin/session', headers: MEME_ORIGINE, cookies: { gc_admin: copie } });
+    const res = await moi();
+    expect(res.statusCode).toBe(401);
+    expect(res.json().code).toBe('SESSION_ADMIN_INVALIDE');
+    const compte = await app.prisma.compteAdmin.findUniqueOrThrow({ where: { prenom: admin.prenom } });
+    const evenement = await app.prisma.evenementSecurite.findFirst({ where: { type: 'ADMIN_SESSION_FERMEE' }, orderBy: { createdAt: 'desc' } });
+    expect(evenement?.details).toMatchObject({ compteId: compte.id });
+  });
+
+  it('réinitialiser le mot de passe d’un admin ferme ses sessions ouvertes', async () => {
+    const superAdmin = await connecterAdmin(app);
+    const cible = await connecterAdmin(app, { role: 'ADMIN' });
+    const compte = await app.prisma.compteAdmin.findUniqueOrThrow({ where: { prenom: cible.prenom } });
+    expect((await app.inject({ method: 'GET', url: '/api/admin/moi', headers: { authorization: cible.authorization } })).statusCode).toBe(200);
+    const reset = await app.inject({ method: 'POST', url: `/api/admin/comptes-admin/${compte.id}/reinitialiser-mot-de-passe`, headers: { authorization: superAdmin.authorization } });
+    expect(reset.statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/api/admin/moi', headers: { authorization: cible.authorization } })).statusCode).toBe(401);
+    // La session du super-admin qui a fait la réinitialisation reste ouverte.
+    expect((await app.inject({ method: 'GET', url: '/api/admin/moi', headers: { authorization: superAdmin.authorization } })).statusCode).toBe(200);
   });
 });
 
