@@ -27,7 +27,7 @@ const engagementSchema = z.object({
 });
 
 const idParams = z.object({ id: z.uuid() });
-const securite = [{ bearerAuth: [] }];
+const securite: Record<string, string[]>[] = [{ bearerAuth: [] }, { cookieParticipant: [] }];
 
 const routes: FastifyPluginAsyncZod<{ delaiValidationMs: number }> = async (app, opts) => {
   const versPublic = (e: Parameters<typeof service.engagementVersPublic>[0]) => service.engagementVersPublic(e, opts.delaiValidationMs);

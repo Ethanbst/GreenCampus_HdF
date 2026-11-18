@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { envoyerRelances, type Envoyeur, type Notification } from '../src/modules/suivis/service.js';
+import { jetonDe } from './aide-session.js';
 
 const JOUR_MS = 24 * 60 * 60 * 1000;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -23,7 +24,8 @@ async function participant(filiereId: number) {
     url: '/api/participants',
     payload: { filiereId, annee: 'L2', consentement: true },
   });
-  const { token, participant } = res.json();
+  const { participant } = res.json();
+  const token = jetonDe(res);
   return { id: participant.id as string, headers: { authorization: `Bearer ${token}` } };
 }
 

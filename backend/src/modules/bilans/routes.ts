@@ -36,7 +36,7 @@ const questionSchema = z.object({
   possibilites: z.array(z.object({ valeur: z.string(), titre: z.string() })),
 });
 
-const securite = [{ bearerAuth: [] }];
+const securite: Record<string, string[]>[] = [{ bearerAuth: [] }, { cookieParticipant: [] }];
 
 const routes: FastifyPluginAsyncZod = async (app) => {
   app.get(

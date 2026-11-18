@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { jetonDe } from './aide-session.js';
 
 // Les autres fichiers tournent avec DEFI_DELAI_VALIDATION_HEURES=0 (vitest.config.ts) ; ici, le délai réel.
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -19,7 +20,7 @@ async function participantAvecDefi() {
     url: '/api/participants',
     payload: { filiereId: filieres[0].id, annee: 'L2', consentement: true },
   });
-  const headers = { authorization: `Bearer ${inscription.json().token}` };
+  const headers = { authorization: `Bearer ${jetonDe(inscription)}` };
   await app.inject({
     method: 'POST',
     url: '/api/bilans',

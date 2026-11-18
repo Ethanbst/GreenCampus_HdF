@@ -1,6 +1,5 @@
 // Interface d'administration de l'équipe GreenCampus : statistiques détaillées, défis, exports CSV.
 
-const CLE_JETON = 'greencampus-admin-jeton';
 const NOMS_CATEGORIES = { TRANSPORT: 'Transport', ALIMENTATION: 'Alimentation', LOGEMENT: 'Logement', DIVERS: 'Divers', NUMERIQUE: 'Numérique' };
 const EXPORTS = [
   { jeu: 'quotidien', titre: 'Activité par jour', aide: 'Inscriptions, bilans, engagements, défis validés et CO2 évité, jour par jour (graphiques de la vidéo).' },
@@ -14,24 +13,20 @@ const EXPORTS = [
   { jeu: 'securite', titre: 'Journal de sécurité', aide: 'Événements de sécurité des 30 derniers jours (contient des adresses IP : ne pas diffuser).' },
 ];
 
-let jeton = lire();
+// La session vit dans un cookie HttpOnly (gc_admin) posé par l'API : le JavaScript de la page ne
+// voit jamais le jeton. On retient seulement si une session est ouverte.
+let connecte = false;
 
 const LIBELLES_ROLES = { SUPER_ADMIN: 'Super-admin', ADMIN: 'Admin', BENEVOLE: 'Bénévole' };
 const libelleRole = (role) => LIBELLES_ROLES[role] ?? role;
 
-function lire() {
-  try {
-    return sessionStorage.getItem(CLE_JETON);
-  } catch {
-    return null;
-  }
-}
-function memoriser(valeur) {
-  jeton = valeur;
-  try {
-    if (valeur) sessionStorage.setItem(CLE_JETON, valeur);
-    else sessionStorage.removeItem(CLE_JETON);
-  } catch {}
+async function seDeconnecter() {
+  connecte = false;
+  moi = null;
+  // Seule l'API peut effacer un cookie HttpOnly. En cas d'échec réseau, le cookie (sans durée)
+  // disparaîtra à la fermeture du navigateur, et le jeton expire de toute façon après 12 h.
+  await fetch('/api/admin/session', { method: 'DELETE' }).catch(() => {});
+  afficherConnexion();
 }
 
 function el(tag, attributs = {}, ...enfants) {
@@ -119,12 +114,12 @@ async function api(methode, url, corps) {
     method: methode,
     headers: {
       ...(corps !== undefined && { 'content-type': 'application/json' }),
-      ...(jeton && { authorization: `Bearer ${jeton}` }),
     },
     body: corps !== undefined ? JSON.stringify(corps) : undefined,
   });
-  if (reponse.status === 401 && jeton) {
-    memoriser(null);
+  if (reponse.status === 401 && connecte) {
+    connecte = false;
+    moi = null;
     afficherConnexion('Session expirée, reconnecte-toi.');
     throw new Error('Session expirée');
   }
@@ -138,10 +133,10 @@ async function api(methode, url, corps) {
 function afficherSession() {
   remplir(
     document.getElementById('session'),
-    jeton
+    connecte
       ? [
           moi ? el('span', { class: 'aide' }, `${moi.prenom} (${libelleRole(moi.role).toLowerCase()})`) : null,
-          el('button', { onclick: () => { memoriser(null); moi = null; afficherConnexion(); } }, 'Se déconnecter'),
+          el('button', { onclick: () => void seDeconnecter() }, 'Se déconnecter'),
         ]
       : null,
   );
@@ -158,8 +153,8 @@ function afficherConnexion(message) {
         ev.preventDefault();
         try {
           const donnees = new FormData(ev.target);
-          const r = await api('POST', '/session', { motDePasse: donnees.get('motDePasse'), nom: donnees.get('nom') });
-          memoriser((await r.json()).token);
+          await api('POST', '/session', { motDePasse: donnees.get('motDePasse'), nom: donnees.get('nom') });
+          connecte = true;
           await afficherApp();
         } catch (e) {
           remplir(erreur, el('div', { class: 'alerte erreur' }, e.message));
@@ -1374,7 +1369,7 @@ async function afficherApp(vue = vueCourante) {
       'comptes-admin': afficherComptesAdmin,
     }[vue](zone);
   } catch (e) {
-    if (jeton) remplir(zone, el('div', { class: 'alerte erreur' }, e.message));
+    if (connecte) remplir(zone, el('div', { class: 'alerte erreur' }, e.message));
   }
 }
 
@@ -1630,8 +1625,11 @@ async function afficherJournal(zone) {
   );
 }
 
-if (jeton) {
-  afficherApp().catch(() => afficherConnexion());
-} else {
-  afficherConnexion();
-}
+// Au chargement, on demande à l'API si le cookie de session est encore valide.
+api('GET', '/moi')
+  .then(async (r) => {
+    moi = await r.json();
+    connecte = true;
+    await afficherApp();
+  })
+  .catch(() => afficherConnexion());

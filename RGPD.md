@@ -104,8 +104,11 @@ auto-hébergées, CSP `default-src 'self'`).
 | Portabilité | Pas d'export pour le participant (données peu nombreuses, consultables à l'écran) | À décider si demandé |
 | Réclamation | Auprès de la CNIL (cnil.fr) | Mentionné sur la page (11/11/2026) |
 
-Le stockage local du navigateur (`localStorage`) ne contient que le jeton de connexion, strictement
-nécessaire au service : pas de consentement « cookies » requis, mais à mentionner.
+La session de connexion est gardée dans un cookie `HttpOnly` (`gc_session`, 60 jours ; `gc_admin`
+pour l'équipe, effacé à la fermeture du navigateur), et le stockage local (`localStorage`) ne
+contient qu'un indicateur « session ouverte » sans valeur secrète. Les deux sont strictement
+nécessaires au service : pas de consentement « cookies » requis (pas de bandeau), mais mentionnés
+sur `/confidentialite`.
 
 ## 6. À régler avant la mise en ligne
 

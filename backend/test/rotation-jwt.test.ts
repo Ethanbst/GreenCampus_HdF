@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { connecterAdmin } from './aide-admin.js';
+import { avecJeton, jetonDe } from './aide-session.js';
 
 // Procédure « changer JWT_SECRET » (SECURITY.md) : ce qu'elle produit réellement.
 type App = Awaited<ReturnType<typeof buildApp>>;
@@ -22,9 +23,9 @@ afterAll(async () => {
 describe('changement de JWT_SECRET', () => {
   it('déconnecte les participants, qui retrouvent leur compte et leurs données avec leur code', async () => {
     const filiere = (await avant.inject({ method: 'GET', url: '/api/filieres' })).json()[0];
-    const compte = (
-      await avant.inject({ method: 'POST', url: '/api/participants', payload: { filiereId: filiere.id, annee: 'M1', consentement: true } })
-    ).json();
+    const compte = avecJeton(
+      await avant.inject({ method: 'POST', url: '/api/participants', payload: { filiereId: filiere.id, annee: 'M1', consentement: true } }),
+    );
     const ancienJeton = { authorization: `Bearer ${compte.token}` };
     expect((await avant.inject({ method: 'GET', url: '/api/me', headers: ancienJeton })).statusCode).toBe(200);
 
@@ -34,7 +35,7 @@ describe('changement de JWT_SECRET', () => {
 
     const reconnexion = await apres.inject({ method: 'POST', url: '/api/sessions', payload: { codeRecuperation: compte.codeRecuperation } });
     expect(reconnexion.statusCode).toBe(200);
-    const moi = await apres.inject({ method: 'GET', url: '/api/me', headers: { authorization: `Bearer ${reconnexion.json().token}` } });
+    const moi = await apres.inject({ method: 'GET', url: '/api/me', headers: { authorization: `Bearer ${jetonDe(reconnexion)}` } });
     expect(moi.json().pseudo).toBe(compte.participant.pseudo);
   });
 

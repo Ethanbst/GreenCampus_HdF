@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { jetonDe } from './aide-session.js';
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let filiereId: number;
@@ -27,7 +28,8 @@ describe('inscription anonyme', () => {
     expect(body.participant.pseudo).toBeTruthy();
     expect(body.participant.annee).toBe('M2');
     expect(body.codeRecuperation).toMatch(/^.{4}-.{4}-.{4}-.{4}$/);
-    expect(body.token).toBeTruthy();
+    expect(body.token).toBeUndefined();
+    expect(jetonDe(res)).toBeTruthy();
     // Le hash et le sélecteur ne doivent jamais sortir de l'API.
     expect(JSON.stringify(body)).not.toContain('codeVerifHash');
   });
@@ -90,7 +92,7 @@ describe('profil', () => {
   });
 
   it('lit et modifie le profil', async () => {
-    const { token } = (await inscrire()).json();
+    const token = jetonDe(await inscrire());
     const me = await app.inject({ method: 'GET', url: '/api/me', headers: auth(token) });
     expect(me.statusCode).toBe(200);
 
@@ -100,7 +102,9 @@ describe('profil', () => {
   });
 
   it('supprime le compte et invalide la session et le code (RGPD)', async () => {
-    const { token, codeRecuperation } = (await inscrire()).json();
+    const inscription = await inscrire();
+    const token = jetonDe(inscription);
+    const { codeRecuperation } = inscription.json();
     const del = await app.inject({ method: 'DELETE', url: '/api/me', headers: auth(token) });
     expect(del.statusCode).toBe(204);
 

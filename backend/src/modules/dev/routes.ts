@@ -14,7 +14,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         tags: ['Développement'],
         summary: '[DEV] Décaler mes bilans dans le passé de N jours',
-        security: [{ bearerAuth: [] }],
+        security: [{ bearerAuth: [] as string[] }, { cookieParticipant: [] as string[] }],
         body: z.object({ jours: z.number().int().min(1).max(60) }),
         response: { 200: z.object({ bilansDecales: z.number().int() }), 401: erreurSchema },
       },

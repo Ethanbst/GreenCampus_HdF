@@ -76,8 +76,9 @@ export function ProtectionDonnees() {
             30 jours.
           </p>
           <p>
-            Ton navigateur garde ta session de connexion dans son stockage local, pour que tu
-            n'aies pas à te reconnecter à chaque visite. C'est indispensable au fonctionnement :
+            Ton navigateur garde ta session de connexion dans un cookie, pour que tu n'aies pas à te
+            reconnecter à chaque visite (pendant 60 jours au plus, ou jusqu'à ce que tu te
+            déconnectes). Ce cookie est indispensable au fonctionnement et ne sert à rien d'autre :
             il n'y a ni cookie publicitaire ni traceur.
           </p>
         </Card>

@@ -3,6 +3,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { versCsv } from '../src/lib/csv.js';
 import { connecterAdmin, MOT_DE_PASSE_ADMIN_TEST } from './aide-admin.js';
+import { avecJeton } from './aide-session.js';
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let admin: Record<string, string>;
@@ -16,9 +17,9 @@ afterAll(() => app.close());
 
 async function participantAvecActivite() {
   const filieres = (await app.inject({ method: 'GET', url: '/api/filieres' })).json();
-  const p = (
-    await app.inject({ method: 'POST', url: '/api/participants', payload: { filiereId: filieres[0].id, annee: 'L3', consentement: true } })
-  ).json();
+  const p = avecJeton(
+    await app.inject({ method: 'POST', url: '/api/participants', payload: { filiereId: filieres[0].id, annee: 'L3', consentement: true } }),
+  );
   const headers = { authorization: `Bearer ${p.token}` };
   await app.inject({ method: 'POST', url: '/api/bilans', headers, payload: { type: 'STAND', situation: { 'logement . type': 'appartement' } } });
   return { headers, id: p.participant.id as string, pseudo: p.participant.pseudo as string, code: p.codeRecuperation as string };

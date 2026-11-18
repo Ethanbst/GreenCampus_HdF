@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { connecterAdmin } from './aide-admin.js';
+import { jetonDe } from './aide-session.js';
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let admin: { authorization: string; prenom: string };
@@ -16,7 +17,7 @@ beforeAll(async () => {
     url: '/api/participants',
     payload: { filiereId: filiere.id, annee: 'L1', consentement: true },
   });
-  participant = { authorization: `Bearer ${inscription.json().token}` };
+  participant = { authorization: `Bearer ${jetonDe(inscription)}` };
 });
 
 // Les fichiers de test se suivent sur la même base : ne jamais laisser le site en maintenance.
@@ -58,6 +59,8 @@ describe('mode maintenance', () => {
     const stats = await app.inject({ method: 'GET', url: '/api/admin/stats', headers: { authorization: admin.authorization } });
     expect(stats.statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
+    // Se déconnecter reste possible (cookie effacé, aucune écriture en base).
+    expect((await app.inject({ method: 'DELETE', url: '/api/sessions' })).statusCode).toBe(204);
   });
 
   it('se coupe depuis l’admin et l’API répond de nouveau', async () => {

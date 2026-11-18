@@ -55,10 +55,10 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | **A05 Injection** | Requêtes SQL paramétrées (Prisma, gabarits `$queryRaw`). Toutes les entrées validées par des schémas Zod. Réponses du bilan filtrées avant le moteur publicodes (une chaîne y serait une formule). Exports CSV protégés contre l'injection de formules. Échappement systématique côté front (React) et dans `/admin/` (`textContent`). | Fait (tests `ngc`, `admin`) |
 | **A06 Conception non sécurisée** | Anonymat par conception (aucune donnée d'identité). Calcul du bilan uniquement côté serveur. Règles métier anti-triche (3 défis par semaine, gain figé à l'engagement, seuil d'anonymat de 5 au tableau de bord). Ce document. | Fait |
 | **A07 Échecs d'authentification** | Limitation de débit sur l'inscription, la reconnexion et la connexion admin. Comptes admin nominatifs (prénom + mot de passe généré par l'application, jamais choisi) ; verrou par compte (20 échecs en 15 minutes sur un même prénom, pas global), dont la table en mémoire oublie les prénoms inactifs au-delà de 1 000 entrées (des prénoms inventés ne la font pas grossir sans fin). Réponse en temps constant, que le code/prénom existe ou non (hash factice). Sessions admin de 12 heures, revérifiées en base à chaque requête (un compte bloqué perd l'accès immédiatement). | Fait (tests `securite`, `participants`, `comptes-admin`) |
-| | Jeton participant dans un cookie `HttpOnly` plutôt que dans le `localStorage` (voir section 4). | Décision (Ethan B. et Ethan J.) |
+| | Sessions participant et admin dans des cookies `HttpOnly; SameSite=Strict` (`Secure` en production) au lieu du `localStorage`/`sessionStorage`, avec contrôle de l'en-tête `Origin` contre le CSRF (voir section 4). | Fait (18/11/2026, test `session-cookie`) |
 | **A08 Défaillances d'intégrité des logiciels et des données** | CI obligatoire (tests, types, audit, image Docker). Actions épinglées par empreinte. Aucune désérialisation de données non fiables (JSON validé uniquement). | Fait |
 | | Protéger la branche `main` : pull request et CI verte obligatoires (voir section 6). | À faire (propriétaire du dépôt) |
-| **A09 Défaillances de journalisation et d'alerte** | Journal de sécurité en base : connexions et échecs admin, verrouillage, accès admin refusés, codes invalides, dépassements de limite, tentatives de comptes bloqués. Alertes automatiques sur la dernière heure, affichées dans l'admin (onglet Sécurité et vue d'ensemble). Journal des actions de l'équipe avec leur auteur (`ActionAdmin`) : modération, comptes admin, évènements, catalogue des vêtements, corrections des compteurs du jour J et des quantités (avec l'ancienne valeur). Les +1/−1 tapés au stand ne sont volontairement pas journalisés (une ligne par personne noierait le journal). Conservation de 30 jours (adresses IP). | Fait (tests `journal-securite`, `journal-admin`) |
+| **A09 Défaillances de journalisation et d'alerte** | Journal de sécurité en base : connexions et échecs admin, verrouillage, accès admin refusés, codes invalides, dépassements de limite, tentatives de comptes bloqués, requêtes d'un autre site refusées (`ORIGINE_REFUSEE`). Alertes automatiques sur la dernière heure, affichées dans l'admin (onglet Sécurité et vue d'ensemble). Journal des actions de l'équipe avec leur auteur (`ActionAdmin`) : modération, comptes admin, évènements, catalogue des vêtements, corrections des compteurs du jour J et des quantités (avec l'ancienne valeur). Les +1/−1 tapés au stand ne sont volontairement pas journalisés (une ligne par personne noierait le journal). Conservation de 30 jours (adresses IP). | Fait (tests `journal-securite`, `journal-admin`) |
 | **A10 Mauvaise gestion des conditions exceptionnelles** | Gestionnaire d'erreurs global : aucun détail technique renvoyé au client (500 générique). `/health` vérifie la base (503 si elle ne répond pas sous 2 secondes). Taille des requêtes limitée à 256 Ko. Le journal de sécurité ne fait jamais échouer une requête. Authentification « fermée par défaut » (tout échec de vérification refuse l'accès). | Fait (tests `securite`, `journal-securite`) |
 
 ---
@@ -76,12 +76,26 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 
 ---
 
-## 4. Décision à prendre : où garder la session du participant ?
+## 4. Où est gardée la session ? (décidé le 18/11/2026)
 
-**Aujourd'hui** : le front garde le jeton (valable 60 jours) dans le `localStorage`. Si une faille XSS existait un jour dans le front, un script malveillant pourrait le lire et l'envoyer ailleurs.
+**Avant** : le front gardait le jeton participant (valable 60 jours) dans le `localStorage`, et `/admin/` le jeton admin dans le `sessionStorage`. Une faille XSS aurait permis à un script de les lire et de les envoyer ailleurs.
 
-| Option | Avantages | Inconvénients |
+**Maintenant (option B retenue)** : l'API pose la session dans un cookie, que le JavaScript de la page ne peut pas lire.
+
+| | Participant | Administration |
 |---|---|---|
+| Cookie | `gc_session` | `gc_admin` |
+| Attributs | `HttpOnly; SameSite=Strict; Path=/api`, `Secure` en production | `HttpOnly; SameSite=Strict; Path=/api/admin`, `Secure` en production |
+| Durée | `TOKEN_TTL` (60 jours) | Cookie de session (effacé à la fermeture du navigateur), jeton valable `ADMIN_SESSION_TTL` (12 h) |
+| Déconnexion | `DELETE /api/sessions` (et `DELETE /api/me`) | `DELETE /api/admin/session` |
+
+- **Prérequis** : front et API sur le **même domaine** (Nginx sert le front et transmet `/api` et `/admin`), ce qui est le cas du déploiement AWS. En développement, le proxy Vite donne la même origine.
+- **CSRF** : `SameSite=Strict`, plus un contrôle de l'en-tête `Origin` sur toute requête qui modifie des données avec un cookie de session (hook `onRequest` de `plugins/auth.ts`) : il doit correspondre au site lui-même (`Host`) ou à une origine de `CORS_ORIGIN`, sinon `403 ORIGINE_REFUSEE`, journalisé (alerte à partir de 5 par heure).
+- **Bearer toujours accepté** (tests, scripts `db:seed-demo` et d'audit) : un site tiers ne peut pas forger cet en-tête, et le front ne stocke plus aucun jeton à voler. L'API ne renvoie plus le jeton dans le corps des réponses.
+- `Secure` n'est posé qu'en production : hors production, le site tourne en `http://` (téléphone sur le réseau local), où un cookie `Secure` ne serait jamais renvoyé.
+- Une XSS resterait grave (elle pourrait agir **dans** la page tant qu'elle est ouverte), mais ne pourrait plus emporter une session de 60 jours. La CSP stricte et l'échappement de React restent la première défense.
+
+---|---|---|
 | **A. Garder le `localStorage`** | Rien à changer | Vol de session possible en cas de XSS. La CSP stricte et l'échappement de React rendent une XSS peu probable, sans l'exclure |
 | **B. Cookie `HttpOnly; Secure; SameSite=Strict`** posé par l'API | Le jeton devient illisible par JavaScript, donc impossible à voler par XSS | Front et API doivent être servis sur le **même domaine** (Nginx sert le front et redirige `/api`). L'API lit le cookie et ajoute une route de déconnexion. Côté front, on retire la gestion du jeton (ce qui simplifie le code). Protection CSRF assurée par `SameSite=Strict` et une vérification de l'en-tête `Origin` |
 

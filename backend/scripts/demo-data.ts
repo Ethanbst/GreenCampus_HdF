@@ -133,14 +133,15 @@ async function main() {
 
     for (let n = 0; n < nb; n++) {
       // --- Inscription ---
-      const inscription = await (
-        await app.inject({
-          method: 'POST',
-          url: '/api/participants',
-          payload: { filiereId: filiere.id, annee: choisir(annees), consentement: true },
-        })
-      ).json();
-      const headers = { authorization: `Bearer ${inscription.token}` };
+      const reponse = await app.inject({
+        method: 'POST',
+        url: '/api/participants',
+        payload: { filiereId: filiere.id, annee: choisir(annees), consentement: true },
+      });
+      const inscription = reponse.json();
+      // La session arrive dans le cookie gc_session ; l'API accepte aussi ce jeton en Bearer.
+      const jeton = reponse.cookies.find((c) => c.name === 'gc_session')?.value;
+      const headers = { authorization: `Bearer ${jeton}` };
       const participantId: string = inscription.participant.id;
       totalParticipants++;
 

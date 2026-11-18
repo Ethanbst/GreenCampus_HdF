@@ -49,7 +49,7 @@ describe('création de comptes', () => {
       url: '/api/admin/session',
       payload: { motDePasse: compte.motDePasse, nom: 'Nouvel' },
     });
-    expect(connexion.statusCode).toBe(200);
+    expect(connexion.statusCode).toBe(204);
     const liste = await (await app.inject({ method: 'GET', url: '/api/admin/comptes-admin', headers: superAdmin })).json();
     expect(liste.find((c: { prenom: string }) => c.prenom === 'Nouvel').motDePasse).toBeUndefined();
   });
@@ -121,7 +121,7 @@ describe('blocage, réinitialisation et suppression', () => {
     expect(res.statusCode).toBe(200);
     const { motDePasse } = res.json();
     const connexion = await app.inject({ method: 'POST', url: '/api/admin/session', payload: { motDePasse, nom: cible.prenom } });
-    expect(connexion.statusCode).toBe(200);
+    expect(connexion.statusCode).toBe(204);
   });
 
   it('supprime un compte, qui n’apparaît plus dans la liste', async () => {

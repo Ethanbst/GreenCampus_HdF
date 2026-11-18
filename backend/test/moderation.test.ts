@@ -3,6 +3,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { detecterAlertes, SEUILS } from '../src/modules/admin/moderation.js';
 import { connecterAdmin } from './aide-admin.js';
+import { avecJeton } from './aide-session.js';
 
 const HEURE = 60 * 60 * 1000;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -18,9 +19,9 @@ afterAll(() => app.close());
 async function participant(filiereSlug = 'genie-civil') {
   const filieres = (await app.inject({ method: 'GET', url: '/api/filieres' })).json();
   const filiereId = filieres.find((f: { slug: string }) => f.slug === filiereSlug).id;
-  const r = (
-    await app.inject({ method: 'POST', url: '/api/participants', payload: { filiereId, annee: 'L1', consentement: true } })
-  ).json();
+  const r = avecJeton(
+    await app.inject({ method: 'POST', url: '/api/participants', payload: { filiereId, annee: 'L1', consentement: true } }),
+  );
   return { id: r.participant.id as string, pseudo: r.participant.pseudo as string, code: r.codeRecuperation as string, headers: { authorization: `Bearer ${r.token}` } };
 }
 

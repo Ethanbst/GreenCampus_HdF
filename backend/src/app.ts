@@ -86,7 +86,14 @@ export async function buildApp(config: Config) {
     await app.register(swagger, {
       openapi: {
         info: { title: 'API GreenCampus HdF', version: '0.1.0' },
-        components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
+        components: {
+          securitySchemes: {
+            bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+            // Le navigateur utilise ces cookies HttpOnly, posés à la connexion ; Bearer reste accepté (outils, tests).
+            cookieParticipant: { type: 'apiKey', in: 'cookie', name: 'gc_session' },
+            cookieAdmin: { type: 'apiKey', in: 'cookie', name: 'gc_admin' },
+          },
+        },
       },
       transform: jsonSchemaTransform,
     });
@@ -96,7 +103,14 @@ export async function buildApp(config: Config) {
 
   await app.register(prisma);
   await app.register(securite);
-  await app.register(auth, { secret: config.JWT_SECRET, ttl: config.TOKEN_TTL, ttlAdmin: config.ADMIN_SESSION_TTL });
+  await app.register(auth, {
+    secret: config.JWT_SECRET,
+    ttl: config.TOKEN_TTL,
+    ttlAdmin: config.ADMIN_SESSION_TTL,
+    ttlSecondes: config.TOKEN_TTL_SECONDES,
+    cookieSecure: config.NODE_ENV === 'production',
+    origines: config.CORS_ORIGIN.split(',').map((o) => o.trim()),
+  });
   await app.register(ngc);
   await app.register(maintenance);
   await app.register(relances, {

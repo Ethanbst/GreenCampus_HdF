@@ -17,8 +17,9 @@ const schema = z
     PORT: z.coerce.number().int().positive().default(4000),
     DATABASE_URL: z.string().url(),
     JWT_SECRET: z.string().min(32, 'JWT_SECRET doit faire au moins 32 caractères'),
-    // Durée de validité d'une session (format @fastify/jwt : "60d", "12h"...).
-    TOKEN_TTL: z.string().default('60d'),
+    // Durée de validité d'une session (format @fastify/jwt : "60d", "12h"...). Sert aussi de durée
+    // au cookie de session, d'où le format restreint (nombre + s, m, h ou d).
+    TOKEN_TTL: z.string().regex(/^\d+[smhd]$/, 'TOKEN_TTL : un nombre suivi de s, m, h ou d (ex. 60d).').default('60d'),
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
     // Nombre de reverse proxys devant l'API (Caddy = 1). L'IP du client est lue dans X-Forwarded-For
     // en ne faisant confiance qu'à ces proxys : sinon un client pourrait inventer son IP et contourner
@@ -67,6 +68,7 @@ const schema = z
     return {
       ...c,
       TRUST_PROXY: c.TRUST_PROXY ?? (production ? 1 : 0),
+      TOKEN_TTL_SECONDES: Number(c.TOKEN_TTL.slice(0, -1)) * { s: 1, m: 60, h: 3600, d: 86400 }[c.TOKEN_TTL.slice(-1) as 's' | 'm' | 'h' | 'd'],
       DOCS_ENABLED: c.DOCS_ENABLED ?? !production,
       DEMO_ENABLED: c.DEMO_ENABLED ?? !production,
     };

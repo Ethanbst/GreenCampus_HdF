@@ -22,7 +22,7 @@ const questionSchema = z.union([
   }),
 ]);
 
-const securite = [{ bearerAuth: [] }];
+const securite: Record<string, string[]>[] = [{ bearerAuth: [] }, { cookieParticipant: [] }];
 
 const routes: FastifyPluginAsyncZod<{ clePublique: string }> = async (app, opts) => {
   app.get(

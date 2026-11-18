@@ -24,25 +24,22 @@ const routes: FastifyPluginAsyncZod<Options> = async (app, opts) => {
         tags: ['Participants'],
         summary: 'Créer un compte anonyme',
         description:
-          'Génère un pseudo et un code de récupération. Le code n’est renvoyé qu’une seule fois : le participant doit le conserver.',
+          'Génère un pseudo et un code de récupération. Le code n’est renvoyé qu’une seule fois : le participant doit le conserver. La session est ouverte par un cookie HttpOnly (gc_session).',
         body: z.object({
           filiereId: z.number().int().positive(),
           annee: z.enum(Annee),
           consentement: z.literal(true, { error: 'Le consentement est obligatoire.' }),
         }),
         response: {
-          201: z.object({ participant: participantSchema, codeRecuperation: z.string(), token: z.string() }),
+          201: z.object({ participant: participantSchema, codeRecuperation: z.string() }),
           400: erreurSchema,
         },
       },
     },
     async (request, reply) => {
       const { participant, codeRecuperation } = await service.inscrire(app.prisma, request.body);
-      return reply.status(201).send({
-        participant: service.versPublic(participant),
-        codeRecuperation,
-        token: app.signerSession(participant.id),
-      });
+      app.ouvrirSession(reply, participant.id);
+      return reply.status(201).send({ participant: service.versPublic(participant), codeRecuperation });
     },
   );
 
@@ -53,17 +50,19 @@ const routes: FastifyPluginAsyncZod<Options> = async (app, opts) => {
       schema: {
         tags: ['Participants'],
         summary: 'Se reconnecter avec son code de récupération',
+        description: 'Ouvre la session par un cookie HttpOnly (gc_session).',
         body: z.object({ codeRecuperation: z.string().min(1).max(40) }),
         response: {
-          200: z.object({ participant: participantSchema, token: z.string() }),
+          200: z.object({ participant: participantSchema }),
           401: erreurSchema,
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       try {
         const participant = await service.connecter(app.prisma, request.body.codeRecuperation);
-        return { participant: service.versPublic(participant), token: app.signerSession(participant.id) };
+        app.ouvrirSession(reply, participant.id);
+        return { participant: service.versPublic(participant) };
       } catch (e) {
         if (e instanceof ErreurApi && e.code === 'CODE_INVALIDE') await app.journalSecurite(request, 'CODE_INVALIDE');
         if (e instanceof ErreurApi && e.code === 'COMPTE_BLOQUE') await app.journalSecurite(request, 'COMPTE_BLOQUE_TENTATIVE');
@@ -72,7 +71,24 @@ const routes: FastifyPluginAsyncZod<Options> = async (app, opts) => {
     },
   );
 
-  const securite = [{ bearerAuth: [] }];
+  // Sans authentification : efface le cookie, même si la session a déjà expiré.
+  app.delete(
+    '/sessions',
+    {
+      schema: {
+        tags: ['Participants'],
+        summary: 'Se déconnecter',
+        description: 'Efface le cookie de session. Le code de récupération permet de se reconnecter.',
+        response: { 204: z.null() },
+      },
+    },
+    async (_request, reply) => {
+      app.fermerSession(reply);
+      return reply.status(204).send(null);
+    },
+  );
+
+  const securite: Record<string, string[]>[] = [{ bearerAuth: [] }, { cookieParticipant: [] }];
 
   app.get(
     '/me',
@@ -120,6 +136,7 @@ const routes: FastifyPluginAsyncZod<Options> = async (app, opts) => {
     },
     async (request, reply) => {
       await service.supprimer(app.prisma, request.participantId);
+      app.fermerSession(reply);
       return reply.status(204).send(null);
     },
   );

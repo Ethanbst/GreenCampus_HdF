@@ -21,7 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [chargement, setChargement] = useState(true)
 
   useEffect(() => {
-    if (!api.lireToken()) {
+    if (!api.sessionProbable()) {
       setChargement(false)
       return
     }
@@ -46,9 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     async deconnecter() {
       // Appareil partagé (tablette du stand) : on ne veut plus recevoir les rappels de ce compte.
-      // Désabonnement avant d'effacer le jeton, l'API en a besoin pour retirer l'abonnement.
+      // Désabonnement avant de fermer la session, l'API en a besoin pour retirer l'abonnement.
       await desactiverRappels()
-      api.deconnecter()
+      await api.deconnecter()
       setParticipant(null)
     },
     async modifierProfil(data) {
@@ -58,7 +58,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async supprimerCompte() {
       await desactiverRappels()
       await api.supprimerCompte()
-      api.deconnecter()
       setParticipant(null)
     },
   }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import argon2 from 'argon2';
 import type { RoleAdmin } from '@prisma/client';
 import type { buildApp } from '../src/app.js';
+import { jetonDe } from './aide-session.js';
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 
@@ -24,5 +25,5 @@ export async function connecterAdmin(
     headers: options.headers,
     payload: { motDePasse: MOT_DE_PASSE_ADMIN_TEST, nom: prenom },
   });
-  return { authorization: `Bearer ${res.json().token}`, prenom };
+  return { authorization: `Bearer ${jetonDe(res, 'gc_admin')}`, prenom };
 }

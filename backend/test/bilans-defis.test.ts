@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { QUESTIONNAIRES } from '../src/modules/suivis/questionnaire.js';
+import { jetonDe } from './aide-session.js';
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 
@@ -18,7 +19,7 @@ async function nouveauParticipant() {
     url: '/api/participants',
     payload: { filiereId: filieres[0].id, annee: 'L1', consentement: true },
   });
-  return { authorization: `Bearer ${res.json().token}` };
+  return { authorization: `Bearer ${jetonDe(res)}` };
 }
 
 const situationEtudiant = {

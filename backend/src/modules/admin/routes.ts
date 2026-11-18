@@ -91,7 +91,7 @@ const statsSchema = z.object({
   }),
 });
 
-const securiteOpenapi = [{ bearerAuth: [] }];
+const securiteOpenapi: Record<string, string[]>[] = [{ bearerAuth: [] }, { cookieAdmin: [] }];
 
 // Seules routes ouvertes aux comptes BENEVOLE (saisie au stand) : identité, compteur de personnes
 // venues (Jour J) et quantités de vêtements, avec le catalogue en lecture seule. Liste blanche :
@@ -140,12 +140,13 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteBenevoles?: n
       schema: {
         tags: ['Administration'],
         summary: 'Ouvrir une session d’administration (compte nominatif)',
-        description: 'Le prénom identifie le compte admin, créé et géré par un super-admin (voir /admin/comptes-admin).',
+        description:
+          'Le prénom identifie le compte admin, créé et géré par un super-admin (voir /admin/comptes-admin). La session est ouverte par un cookie HttpOnly (gc_admin).',
         body: z.object({ motDePasse: z.string().min(1).max(200), nom: z.string().trim().min(2).max(40) }),
-        response: { 200: z.object({ token: z.string() }), 401: erreurSchema, 429: erreurSchema },
+        response: { 204: z.null(), 401: erreurSchema, 429: erreurSchema },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const prenom = request.body.nom.trim();
       const verrou = verrouDe(prenom);
       if (verrou.estVerrouille()) {
@@ -166,7 +167,18 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteBenevoles?: n
       }
       await app.prisma.compteAdmin.update({ where: { id: compte.id }, data: { derniereConnexionAt: new Date() } });
       await app.journalSecurite(request, 'ADMIN_CONNEXION', { nom: prenom });
-      return { token: app.signerSessionAdmin(compte) };
+      app.ouvrirSessionAdmin(reply, compte);
+      return reply.status(204).send(null);
+    },
+  );
+
+  // Sans authentification : efface le cookie, même si la session a déjà expiré.
+  app.delete(
+    '/session',
+    { schema: { tags: ['Administration'], summary: 'Fermer la session d’administration', response: { 204: z.null() } } },
+    async (_request, reply) => {
+      app.fermerSessionAdmin(reply);
+      return reply.status(204).send(null);
     },
   );
 

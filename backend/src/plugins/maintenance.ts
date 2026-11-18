@@ -49,6 +49,8 @@ export default fp<{ cacheMs?: number }>(async (app, opts) => {
   app.addHook('onRequest', async (request, reply) => {
     const chemin = request.url.split('?')[0];
     if (!chemin.startsWith('/api/') || toujoursOuvert(chemin)) return;
+    // La déconnexion reste possible : elle ne touche pas à la base, seulement au cookie de session.
+    if (request.method === 'DELETE' && chemin === '/api/sessions') return;
     if (!(await active())) return;
     return reply
       .status(503)

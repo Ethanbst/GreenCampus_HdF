@@ -4,6 +4,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { alertesActives, enregistrer, purger } from '../src/modules/securite/service.js';
 import { connecterAdmin } from './aide-admin.js';
+import { avecJeton } from './aide-session.js';
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let admin: Awaited<ReturnType<typeof connecterAdmin>>;
@@ -44,7 +45,7 @@ describe('journal des événements de sécurité', () => {
 
   it('trace les accès à l’administration avec un jeton non autorisé, mais pas l’absence de jeton', async () => {
     const filieres = (await app.inject({ method: 'GET', url: '/api/filieres' })).json();
-    const p = (await app.inject({ method: 'POST', url: '/api/participants', payload: { filiereId: filieres[0].id, annee: 'L1', consentement: true } })).json();
+    const p = avecJeton(await app.inject({ method: 'POST', url: '/api/participants', payload: { filiereId: filieres[0].id, annee: 'L1', consentement: true } }));
 
     await app.inject({ method: 'GET', url: '/api/admin/stats', headers: { ...ip(30), authorization: `Bearer ${p.token}` } });
     await app.inject({ method: 'GET', url: '/api/admin/stats', headers: { ...ip(30), authorization: 'Bearer jeton.falsifie.xyz' } });
@@ -56,7 +57,7 @@ describe('journal des événements de sécurité', () => {
 
   it('trace les tentatives d’un compte bloqué', async () => {
     const filieres = (await app.inject({ method: 'GET', url: '/api/filieres' })).json();
-    const p = (await app.inject({ method: 'POST', url: '/api/participants', payload: { filiereId: filieres[0].id, annee: 'L1', consentement: true } })).json();
+    const p = avecJeton(await app.inject({ method: 'POST', url: '/api/participants', payload: { filiereId: filieres[0].id, annee: 'L1', consentement: true } }));
     await app.inject({ method: 'PATCH', url: `/api/admin/participants/${p.participant.id}`, headers: admin, payload: { bloque: true } });
 
     await app.inject({ method: 'GET', url: '/api/me', headers: { ...ip(40), authorization: `Bearer ${p.token}` } });

@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**190 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**207 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -166,7 +166,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 
 ### Toutes les routes
 
-« participant » = jeton de participant obligatoire (`Authorization: Bearer <jeton>`). « admin » = jeton d'administration obligatoire.
+« participant » = session de participant obligatoire, « admin » = session d'administration obligatoire. Le navigateur envoie la session dans un cookie `HttpOnly` posé par l'API (`gc_session` pour un participant, `gc_admin` pour l'administration) ; l'API accepte aussi le même jeton en `Authorization: Bearer <jeton>` (tests, scripts). Toute requête qui modifie des données avec un cookie de session doit porter un en-tête `Origin` du site (sinon `403 ORIGINE_REFUSEE`, protection CSRF).
 
 | Méthode | Route | Rôle |
 |---|---|---|
@@ -174,11 +174,12 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | GET | `/api/statut` | `{ maintenance }` : le site est-il en maintenance ? Seule route publique encore joignable pendant une maintenance |
 | **Compte** | | |
 | GET | `/api/filieres` | Liste des filières pour le formulaire d'inscription |
-| POST | `/api/participants` | Inscription anonyme : `{ filiereId, annee, consentement: true }` → pseudo, code de récupération (affiché une seule fois), jeton |
-| POST | `/api/sessions` | Reconnexion : `{ codeRecuperation }` → jeton |
+| POST | `/api/participants` | Inscription anonyme : `{ filiereId, annee, consentement: true }` → pseudo, code de récupération (affiché une seule fois) ; ouvre la session (cookie `gc_session`, 60 jours) |
+| POST | `/api/sessions` | Reconnexion : `{ codeRecuperation }` → profil ; ouvre la session (cookie `gc_session`) |
+| DELETE | `/api/sessions` | Déconnexion : efface le cookie de session (sans session requise, ouverte aussi pendant une maintenance) |
 | GET (participant) | `/api/me` | Mon profil |
 | PATCH (participant) | `/api/me` | Modifier filière ou année |
-| DELETE (participant) | `/api/me` | Supprimer mon compte et **toutes** mes données |
+| DELETE (participant) | `/api/me` | Supprimer mon compte et **toutes** mes données (efface aussi le cookie de session) |
 | **Bilan** | | |
 | GET | `/api/bilans/questions-stand` | Les 29 questions de la version courte (texte, type, unité, choix possibles) |
 | POST (participant) | `/api/bilans` | Enregistrer un bilan : `{ type: "STAND" \| "COMPLET", situation: { "<question>": <réponse> } }` |
@@ -208,7 +209,8 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | **Page d'accueil** (public) | | |
 | GET | `/api/evenements` | Évènements publiés, triés par date de début (dates du/des évènements campus) |
 | **Administration** (si `ADMIN_ENABLED=true`) | | |
-| POST | `/api/admin/session` | `{ motDePasse, nom }` (prénom = identifiant du compte) → jeton admin (12 h). Compte inconnu/bloqué/mauvais mot de passe → même erreur générique. 5 essais par minute et par IP, verrou de 15 min après 20 échecs sur un même prénom |
+| POST | `/api/admin/session` | `{ motDePasse, nom }` (prénom = identifiant du compte) → 204 et cookie `gc_admin` (limité à `/api/admin`, sans durée : effacé à la fermeture du navigateur ; jeton valable 12 h). Compte inconnu/bloqué/mauvais mot de passe → même erreur générique. 5 essais par minute et par IP, verrou de 15 min après 20 échecs sur un même prénom |
+| DELETE | `/api/admin/session` | Déconnexion : efface le cookie `gc_admin` |
 | GET (admin, bénévole) | `/api/admin/moi` | Prénom et rôle (`ADMIN`/`SUPER_ADMIN`/`BENEVOLE`) du compte connecté |
 | GET / PUT (admin) | `/api/admin/maintenance` | État du mode maintenance / l'activer ou le couper (`{ actif }`, tout compte admin, journalisé) |
 | GET (super-admin) | `/api/admin/comptes-admin` | Liste des comptes admin |
@@ -270,10 +272,11 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `IDENTIFIANTS_INVALIDES`, `SESSION_ADMIN_INVALIDE` | 401 | Administration : prénom/mot de passe incorrect, session absente ou expirée |
 | `ACCES_REFUSE` | 403 | Jeton de participant sur une route d'administration, ou compte admin sans le rôle super-admin requis |
 | `COMPTE_BLOQUE` | 403 | Compte suspendu par l'équipe (sur toutes les routes du participant et à la reconnexion) |
+| `ORIGINE_REFUSEE` | 403 | Requête qui modifie des données avec un cookie de session, sans en-tête `Origin` du site (protection CSRF, journalisée) |
 | `COMPTE_ADMIN_BLOQUE` | 403 | Compte admin bloqué par un super-admin (revérifié à chaque requête, pas seulement à la connexion) |
 | `PARTICIPANT_INCONNU` | 404 | Administration : participant inexistant ou supprimé |
-| `MAINTENANCE` | 503 | Site en maintenance (activé depuis l'admin) : toute l'API sauf `/api/statut` et `/api/admin/*`, avec `Retry-After`. Le front affiche alors sa page de maintenance |
-| `SESSION_INVALIDE` | 401 | Jeton absent, expiré, ou compte supprimé → renvoyer vers la reconnexion |
+| `MAINTENANCE` | 503 | Site en maintenance (activé depuis l'admin) : toute l'API sauf `/api/statut`, `/api/admin/*` et la déconnexion (`DELETE /api/sessions`), avec `Retry-After`. Le front affiche alors sa page de maintenance |
+| `SESSION_INVALIDE` | 401 | Session absente, expirée, ou compte supprimé → renvoyer vers la reconnexion |
 | `AUCUN_BILAN`, `DEFI_INCONNU`, `ENGAGEMENT_INCONNU`, `EVENEMENT_INCONNU`, `TYPE_INCONNU`, `MATIERE_INCONNUE`, `COMPTE_ADMIN_INCONNU`, `INTROUVABLE` | 404 | Ressource absente |
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE`, `VALIDATION_TROP_TOT` | 409 | Règle des défis non respectée (`VALIDATION_TROP_TOT` : « Tenu » avant `validableAt`) |
 | `NOM_DEJA_UTILISE`, `TYPE_UTILISE`, `MATIERE_UTILISEE` | 409 | Type/matière de vêtement : nom déjà pris, ou suppression refusée car déjà utilisé (désactiver plutôt) |
@@ -313,8 +316,10 @@ Le code de `frontend/` montre un exemple qui fonctionne pour chaque point ci-des
 
 ### Compte et session
 - **Afficher le code de récupération une seule fois**, en grand, avec un **QR code** (bibliothèque côté front, par exemple `qrcode`) et un bouton « copier ». L'API ne le renverra jamais. Insister pour qu'il soit gardé (capture d'écran).
-- Stocker le jeton (par exemple dans `localStorage`) et l'envoyer dans `Authorization: Bearer …`.
-- Sur une erreur `401 SESSION_INVALIDE` : effacer le jeton et proposer la reconnexion par code.
+- **Ne rien stocker** : l'API pose la session dans un cookie `HttpOnly; SameSite=Strict` (`gc_session`, `Secure` en production), que le navigateur renvoie tout seul sur `/api`. Le JavaScript ne voit jamais le jeton (protection contre le vol de session par XSS). Le front garde seulement un indicateur non secret (`greencampus-session` dans `localStorage`) pour ne pas appeler `/api/me` chez quelqu'un qui ne s'est jamais connecté.
+- Appeler l'API en chemins relatifs, **depuis le même site** : le cookie n'est pas envoyé à un autre domaine, et les requêtes qui modifient des données doivent porter l'en-tête `Origin` du site (le navigateur l'ajoute).
+- Se déconnecter avec `DELETE /api/sessions` (seule l'API peut effacer un cookie `HttpOnly`).
+- Sur une erreur `401 SESSION_INVALIDE` : oublier la session et proposer la reconnexion par code.
 - Sur une erreur `403 COMPTE_BLOQUE` : afficher le message renvoyé (compte suspendu par l'équipe) et ne pas proposer de reconnexion.
 - La case de consentement est obligatoire (`consentement: true`), liée à la page `/confidentialite` (voir [section 7](#7-sécurité-et-rgpd)).
 
@@ -437,7 +442,7 @@ redéploie indépendamment (changer le front ne redémarre pas l'API, et inverse
 - **Pseudo** généré (`LoutreAgile42`) et **code de récupération** `XXXX-XXXX-XXXX-XXXX` (alphabet de Crockford, sans I, L, O, U).
 - Motif **sélecteur / vérificateur** : les 6 premiers caractères (sélecteur) sont stockés en clair pour retrouver le compte, les 10 suivants (vérificateur) sont **hachés avec argon2**. Une fuite de la base ne permet pas de se connecter à la place de quelqu'un.
 - La saisie tolère minuscules, espaces et confusions O/0, I/1. Le temps de réponse est le même que le code existe ou non.
-- Session : jeton JWT valable 60 jours (`TOKEN_TTL`).
+- Session : jeton JWT valable 60 jours (`TOKEN_TTL`, aussi durée du cookie `gc_session`), dans un cookie `HttpOnly` (voir [section 4](#compte-et-session)).
 
 ### Bilan carbone (Nos Gestes Climat)
 - Modèle officiel de l'ADEME (`@incubateur-ademe/nosgestesclimat`, France, en français), exécuté avec `publicodes`. Chargé une fois au démarrage, environ 60 à 140 ms par calcul.
@@ -512,7 +517,8 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
 
 ### Administration
 - **Accès** : comptes nominatifs (`CompteAdmin` : prénom unique + mot de passe généré aléatoirement
-  par l'application, jamais choisi par la personne). Connexion `{ motDePasse, nom }` → jeton
+  par l'application, jamais choisi par la personne). Connexion `{ motDePasse, nom }` → cookie
+  `HttpOnly` `gc_admin` (limité à `/api/admin`, effacé à la fermeture du navigateur) contenant un jeton
   portant le rôle `admin` + le rôle du compte (`ADMIN`/`SUPER_ADMIN`), valable 12 h. Un jeton
   admin n'ouvre pas les routes des participants, et inversement (403). Comparaison toujours à
   temps constant (argon2 + hash factice si le prénom est inconnu, pour ne pas laisser deviner
@@ -661,7 +667,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-190 tests, répartis en 21 fichiers :
+207 tests, répartis en 22 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -680,6 +686,7 @@ npm test
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
 | `defis-delai.test.ts` | Délai minimum avant « Tenu » : `validableAt` renvoyé, refus 409 sans rien modifier, « Non tenu » toujours accepté, validation acceptée une fois le délai passé, changement d'avis soumis au délai |
 | `suppression.test.ts` | Script de fin de projet : nom de la base lu dans `DATABASE_URL`, mot de passe jamais affiché, rien de supprimé sans `--confirmer` |
+| `session-cookie.test.ts` | Cookies de session participant et admin (`HttpOnly`, `SameSite=Strict`, chemin, durée, `Secure` en production), aucun jeton dans le corps des réponses, déconnexion et suppression qui effacent le cookie, rôles séparés, **protection CSRF** par l'en-tête `Origin` (même site et `CORS_ORIGIN` acceptés, autre site ou absence refusés et journalisés, Bearer non concerné) |
 | `rotation-jwt.test.ts` | Changement de `JWT_SECRET` : anciennes sessions participant et admin refusées, reconnexion par code de récupération avec les données intactes |
 | `maintenance.test.ts` | Mode maintenance : coupé par défaut, activable par un admin simple, 503 sur l'API publique et participant (même sur une route inconnue), admin et `/health` toujours joignables, remise en ligne, journal (une ligne par bascule réelle), session admin exigée |
 | `benevoles-stats.test.ts` | Rôle bénévole (routes ouvertes, refus en 403 journalisés avant même la validation du corps, liste blanche cohérente avec les routes), limite séparée des bénévoles, statistiques des rappels et de l'évènement, filtres du journal (membre, action, période), export CSV du journal sans pseudo |

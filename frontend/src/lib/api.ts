@@ -1,5 +1,6 @@
-// Client API minimal : chemins relatifs (proxy Vite en dev, même origine en prod),
-// jeton participant en localStorage (persiste au-delà de l'onglet — le token dure 60 jours).
+// Client API minimal : chemins relatifs (proxy Vite en dev, même origine en prod).
+// La session vit dans un cookie HttpOnly posé par l'API (gc_session, 60 jours) : le JavaScript
+// de la page ne voit jamais le jeton, une faille XSS ne pourrait donc pas le voler.
 
 import { signalerMaintenance } from './maintenance'
 
@@ -138,22 +139,27 @@ export type Evenement = {
   dateFin: string | null
 }
 
-const CLE_TOKEN = 'greencampus-token'
+// Simple indicateur (pas un secret) : évite d'appeler /api/me à chaque visite d'une personne
+// qui n'a jamais ouvert de session. La vraie preuve de session reste le cookie.
+const CLE_SESSION = 'greencampus-session'
 
-export function lireToken(): string | null {
+export function sessionProbable(): boolean {
   try {
-    return localStorage.getItem(CLE_TOKEN)
+    // Ancien stockage du jeton (avant le cookie HttpOnly) : on l'efface au passage.
+    localStorage.removeItem('greencampus-token')
+    return localStorage.getItem(CLE_SESSION) === '1'
   } catch {
-    return null
+    // stockage indisponible (navigation privée stricte) : on vérifie auprès de l'API.
+    return true
   }
 }
 
-export function memoriserToken(valeur: string | null) {
+function marquerSession(ouverte: boolean) {
   try {
-    if (valeur) localStorage.setItem(CLE_TOKEN, valeur)
-    else localStorage.removeItem(CLE_TOKEN)
+    if (ouverte) localStorage.setItem(CLE_SESSION, '1')
+    else localStorage.removeItem(CLE_SESSION)
   } catch {
-    // stockage indisponible (navigation privée, etc.) : la session ne survivra pas au rechargement.
+    // stockage indisponible : sans conséquence, voir sessionProbable().
   }
 }
 
@@ -171,17 +177,17 @@ export class ApiError extends Error {
 }
 
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = lireToken()
   const reponse = await fetch(`/api${path}`, {
     ...options,
+    // Valeur par défaut, explicitée : le cookie de session part avec chaque appel au même site.
+    credentials: 'same-origin',
     headers: {
       ...(options.body ? { 'content-type': 'application/json' } : {}),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   })
 
-  if (reponse.status === 401 && token) memoriserToken(null)
+  if (reponse.status === 401) marquerSession(false)
 
   if (!reponse.ok) {
     const corps = await reponse.json().catch(() => null)
@@ -260,20 +266,20 @@ export const corrigerQuiz = (reponses: Record<string, string>) =>
   apiFetch<CorrectionQuiz>('/quiz/reponses', { method: 'POST', body: JSON.stringify({ reponses }) })
 
 export async function inscrire(data: { filiereId: number; annee: Annee; consentement: true }) {
-  const resultat = await apiFetch<{ participant: Participant; codeRecuperation: string; token: string }>('/participants', {
+  const resultat = await apiFetch<{ participant: Participant; codeRecuperation: string }>('/participants', {
     method: 'POST',
     body: JSON.stringify(data),
   })
-  memoriserToken(resultat.token)
+  marquerSession(true)
   return resultat
 }
 
 export async function connecter(codeRecuperation: string) {
-  const resultat = await apiFetch<{ participant: Participant; token: string }>('/sessions', {
+  const resultat = await apiFetch<{ participant: Participant }>('/sessions', {
     method: 'POST',
     body: JSON.stringify({ codeRecuperation }),
   })
-  memoriserToken(resultat.token)
+  marquerSession(true)
   return resultat
 }
 
@@ -282,10 +288,17 @@ export const monProfil = () => apiFetch<Participant>('/me')
 export const modifierProfil = (data: { filiereId?: number; annee?: Annee }) =>
   apiFetch<Participant>('/me', { method: 'PATCH', body: JSON.stringify(data) })
 
-export const supprimerCompte = () => apiFetch<void>('/me', { method: 'DELETE' })
+// L'API efface aussi le cookie de session.
+export async function supprimerCompte() {
+  await apiFetch<void>('/me', { method: 'DELETE' })
+  marquerSession(false)
+}
 
-export function deconnecter() {
-  memoriserToken(null)
+// Le cookie est HttpOnly : seule l'API peut l'effacer. Même si l'appel échoue (réseau coupé),
+// on oublie la session côté page ; le cookie restant expirera de lui-même.
+export async function deconnecter() {
+  marquerSession(false)
+  await apiFetch<void>('/sessions', { method: 'DELETE' }).catch(() => undefined)
 }
 
 export const questionsStand = () => apiFetch<Question[]>('/bilans/questions-stand')

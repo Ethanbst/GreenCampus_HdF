@@ -12,6 +12,7 @@ export const TYPES_EVENEMENT = {
   CODE_INVALIDE: 'info',
   TROP_DE_REQUETES: 'alerte',
   COMPTE_BLOQUE_TENTATIVE: 'info',
+  ORIGINE_REFUSEE: 'alerte',
 } as const;
 export type TypeEvenement = keyof typeof TYPES_EVENEMENT;
 
@@ -23,6 +24,7 @@ export const REGLES_ALERTE: { type: TypeEvenement; seuil: number; message: (n: n
   { type: 'ADMIN_ACCES_SUPER_REFUSE', seuil: 5, message: (n) => `${n} tentatives d’un compte admin non super-admin d’accéder à la gestion des comptes en une heure.` },
   { type: 'ADMIN_ACCES_BENEVOLE_REFUSE', seuil: 5, message: (n) => `${n} tentatives d’un compte bénévole d’accéder à une partie de l’administration qui lui est fermée en une heure.` },
   { type: 'CODE_INVALIDE', seuil: 100, message: (n) => `${n} codes de récupération invalides en une heure (essais de codes au hasard ?).` },
+  { type: 'ORIGINE_REFUSEE', seuil: 5, message: (n) => `${n} requêtes avec un cookie de session venues d’un autre site en une heure (tentative de CSRF ?).` },
   { type: 'TROP_DE_REQUETES', seuil: 50, message: (n) => `${n} dépassements de limite de débit en une heure.` },
 ];
 
