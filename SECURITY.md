@@ -114,17 +114,18 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
       passe depuis l'onglet « Comptes admin »
 - [ ] Clés VAPID générées pour la production (`npx web-push generate-vapid-keys`), différentes de celles de développement
 - [ ] `CORS_ORIGIN` = l'URL HTTPS du front ; `DOCS_ENABLED` et `DEMO_ENABLED` **non définis**
-- [ ] `TRUST_PROXY=2` sur AWS (load balancer puis Nginx ; `1` par défaut s'il n'y a qu'un seul proxy),
-      et Nginx qui **ajoute** l'adresse du load balancer à `X-Forwarded-For`
-      (`$proxy_add_x_forwarded_for`, fichier `deploiement/nginx/greencampus/proxy.conf`)
+- [ ] `TRUST_PROXY` non défini (`1` par défaut en production : Nginx seul devant l'API, pas de
+      load balancer), et Nginx qui **remplace** `X-Forwarded-For` par l'adresse réelle du client
+      (`$remote_addr`, fichier `deploiement/nginx/greencampus/proxy.conf`). Vérifié le 18/11/2026 : un
+      faux `X-Forwarded-For` envoyé par le client est ignoré
 - [ ] **Port de l'API (4000) joignable uniquement par Nginx**, jamais depuis Internet : publier le
-      conteneur sur `127.0.0.1:4000` (pas `-p 4000:4000`), la VM n'acceptant que le port 80 depuis
-      le load balancer. L'API croit les `TRUST_PROXY` derniers relais de `X-Forwarded-For` : si on
+      conteneur sur `127.0.0.1:4000` (pas `-p 4000:4000`), le groupe de sécurité de la VM n'ouvrant
+      que les ports 80 et 443 (ni 22, ni 4000). L'API croit les `TRUST_PROXY` derniers relais de `X-Forwarded-For` : si on
       pouvait l'appeler en direct, chacun inventerait son IP et contournerait toutes les limites de
       débit (vérifié pendant l'audit 2026-11, AUDIT-07)
 - [ ] Base de données non exposée sur Internet (RDS en sous-réseau privé, port 5432 ouvert à la VM seulement, `?sslmode=require`)
 - [ ] Sauvegardes automatiques de la base, testées au moins une fois
-- [ ] Health check du load balancer sur `GET /health` (pas sur `/`), Auto Scaling Group à **une seule** instance
+- [ ] Une **seule** VM (relances, limitation de débit et verrous en mémoire) ; HTTPS Let's Encrypt avec renouvellement automatique, port 80 qui redirige vers 443 ; surveillance externe éventuelle sur `GET /health` (pas sur `/`)
 - [ ] En-têtes de sécurité du front dans Nginx : `deploiement/nginx/greencampus/entetes-front.conf`
       (CSP identique à celle de l'API, HSTS, nosniff, `Referrer-Policy`, `Permissions-Policy`),
       inclus dans chaque `location` statique (un `add_header` de `location` annule ceux du `server`)
@@ -134,7 +135,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
       `NODE_ENV=production`, par sécurité, mais `db:seed-demo` **remplit** à nouveau avec de
       fausses données après avoir vidé — ne pas s'en servir pour un vrai nettoyage avant
       l'événement, seulement en développement)
-- [ ] Journaux du serveur (Nginx, API, load balancer ; CloudWatch) conservés **30 jours au plus** : ils contiennent
+- [ ] Journaux du serveur (Nginx sur la VM, API dans CloudWatch) conservés **30 jours au plus** : ils contiennent
       l'IP de chaque requête (voir `RGPD.md`)
 - [x] Hébergeur situé dans l'UE, renseigné dans `RGPD.md` §4 (AWS Stockholm, eu-north-1, 18/11/2026)
 - [ ] Après le projet (21/12) : supprimer le site, la base et ses sauvegardes (RGPD). En cas de

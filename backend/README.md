@@ -378,7 +378,7 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 | Variable | Production | Rôle |
 |---|---|---|
 | `NODE_ENV` | `production` | Active les garde-fous de production (voir ci-dessous), désactive par défaut `/docs` et `/api/dev/*` |
-| `TRUST_PROXY` | **`2` sur AWS** (`1` par défaut en production) | Nombre de relais devant l'API : load balancer AWS puis Nginx = 2. À ajuster si l'architecture change |
+| `TRUST_PROXY` | ne pas définir (`1` par défaut en production) | Nombre de relais devant l'API : Nginx seul sur la VM = 1. À passer à `2` seulement si un load balancer est ajouté devant Nginx |
 | `DATABASE_URL` | obligatoire | Connexion PostgreSQL. Sur AWS RDS, terminer par `?sslmode=require` |
 | `JWT_SECRET` | obligatoire, ≥ 32 caractères, **secret** | Signature des sessions |
 | `CORS_ORIGIN` | URL du front | Origines autorisées (séparées par des virgules) |
@@ -400,7 +400,7 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 **Architecture retenue (17/11/2026) : AWS, région Stockholm (eu-north-1)**, procédure complète et configuration Nginx dans [`deploiement/`](../deploiement/README.md).
 
 - **Image Docker** : `backend/Dockerfile` (multi-étapes, Node 22 Alpine, utilisateur non root). Au démarrage, elle applique les migrations (`prisma migrate deploy`), puis le seed compilé (`node dist/seed/seed.js` : filières, défis, valeurs des vêtements si vides, premier super-admin si aucun compte), puis lance l'API sur le **port 4000**. Elle inclut l'interface `/admin/`.
-- **Reverse proxy** : load balancer AWS (HTTPS, certificat ACM) puis Nginx sur la VM. **Le HTTPS est indispensable** pour les notifications et le service worker. Avec `NODE_ENV=production`, l'API lit l'IP réelle dans `X-Forwarded-For` pour la limitation de débit.
+- **Reverse proxy** : Nginx sur la VM, seul point d'entrée (HTTPS avec un certificat Let's Encrypt, pas de load balancer pour tenir le budget). **Le HTTPS est indispensable** pour les notifications et le service worker. Avec `NODE_ENV=production`, l'API lit l'IP réelle dans `X-Forwarded-For` pour la limitation de débit.
 - **Une seule instance** de l'API : la limitation de débit, le cache du tableau de bord et le minuteur des relances sont en mémoire. Avec plusieurs instances, les relances partiraient en double.
 - **Sauvegardes** quotidiennes de PostgreSQL (RDS : 7 jours, même région).
 - **Supervision** : `GET /health` vérifie la base de données. Réponse `200 { "status": "ok", "base": "ok" }`, ou `503 { "status": "indisponible" }` si la base ne répond pas sous 2 s. À utiliser comme sonde de santé du conteneur.
