@@ -35,7 +35,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Notifications de relance Web Push | Fonctionnel | Tests automatiques avec un faux envoyeur ; réception réelle vérifiée le 12/11/2026 sur Android (navigateur Brave, site installé sur l'écran d'accueil) et le 17/11/2026 sur iPhone (Safari, site ajouté à l'écran d'accueil, via un tunnel HTTPS) |
 | Tableau de bord collectif (seuil d'anonymat, classement des filières) | Fonctionnel | Tests automatiques, essai manuel |
 | Documentation interactive de l'API (Swagger / OpenAPI) | Fonctionnel | `/docs` |
-| Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord, mon compte, protection des données | En construction | Essai manuel au fil du développement (captures d'écran Playwright) ; pas de suite de tests automatisés |
+| Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord, mon compte, protection des données | Fonctionnel | Parcours Playwright automatiques en CI (`frontend/e2e/`) : inscription, bilan, défi, reconnexion, suppression, admin, maintenance |
 | Image Docker de production | Écrite, compilation vérifiée | À faire : image pas encore construite ni déployée |
 | Interface d'administration `/admin/` (statistiques, activation des défis, 9 exports CSV), même identité visuelle que le site public | Fonctionnel | Tests automatiques, essai manuel |
 | Gestion des vêtements (jour J) : types et matières admin-gérables, quantités récupérées/données par jour, bilan CO2 chiffré | Fonctionnel, mais poids moyens et facteurs d'émission pas encore renseignés | Tests automatiques, essai manuel ; voir section 6 |
@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**215 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**216 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -668,7 +668,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-215 tests, répartis en 22 fichiers :
+216 tests, répartis en 22 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -685,7 +685,7 @@ npm test
 | `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), totaux publics de la collecte (sans session, sans détail), export CSV |
 | `seed-vetements.test.ts` | Chiffres de référence des vêtements : 12 matières et 11 types sourcés, création de ce qui manque, champs vides complétés, valeur déjà saisie jamais écrasée, relance sans doublon |
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
-| `defis-delai.test.ts` | Délai minimum avant « Tenu » : `validableAt` renvoyé, refus 409 sans rien modifier, « Non tenu » toujours accepté, validation acceptée une fois le délai passé, changement d'avis soumis au délai |
+| `defis-delai.test.ts` | Délai minimum avant « Tenu » : `validableAt` renvoyé, refus 409 sans rien modifier, « Non tenu » toujours accepté, validation acceptée une fois le délai passé, changement d'avis soumis au délai ; sans délai (`0`), validation acceptée même si l'horloge de la base est en avance sur celle de l'API |
 | `suppression.test.ts` | Script de fin de projet : nom de la base lu dans `DATABASE_URL`, mot de passe jamais affiché, rien de supprimé sans `--confirmer` |
 | `session-cookie.test.ts` | Cookies de session participant et admin (`HttpOnly`, `SameSite=Strict`, chemin, durée, `Secure` en production), aucun jeton dans le corps des réponses, déconnexion et suppression qui effacent le cookie, rôles séparés, **révocation côté serveur** (cookie recopié refusé après déconnexion, autres appareils non touchés, jeton sans session ou à session expirée/d'un autre compte refusé, sessions effacées avec le compte et à la réinitialisation d'un mot de passe admin, tentative journalisée), **protection CSRF** par l'en-tête `Origin` (même site et `CORS_ORIGIN` acceptés, autre site ou absence refusés et journalisés, Bearer non concerné) |
 | `rotation-jwt.test.ts` | Changement de `JWT_SECRET` : anciennes sessions participant et admin refusées, reconnexion par code de récupération avec les données intactes |

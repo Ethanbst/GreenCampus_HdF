@@ -42,6 +42,12 @@ toutes les pages en clair et en sombre). Le logo garde le corail vif (`--logo`).
 corail passe par `--sur-brand` (clair en thème clair, foncé en thème sombre) : ne jamais écrire de
 couleur en dur pour un texte sur fond `--brand`.
 
+## Parcours automatiques (Playwright)
+
+`npm run test:e2e` pilote un vrai Chromium sur le site complet (API, base dédiée `greencampus_e2e` vidée à
+chaque lancement, front construit) : inscription, bilan, défi, reconnexion, suppression du compte,
+administration et mode maintenance. Lancés aussi en CI. Détail et prérequis : [e2e/README.md](e2e/README.md).
+
 ## Routage
 
 `/` est la page d'accueil publique (`Accueil`, aucune session requise). La connexion

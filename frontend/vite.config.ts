@@ -7,8 +7,10 @@ export default defineConfig({
   server: {
     // Le backend tourne sur :4000 (npm run dev dans backend/) ; ce proxy permet d'appeler
     // l'API en chemins relatifs (fetch('/api/...')), comme le fait déjà backend/admin/admin.js.
+    // API_URL : autre API que celle de dev (parcours Playwright, voir e2e/). `vite preview`
+    // reprend ce proxy (preview.proxy vaut server.proxy par défaut).
     proxy: {
-      '/api': 'http://localhost:4000',
+      '/api': process.env.API_URL ?? 'http://localhost:4000',
     },
   },
 })

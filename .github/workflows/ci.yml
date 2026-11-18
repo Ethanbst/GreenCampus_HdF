@@ -84,6 +84,50 @@ jobs:
         run: node ../.github/scripts/audit.mjs
       - run: npm run build
 
+  e2e:
+    name: Parcours de bout en bout (Playwright)
+    runs-on: ubuntu-latest
+    # Vraie API (sources) sur une base dédiée, front construit et servi par vite preview, Chromium.
+    # Détail et lancement en local : frontend/e2e/README.md.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: greencampus
+          POSTGRES_PASSWORD: greencampus
+          POSTGRES_DB: greencampus_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U greencampus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql://greencampus:greencampus@localhost:5432/greencampus_e2e
+      # Prisma lit DATABASE_URL pour générer le client.
+      DATABASE_URL: postgresql://greencampus:greencampus@localhost:5432/greencampus_e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Dépendances du backend
+        working-directory: backend
+        run: npm ci && npx prisma generate
+      - name: Dépendances du frontend et navigateur Chromium
+        working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Parcours
+        working-directory: frontend
+        run: npm run test:e2e
+
   docker:
     name: Image Docker de production
     runs-on: ubuntu-latest
