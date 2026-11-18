@@ -90,9 +90,9 @@ const onglets = () => {
 // ---------- Mode maintenance (visible depuis tous les onglets) ----------
 
 async function afficherMaintenance(zone) {
-  let etat;
+  let etatSite;
   try {
-    etat = await (await api('GET', '/maintenance')).json();
+    etatSite = await (await api('GET', '/maintenance')).json();
   } catch {
     return remplir(zone, null);
   }
@@ -110,11 +110,11 @@ async function afficherMaintenance(zone) {
   };
   remplir(
     zone,
-    etat.actif
+    etatSite.actif
       ? el(
           'div',
           { class: 'alerte erreur maintenance' },
-          el('span', {}, el('strong', {}, 'Site en maintenance'), ` depuis le ${new Date(etat.depuis).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${etat.par ? ` (activé par ${etat.par})` : ''}. Les étudiants ne peuvent rien faire.`),
+          el('span', {}, el('strong', {}, 'Site en maintenance'), ` depuis le ${new Date(etatSite.depuis).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${etatSite.par ? ` (activé par ${etatSite.par})` : ''}. Les étudiants ne peuvent rien faire.`),
           el('button', { onclick: () => basculer(false) }, 'Remettre le site en ligne'),
         )
       : el(

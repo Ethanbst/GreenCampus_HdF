@@ -77,3 +77,24 @@ describe('délai minimum avant de valider un défi', () => {
     expect((await repondre(headers, engagement.id, 'VALIDE')).statusCode).toBe(409);
   });
 });
+
+describe('sans délai (DEFI_DELAI_VALIDATION_HEURES=0)', () => {
+  it('accepte « Tenu » même si l’horloge de la base est en avance sur celle de l’API', async () => {
+    const sansDelai = await buildApp(loadConfig({ ...process.env, DEFI_DELAI_VALIDATION_HEURES: '0' }));
+    try {
+      const filieres = (await sansDelai.inject({ method: 'GET', url: '/api/filieres' })).json();
+      const inscription = await sansDelai.inject({ method: 'POST', url: '/api/participants', payload: { filiereId: filieres[0].id, annee: 'L2', consentement: true } });
+      const headers = { authorization: `Bearer ${jetonDe(inscription)}` };
+      await sansDelai.inject({ method: 'POST', url: '/api/bilans', headers, payload: { type: 'STAND', situation: {} } });
+      const { defis } = (await sansDelai.inject({ method: 'GET', url: '/api/defis', headers })).json();
+      const engagement = (await sansDelai.inject({ method: 'POST', url: '/api/engagements', headers, payload: { defiId: defis[0].id } })).json();
+      // Cas vécu en CI : createdAt (posé par PostgreSQL) quelques millisecondes après Date.now() côté Node.
+      await sansDelai.prisma.engagement.update({ where: { id: engagement.id }, data: { createdAt: new Date(Date.now() + 5000) } });
+      const res = await sansDelai.inject({ method: 'PATCH', url: `/api/engagements/${engagement.id}`, headers, payload: { statut: 'VALIDE' } });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().statut).toBe('VALIDE');
+    } finally {
+      await sansDelai.close();
+    }
+  });
+});

@@ -152,7 +152,10 @@ export async function repondre(
   // Un défi se tient sur la durée : le valider juste après l'avoir choisi n'a pas de sens (et
   // gonflerait le CO2 évité du tableau de bord). « Non tenu » reste possible à tout moment.
   const validable = validableA(engagement, delaiMs);
-  if (statut === 'VALIDE' && validable.getTime() > Date.now()) {
+  // Délai nul (DEFI_DELAI_VALIDATION_HEURES=0) : aucune vérification. Sinon la comparaison entre
+  // createdAt (horloge de PostgreSQL) et Date.now() (horloge de Node) refuserait parfois une
+  // validation immédiate, la base pouvant avoir quelques millisecondes d'avance.
+  if (statut === 'VALIDE' && delaiMs > 0 && validable.getTime() > Date.now()) {
     const quand = validable.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', hour: '2-digit', minute: '2-digit' });
     throw new ErreurApi(409, 'VALIDATION_TROP_TOT', `Laisse-toi un peu de temps : tu pourras valider ce défi à partir de ${quand}.`);
   }

@@ -27,6 +27,9 @@ const LIBELLES_CATEGORIES: Record<string, string> = {
   NUMERIQUE: 'Numérique',
 }
 
+// Écart toléré entre l'horloge du serveur et celle de l'appareil pour griser « Tenu ».
+const MARGE_HORLOGE_MS = 5_000
+
 const BADGE_STATUT: Record<Engagement['statut'], { variant: 'neutral' | 'eco' | 'alerte'; libelle: string }> = {
   EN_COURS: { variant: 'neutral', libelle: 'En cours' },
   VALIDE: { variant: 'eco', libelle: 'Validé' },
@@ -58,6 +61,8 @@ export function Defis() {
     const [e, i] = await Promise.all([mesEngagements('semaine'), monImpact()])
     setEngagements(e)
     setImpact(i)
+    // Sans cela, un défi tout juste choisi resterait grisé jusqu'au prochain tic de la minute.
+    setMaintenant(Date.now())
   }
 
   useEffect(() => {
@@ -148,7 +153,9 @@ export function Defis() {
             {engagements.map((e) => {
               const badge = BADGE_STATUT[e.statut]
               const validable = new Date(e.validableAt)
-              const tropTot = validable.getTime() > maintenant
+              // Marge : validableAt vient de l'horloge du serveur, qui peut avoir quelques secondes
+              // d'avance sur celle du téléphone. L'API reste seule juge (409 si vraiment trop tôt).
+              const tropTot = validable.getTime() > maintenant + MARGE_HORLOGE_MS
               return (
                 <Card key={e.id} className={styles.carteEngagement}>
                   <div className={styles.enteteCarte}>
