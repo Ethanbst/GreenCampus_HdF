@@ -5,7 +5,7 @@ Application web étudiante pour mesurer et réduire son empreinte carbone : bila
 
 | Dossier | Contenu |
 |---|---|
-| `backend/` | API REST (Node.js, TypeScript, Fastify, Prisma, PostgreSQL) et interface de test : voir [backend/README.md](backend/README.md) |
+| `backend/` | API REST (Node.js, TypeScript, Fastify, Prisma, PostgreSQL) et interface d'administration de l'équipe (`/admin/`) : voir [backend/README.md](backend/README.md) |
 | `frontend/` | Application étudiante (React, Vite, TypeScript) : voir [frontend/README.md](frontend/README.md) |
 | `deploiement/` | Mise en ligne sur AWS (Paris) : configuration Nginx et procédure complète, voir [deploiement/README.md](deploiement/README.md) |
 | `docker-compose.yml` | Base PostgreSQL de développement (`docker compose up -d`) |
@@ -15,4 +15,4 @@ Application web étudiante pour mesurer et réduire son empreinte carbone : bila
 | `AUDIT_SECURITE.md` | Méthode de l'audit de sécurité à mener avant la mise en ligne (OWASP, RGPD, ANSSI) |
 | `RGPD.md` | Données personnelles : registre des traitements, analyse d'impact, sous-traitants, points à régler avant la mise en ligne |
 | `identite/` | Logo en SVG et PNG (site, affiches, Instagram) et son générateur : voir `identite/README.md` |
-| `.github/` | Intégration continue (tests, audit, recherche de secrets, image Docker) et Dependabot |
+| `.github/` | Intégration continue en 4 jobs : backend (tests, types, audit), frontend (lint, build, audit), image Docker de production, recherche de secrets dans tout l'historique (gitleaks, faux positifs dans `.gitleaksignore`). L'audit des dépendances (`scripts/audit.mjs`) bloque toute vulnérabilité « high » ou plus, sauf exception datée et justifiée dans `audit-exceptions.json`. Dependabot chaque semaine (npm, GitHub Actions, Docker) |

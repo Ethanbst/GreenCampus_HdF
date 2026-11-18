@@ -719,9 +719,14 @@ backend/
 │   └── modules/<domaine>/     routes.ts (HTTP et schémas Zod) + service.ts (logique métier)
 │       ├── participants/  filieres/  bilans/  defis/  evenements/
 │       ├── suivis/  tableau-de-bord/  admin/  securite/
+│       │   (admin/ : routes.ts = connexion et contrôle d'accès, puis routes-general, -moderation,
+│       │    -comptes, -stand, -evenements par thème, aides communes dans routes-commun.ts)
 │       ├── guide-ia/  quiz/   IA responsable (contenu, sources, quiz)
 │       └── dev/               outils de test (hors production)
-├── admin/                     interface d'administration servie sur /admin/
+├── admin/                     interface d'administration servie sur /admin/ (HTML, CSS, polices)
+│   └── js/                    modules ES sans étape de build : admin.js (session, onglets,
+│                               maintenance), outils.js (DOM, dialogues, API), graphiques.js,
+│                               un vue-*.js par onglet
 ├── test/                      tests Vitest
 └── Dockerfile
 ```
