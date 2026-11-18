@@ -99,9 +99,10 @@ export function ProtectionDonnees() {
           <h2>Où sont stockées tes données</h2>
           <p>
             Le site et sa base de données sont hébergés par Amazon Web Services (AWS), dans un
-            centre de données situé à Paris. AWS agit uniquement comme prestataire technique et
-            n'utilise pas ces données pour son propre compte. Les sauvegardes quotidiennes de la
-            base restent en France et sont gardées 7 jours.
+            centre de données situé à Stockholm (Suède), dans l'Union européenne. AWS agit
+            uniquement comme prestataire technique et n'utilise pas ces données pour son propre
+            compte. Les sauvegardes quotidiennes de la base restent dans la même région et sont
+            gardées 7 jours.
           </p>
         </Card>
 

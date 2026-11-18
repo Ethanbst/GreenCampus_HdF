@@ -87,7 +87,7 @@ réexaminer si le projet collecte un jour une donnée d'identité (email pour le
 
 | Prestataire | Rôle | Localisation | État |
 |---|---|---|---|
-| Amazon Web Services (AWS) | Héberge l'API, le site et la base PostgreSQL (VM EC2, base RDS, load balancer, journaux CloudWatch) | **France, région eu-west-3 (Paris)** ; sauvegardes de la base dans la même région, 7 jours | Choisi le 17/11/2026. Contrat de sous-traitance : avenant de traitement des données d'AWS (inclus dans les conditions de service). Société mère américaine (Cloud Act) : risque accepté, données stockées en France et pseudonymes |
+| Amazon Web Services (AWS) | Héberge l'API, le site et la base PostgreSQL (VM EC2, base RDS, load balancer, journaux CloudWatch) | **Suède, région eu-north-1 (Stockholm)**, dans l'Union européenne ; sauvegardes de la base dans la même région, 7 jours | Choisi le 17/11/2026 ; région Stockholm imposée par le projet AWS (Paris indisponible), confirmée le 18/11/2026. Contrat de sous-traitance : avenant de traitement des données d'AWS (inclus dans les conditions de service). Société mère américaine (Cloud Act) : risque accepté, données stockées dans l'UE (Suède) et pseudonymes |
 | Services de notification push des navigateurs (Google, Mozilla, Apple) | Acheminent les rappels J+7/J+14 si la personne les active | Hors UE possible (États-Unis pour Google/Apple) | Actif dans le front depuis le 12/11/2026 (page Suivi, opt-in) ; le message ne contient aucune donnée de bilan. Mentionné sur `/confidentialite`. |
 | ADEME (modèle Nos Gestes Climat) | Bibliothèque de calcul exécutée **sur notre serveur** | — | Aucune donnée envoyée à l'ADEME |
 
@@ -114,7 +114,7 @@ sur `/confidentialite`.
 
 - [x] Désigner le **responsable du traitement** et une **adresse de contact**, puis les afficher sur `/confidentialite` (fait le 11/11/2026 ; faire confirmer le responsable par l'encadrant).
 - [x] Compléter `/confidentialite` : base légale (consentement), journal de sécurité (IP, 30 jours), date de dernière visite, jeton stocké dans le navigateur, droit de réclamation auprès de la CNIL ; nuancer « personne ne peut relier ton compte à ton identité » (fait le 11/11/2026).
-- [x] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page (AWS Paris, 17/11/2026).
+- [x] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page (AWS Stockholm, 18/11/2026).
 - [ ] Fixer la **durée de conservation des journaux** du serveur (Nginx, API, load balancer) : 30 jours maximum, comme le journal de sécurité. Prévu : CloudWatch à 30 jours (annoncé par l'équipe infra le 17/11/2026) ; à vérifier sur chaque groupe de logs et sur les logs d'accès du load balancer s'ils sont activés (`deploiement/README.md` §8).
 - [ ] Le **21/12/2026** : supprimer le site, la base et ses sauvegardes. **Responsables désignés
       (12/11/2026) : Ethan Bastien, Ethan Joets et Mahdi Fahs.** Procédure (première version du

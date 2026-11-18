@@ -136,7 +136,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
       l'événement, seulement en développement)
 - [ ] Journaux du serveur (Nginx, API, load balancer ; CloudWatch) conservés **30 jours au plus** : ils contiennent
       l'IP de chaque requête (voir `RGPD.md`)
-- [x] Hébergeur situé dans l'UE, renseigné dans `RGPD.md` §4 (AWS Paris, 17/11/2026)
+- [x] Hébergeur situé dans l'UE, renseigné dans `RGPD.md` §4 (AWS Stockholm, eu-north-1, 18/11/2026)
 - [ ] Après le projet (21/12) : supprimer le site, la base et ses sauvegardes (RGPD). En cas de
       reprise par un autre projet, redemander l'accord des participants dans l'application au
       lieu de simplement les prévenir (voir `RGPD.md` §6)

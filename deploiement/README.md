@@ -7,7 +7,7 @@ Procédure de mise en ligne de GreenCampus HdF sur l'architecture choisie par l'
 ## 1. Architecture
 
 ```
-Internet --HTTPS 443--> Load balancer (ALB, certificat ACM, région eu-west-3 Paris)
+Internet --HTTPS 443--> Load balancer (ALB, certificat ACM, région eu-north-1 Stockholm)
                            |  HTTP 80, depuis l'ALB seulement
                            v
          VM t3.small, Amazon Linux 2023 (Auto Scaling Group min 1 / max 1, sous-réseau privé)
@@ -65,7 +65,7 @@ Génération du fichier d'environnement au démarrage de la VM (droits `600`, ja
 
 ```sh
 install -d -m 700 /etc/greencampus
-aws ssm get-parameters-by-path --region eu-west-3 --path /greencampus/prod/ --with-decryption \
+aws ssm get-parameters-by-path --region eu-north-1 --path /greencampus/prod/ --with-decryption \
   --query 'Parameters[*].[Name,Value]' --output text \
   | sed 's#^/greencampus/prod/##; s#\t#=#' > /etc/greencampus/api.env
 chmod 600 /etc/greencampus/api.env
@@ -82,7 +82,7 @@ docker run -d --name greencampus-api --restart unless-stopped \
   -p 127.0.0.1:4000:4000 \
   --env-file /etc/greencampus/api.env \
   --log-driver awslogs \
-  --log-opt awslogs-region=eu-west-3 \
+  --log-opt awslogs-region=eu-north-1 \
   --log-opt awslogs-group=/greencampus/api \
   --log-opt awslogs-create-group=true \
   <image>

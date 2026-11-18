@@ -397,7 +397,7 @@ Contenu à afficher, dans l'ordre de `GET /api/guide-ia` :
 | `TOKEN_TTL`, `RATE_LIMIT_*`, `RELANCE_INTERVALLE_MIN`, `TABLEAU_CACHE_SECONDES` | valeurs par défaut | Réglages fins |
 
 ### Déploiement
-**Architecture retenue (17/11/2026) : AWS Paris**, procédure complète et configuration Nginx dans [`deploiement/`](../deploiement/README.md).
+**Architecture retenue (17/11/2026) : AWS, région Stockholm (eu-north-1)**, procédure complète et configuration Nginx dans [`deploiement/`](../deploiement/README.md).
 
 - **Image Docker** : `backend/Dockerfile` (multi-étapes, Node 22 Alpine, utilisateur non root). Au démarrage, elle applique les migrations (`prisma migrate deploy`), puis le seed compilé (`node dist/seed/seed.js` : filières, défis, valeurs des vêtements si vides, premier super-admin si aucun compte), puis lance l'API sur le **port 4000**. Elle inclut l'interface `/admin/`.
 - **Reverse proxy** : load balancer AWS (HTTPS, certificat ACM) puis Nginx sur la VM. **Le HTTPS est indispensable** pour les notifications et le service worker. Avec `NODE_ENV=production`, l'API lit l'IP réelle dans `X-Forwarded-For` pour la limitation de débit.

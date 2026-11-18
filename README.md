@@ -7,7 +7,7 @@ Application web étudiante pour mesurer et réduire son empreinte carbone : bila
 |---|---|
 | `backend/` | API REST (Node.js, TypeScript, Fastify, Prisma, PostgreSQL) et interface d'administration de l'équipe (`/admin/`) : voir [backend/README.md](backend/README.md) |
 | `frontend/` | Application étudiante (React, Vite, TypeScript) : voir [frontend/README.md](frontend/README.md) |
-| `deploiement/` | Mise en ligne sur AWS (Paris) : configuration Nginx et procédure complète, voir [deploiement/README.md](deploiement/README.md) |
+| `deploiement/` | Mise en ligne sur AWS (Stockholm) : configuration Nginx et procédure complète, voir [deploiement/README.md](deploiement/README.md) |
 | `docker-compose.yml` | Base PostgreSQL de développement (`docker compose up -d`) |
 | `docker/` | Script d'initialisation Postgres (`postgres-init.sql`, crée aussi la base de test) |
 | `scripts/dev.ps1` | Démarrage simplifié du dev local (vérifie la position git, lance Postgres, migrations, backend et frontend) |
