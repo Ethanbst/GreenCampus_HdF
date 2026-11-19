@@ -16,6 +16,7 @@ import {
 import type { Config } from './config.js';
 import { installerGestionErreurs } from './lib/errors.js';
 import adminRoutes from './modules/admin/routes.js';
+import annonceRoutes from './modules/annonce/routes.js';
 import bilansRoutes from './modules/bilans/routes.js';
 import defisRoutes from './modules/defis/routes.js';
 import devRoutes from './modules/dev/routes.js';
@@ -28,6 +29,7 @@ import quizRoutes from './modules/quiz/routes.js';
 import suivisRoutes from './modules/suivis/routes.js';
 import tableauRoutes from './modules/tableau-de-bord/routes.js';
 import vetementsRoutes from './modules/vetements/routes.js';
+import annonce from './plugins/annonce.js';
 import auth from './plugins/auth.js';
 import maintenance from './plugins/maintenance.js';
 import ngc from './plugins/ngc.js';
@@ -112,6 +114,7 @@ export async function buildApp(config: Config) {
   });
   await app.register(ngc);
   await app.register(maintenance);
+  await app.register(annonce);
   await app.register(relances, {
     clePublique: config.VAPID_PUBLIC_KEY,
     clePrivee: config.VAPID_PRIVATE_KEY,
@@ -136,6 +139,7 @@ export async function buildApp(config: Config) {
   await app.register(
     async (api) => {
       await api.register(statutRoutes);
+      await api.register(annonceRoutes);
       await api.register(filieresRoutes);
       await api.register(evenementsRoutes);
       await api.register(participantsRoutes, {

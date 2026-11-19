@@ -1,15 +1,8 @@
-import { api, confirmer, date, el, notifier, remplir, tableau } from './outils.js';
+import { api, confirmer, date, el, notifier, remplir, tableau, versDatetimeLocal } from './outils.js';
 
 // ---------- Évènements (page d'accueil publique) ----------
 
 let evenementEnEdition = null;
-
-function versDatetimeLocal(iso) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 export async function afficherEvenements(zone) {
   const liste = await (await api('GET', '/evenements')).json();

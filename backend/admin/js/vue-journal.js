@@ -27,6 +27,9 @@ const LIBELLES_ACTIONS = {
   CORRECTION_QUANTITE_VETEMENT: 'Correction d’une quantité de vêtements',
   MAINTENANCE_ACTIVEE: 'Site mis en maintenance',
   MAINTENANCE_DESACTIVEE: 'Site remis en ligne',
+  ANNONCE_PUBLIEE: 'Publication du message d’information',
+  ANNONCE_RETIREE: 'Retrait du message d’information',
+  ANNONCE_ENREGISTREE: 'Message d’information enregistré sans publication',
 };
 
 // PostgreSQL (jsonb) réordonne les clés : on remet « avant » devant « apres » pour la lecture.

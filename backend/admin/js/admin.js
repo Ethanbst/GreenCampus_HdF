@@ -1,4 +1,5 @@
 import { api, confirmer, contenu, el, estBenevole, etat, libelleRole, notifier, remplir } from './outils.js';
+import { afficherAnnonce } from './vue-annonce.js';
 import { afficherComptesAdmin } from './vue-comptes.js';
 import { afficherTableau } from './vue-ensemble.js';
 import { afficherEvenements } from './vue-evenements.js';
@@ -69,6 +70,7 @@ function afficherConnexion(message) {
 const VUES_BASE = [
   ['ensemble', 'Vue d’ensemble'],
   ['evenements', 'Évènements'],
+  ['annonce', 'Message du site'],
   ['stand', 'Jour J'],
   ['vetements', 'Vêtements'],
   ['participants', 'Participants'],
@@ -153,6 +155,7 @@ async function afficherApp(vue = vueCourante) {
     await {
       ensemble: afficherTableau,
       evenements: afficherEvenements,
+      annonce: afficherAnnonce,
       stand: afficherStand,
       vetements: afficherVetements,
       participants: afficherParticipants,

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
+import { Annonce } from './Annonce'
 import styles from './Layout.module.css'
 
 const ONGLETS_PARTICIPANT = [
@@ -67,6 +68,7 @@ export function Layout() {
           </NavLink>
         ))}
       </nav>
+      <Annonce />
       <Outlet />
       <footer className={styles.footer}>
         <Link to="/equipe">L'équipe</Link>

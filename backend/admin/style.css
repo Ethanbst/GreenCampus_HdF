@@ -286,3 +286,13 @@ button.lien:hover:not(:disabled) { background: none; color: var(--brand-strong);
   table.quantites .compteur { gap: .25rem; }
   table.quantites .compteur button { padding: .5rem .6rem; }
 }
+
+/* ---------- Message du site : aperçu du bandeau (même rendu que frontend/src/components/Annonce.module.css) ---------- */
+.bandeau { display: flex; align-items: flex-start; gap: .7rem; padding: .75rem 1rem; border-radius: var(--r-sm); border-left: 5px solid var(--eco); background: var(--eco-tint); color: var(--ink); }
+.bandeau p { margin: 0; overflow-wrap: anywhere; }
+.bandeau .pictogramme { flex: none; display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--eco); color: var(--surface); font-weight: 800; font-size: .85rem; line-height: 1; }
+.bandeau.ATTENTION { border-left-color: var(--warning); background: var(--warning-tint); }
+.bandeau.ATTENTION .pictogramme { background: var(--warning); }
+.bandeau.IMPORTANT { border-left-color: var(--danger); background: var(--danger-tint); }
+.bandeau.IMPORTANT .pictogramme { background: var(--danger); }
+.carte > small.aide { display: block; color: var(--muted); font-size: .8rem; margin-top: .2rem; text-align: right; }

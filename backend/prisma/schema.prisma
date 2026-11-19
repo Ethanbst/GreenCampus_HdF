@@ -317,3 +317,21 @@ model Maintenance {
   depuis DateTime?
   par    String?
 }
+
+enum NiveauAnnonce {
+  INFO
+  ATTENTION
+  IMPORTANT
+}
+
+// Message d'information affiché en bandeau sur tout le site public (une seule ligne, id = 1 :
+// un seul message à la fois). Publié ou retiré depuis l'admin, disparaît seul après `fin`.
+model Annonce {
+  id        Int           @id @default(1)
+  texte     String
+  niveau    NiveauAnnonce @default(INFO)
+  publiee   Boolean       @default(false)
+  fin       DateTime?
+  par       String?
+  updatedAt DateTime      @updatedAt
+}

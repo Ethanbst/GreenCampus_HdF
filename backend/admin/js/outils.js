@@ -140,6 +140,14 @@ export async function telecharger(jeu, bouton) {
 
 // Identité et rôle du compte connecté.
 export const estBenevole = () => etat.moi?.role === 'BENEVOLE';
+// Valeur d'un <input type="datetime-local"> (heure locale du navigateur).
+export function versDatetimeLocal(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export const date = (d) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
 export const chiffre = (valeur, libelle) => el('div', { class: 'kpi' }, el('strong', {}, valeur), el('span', {}, libelle));

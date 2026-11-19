@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ErreurApi } from '../../lib/errors.js';
 import { VerrouEchecs } from '../../lib/verrou.js';
 import { erreurSchema } from '../../lib/schemas.js';
+import routesAnnonce from './routes-annonce.js';
 import routesComptes from './routes-comptes.js';
 import routesEvenements from './routes-evenements.js';
 import routesGeneral from './routes-general.js';
@@ -131,6 +132,7 @@ const routes: FastifyPluginAsyncZod<{ limiteComptes: number; limiteBenevoles?: n
     await prive.register(routesComptes, { limiteComptes: opts.limiteComptes, limiteBenevoles: opts.limiteBenevoles });
     await prive.register(routesStand);
     await prive.register(routesEvenements);
+    await prive.register(routesAnnonce);
   });
 };
 

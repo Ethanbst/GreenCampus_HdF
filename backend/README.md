@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**216 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**224 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -171,6 +171,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | Méthode | Route | Rôle |
 |---|---|---|
 | **Site** | | |
+| GET | `/api/annonce` | `{ annonce }` : message d'information en cours (texte, niveau `INFO`/`ATTENTION`/`IMPORTANT`, fin, version), ou `null`. Affiché en bandeau sur toutes les pages du site |
 | GET | `/api/statut` | `{ maintenance }` : le site est-il en maintenance ? Seule route publique encore joignable pendant une maintenance |
 | **Compte** | | |
 | GET | `/api/filieres` | Liste des filières pour le formulaire d'inscription |
@@ -212,6 +213,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | POST | `/api/admin/session` | `{ motDePasse, nom }` (prénom = identifiant du compte) → 204 et cookie `gc_admin` (limité à `/api/admin`, sans durée : effacé à la fermeture du navigateur ; jeton valable 12 h). Compte inconnu/bloqué/mauvais mot de passe → même erreur générique. 5 essais par minute et par IP, verrou de 15 min après 20 échecs sur un même prénom |
 | DELETE | `/api/admin/session` | Déconnexion : ferme la session en base et efface le cookie `gc_admin` |
 | GET (admin, bénévole) | `/api/admin/moi` | Prénom et rôle (`ADMIN`/`SUPER_ADMIN`/`BENEVOLE`) du compte connecté |
+| GET / PUT (admin) | `/api/admin/annonce` | Message d'information du site / l'enregistrer, le publier ou le retirer (`{ texte, niveau, publiee, fin? }`, 300 caractères max, un seul message à la fois, fermé aux bénévoles, journalisé) |
 | GET / PUT (admin) | `/api/admin/maintenance` | État du mode maintenance / l'activer ou le couper (`{ actif }`, tout compte admin, journalisé) |
 | GET (super-admin) | `/api/admin/comptes-admin` | Liste des comptes admin |
 | POST (super-admin) | `/api/admin/comptes-admin` | `{ prenom, role? }` → crée un compte, mot de passe généré renvoyé **une seule fois**. Refusé (409) au-delà de `ADMIN_LIMITE_COMPTES` (admins) ou `ADMIN_LIMITE_BENEVOLES` (bénévoles), ou si le prénom existe déjà |
@@ -281,6 +283,7 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `LIMITE_DEFIS`, `DEJA_ENGAGE`, `DEFI_NON_PERTINENT`, `ENGAGEMENT_TERMINE`, `VALIDATION_TROP_TOT` | 409 | Règle des défis non respectée (`VALIDATION_TROP_TOT` : « Tenu » avant `validableAt`) |
 | `NOM_DEJA_UTILISE`, `TYPE_UTILISE`, `MATIERE_UTILISEE` | 409 | Type/matière de vêtement : nom déjà pris, ou suppression refusée car déjà utilisé (désactiver plutôt) |
 | `PRENOM_DEJA_UTILISE`, `LIMITE_COMPTES_ATTEINTE`, `ACTION_SUR_SOI_MEME`, `DERNIER_SUPER_ADMIN` | 409 | Comptes admin : prénom déjà pris, `ADMIN_LIMITE_COMPTES` ou `ADMIN_LIMITE_BENEVOLES` atteinte, auto-blocage/auto-suppression refusé, dernier super-admin actif |
+| `DATE_PASSEE` | 400 | Message d'information publié avec une date de fin déjà passée |
 | `DATES_INCOHERENTES` | 400 | Évènement dont la fin est avant le début (création ou modification) |
 | `SUIVI_PAS_ENCORE_DISPONIBLE`, `SUIVI_DEJA_REMPLI` | 409 | Questionnaire trop tôt ou déjà rempli |
 | `TROP_DE_REQUETES` | 429 | Limite de débit atteinte |
@@ -550,7 +553,7 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
   y compris une route ajoutée plus tard, renvoie 403 et est notée au journal de sécurité
   (`ADMIN_ACCES_BENEVOLE_REFUSE`, alerte au-delà de 5 par heure). Leurs corrections de compteurs
   figurent au journal avec leur prénom, comme pour les admins.
-- **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, résumé de l'évènement — personnes venues, vêtements récupérés et donnés, CO2 évité —, rappels — participants abonnés, relances envoyées et questionnaires remplis par étape —, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Jour J* (nombre de personnes venues) ; *Vêtements* (catégories, quantités récupérées/données, bilan CO2 — voir ci-dessous) ; *Participants* (modération) ; *Journal* (actions de l'équipe, y compris la gestion des comptes admin, filtrables par membre, action et période, export CSV) ; *Sécurité* (journal et alertes, OWASP A09) ; *Comptes admin* (super-admin seulement, voir ci-dessus). Même identité visuelle que le site public (`admin/style.css`, `admin/fonts/`).
+- **Page `/admin/`**, par onglet : *Vue d'ensemble* (chiffres clés, résumé de l'évènement — personnes venues, vêtements récupérés et donnés, CO2 évité —, rappels — participants abonnés, relances envoyées et questionnaires remplis par étape —, bilans par jour, tableau des défis — choisis, validés, non tenus, CO2 évité — avec une case pour les activer ou désactiver, répartition des réponses aux questionnaires J+7 / J+14, boutons d'export) ; *Évènements* (créer/publier/dépublier/supprimer les évènements affichés sur la page d'accueil publique) ; *Message du site* (bandeau d'information en haut de toutes les pages publiques : texte de 300 caractères maximum, type Info / Attention / Important, date de fin facultative, aperçu ; un seul message à la fois ; un message Important ne peut pas être masqué par les visiteurs) ; *Jour J* (nombre de personnes venues) ; *Vêtements* (catégories, quantités récupérées/données, bilan CO2 — voir ci-dessous) ; *Participants* (modération) ; *Journal* (actions de l'équipe, y compris la gestion des comptes admin, filtrables par membre, action et période, export CSV) ; *Sécurité* (journal et alertes, OWASP A09) ; *Comptes admin* (super-admin seulement, voir ci-dessus). Même identité visuelle que le site public (`admin/style.css`, `admin/fonts/`).
 - **Utilisation au stand (téléphone)** : l'onglet ouvert reste dans l'adresse (`/admin/#vetements`), donc recharger la page ne fait pas changer d'onglet. Les tableaux larges défilent dans leur cadre. Dans *Vêtements*, chaque combinaison type et matière déjà saisie dans la journée a ses boutons −1 / +1 (récupérés et donnés), et « Corriger » modifie les deux totaux ensemble. La journée proposée par défaut est celle du jour en heure locale, recalculée à chaque affichage. Les confirmations et saisies passent par une fenêtre intégrée à la page (Échap ou « Annuler » n'exécutent rien), les erreurs par un message en haut de l'écran.
 - **Exports CSV** pour Excel ou LibreOffice en français : séparateur `;`, virgule décimale, BOM UTF-8, dates à l'heure de Paris. Les cellules commençant par `= + - @` sont neutralisées (**injection de formules**). Les participants n'y figurent que par leur identifiant aléatoire (ni pseudo, ni code) : ce sont des données pseudonymes, à ne pas publier telles quelles.
 
@@ -616,6 +619,7 @@ Le tableau de bord public étant mis en cache 10 s, une exclusion y apparaît au
 | `Session` | Sessions ouvertes (participant **ou** compte admin, contrainte `CHECK`) : l'id est repris dans le jeton (`jti`). Déconnexion = ligne supprimée, donc un cookie recopié ne vaut plus rien. Aucune IP ni navigateur. Effacées avec le compte, et à la réinitialisation d'un mot de passe admin ; lignes expirées purgées automatiquement (au plus une fois par heure) |
 | `EvenementSecurite` | Journal des événements de sécurité (OWASP A09), contient des IP, purgé à 30 jours |
 | `Evenement` | Évènements de la page d'accueil publique, statut brouillon/publié |
+| `Annonce` | Message d'information du site (une seule ligne : texte, niveau, publié ou non, date de fin facultative, modifié par qui), géré depuis l'admin |
 | `Maintenance` | Mode maintenance du site (une seule ligne : actif, depuis quand, activé par qui), basculé depuis l'admin |
 
 Toutes les données d'un participant sont supprimées en cascade avec son compte.
@@ -668,7 +672,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-216 tests, répartis en 22 fichiers :
+224 tests, répartis en 23 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -693,6 +697,7 @@ npm test
 | `benevoles-stats.test.ts` | Rôle bénévole (routes ouvertes, refus en 403 journalisés avant même la validation du corps, liste blanche cohérente avec les routes), limite séparée des bénévoles, statistiques des rappels et de l'évènement, filtres du journal (membre, action, période), export CSV du journal sans pseudo |
 | `journal-admin.test.ts` | Journal des actions de l'équipe : évènements, saisie directe des compteurs (avec l'ancienne valeur, sans les +1/−1), catalogue et quantités de vêtements, suppression refusée non journalisée, consultation via `/journal` |
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
+| `annonce.test.ts` | Message d'information : brouillon invisible, publication sans authentification, un seul message (le nouveau remplace l'ancien, version qui change), retrait, date de fin (retrait automatique malgré le cache), date passée / texte vide ou trop long / niveau inconnu refusés, journal, fermé aux bénévoles |
 | `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, fin avant le début refusée, CRUD admin, 404, auth requise |
 
 Les tests utilisent la base `greencampus_test`. Ils y appliquent les migrations puis vident ses tables, et **refusent de tourner sur une base dont le nom ne finit pas par `_test`**.

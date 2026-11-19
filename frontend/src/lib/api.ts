@@ -208,6 +208,14 @@ export const listerFilieres = () => apiFetch<Filiere[]>('/filieres')
 
 export const listerEvenements = () => apiFetch<Evenement[]>('/evenements')
 
+export type NiveauAnnonce = 'INFO' | 'ATTENTION' | 'IMPORTANT'
+
+// Message d'information publié depuis l'admin (bandeau en haut de toutes les pages).
+// `version` change à chaque modification : sert à réafficher un message masqué puis modifié.
+export type Annonce = { texte: string; niveau: NiveauAnnonce; fin: string | null; version: string }
+
+export const lireAnnonce = () => apiFetch<{ annonce: Annonce | null }>('/annonce')
+
 export const tableauDeBord = () => apiFetch<TableauDeBord>('/tableau-de-bord')
 
 export type CollecteVetements = {
