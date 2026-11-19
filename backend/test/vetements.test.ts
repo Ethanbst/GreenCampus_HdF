@@ -26,7 +26,7 @@ describe('types de vêtements', () => {
   });
 
   it('crée un type avec un poids moyen facultatif', async () => {
-    const sansPoids = await creerType('Chaussettes');
+    const sansPoids = await creerType('Écharpe');
     expect(sansPoids.statusCode).toBe(201);
     expect(sansPoids.json().poidsMoyenGrammes).toBeNull();
 

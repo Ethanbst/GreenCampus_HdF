@@ -19,12 +19,12 @@ const types = [
 afterAll(() => prisma.$disconnect());
 
 describe('chiffres de référence des vêtements', () => {
-  it('liste les 12 matières et 11 types validés, avec une source par matière', () => {
+  it('liste les 12 matières et 7 types validés, avec une source par matière', () => {
     expect(MATIERES).toHaveLength(12);
-    expect(TYPES).toHaveLength(11);
+    expect(TYPES).toHaveLength(7);
     expect(MATIERES.every((m) => m.facteur > 0 && m.source.startsWith('Ecobalyse'))).toBe(true);
     expect(TYPES.every((t) => Number.isInteger(t.poids) && t.poids > 0)).toBe(true);
-    expect(new Set([...MATIERES, ...TYPES].map((x) => x.nom)).size).toBe(23);
+    expect(new Set([...MATIERES, ...TYPES].map((x) => x.nom)).size).toBe(19);
   });
 
   it('crée, complète les champs vides, ne touche jamais une valeur déjà saisie, et se relance sans doublon', async () => {

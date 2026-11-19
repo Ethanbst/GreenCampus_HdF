@@ -38,10 +38,9 @@ export const TYPES: { nom: string; poids: number }[] = [
   { nom: 'Pantalon / Short', poids: 450 },
   { nom: 'Pull', poids: 550 },
   { nom: 'Manteau / Veste', poids: 950 },
-  { nom: 'Maillot de bain', poids: 100 },
-  { nom: 'Chaussettes', poids: 40 },
-  { nom: 'Caleçon (tissé)', poids: 40 },
-  { nom: 'Boxer / Slip (tricoté)', poids: 30 },
+  // Pas de sous-vêtements (chaussettes, caleçons, boxers, slips) ni de maillots de bain : refusés
+  // à la collecte pour raison d'hygiène
+  // (décision de l'équipe, 2026-11-19).
 ];
 
 export type RapportVetements = { crees: string[]; completes: string[]; differents: string[] };

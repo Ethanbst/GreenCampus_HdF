@@ -481,9 +481,11 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
 - Chaque type a un **poids moyen** (grammes) et chaque matière un **facteur d'émission** (kg
   CO2e par kg de matière) avec sa **source**. Les deux restent facultatifs en base : jamais de
   valeur inventée, et l'admin peut les corriger (par exemple après une vraie pesée).
-- **Valeurs de départ** : `npm run db:seed` crée les 12 matières et 11 types ci-dessous
+- **Valeurs de départ** : `npm run db:seed` crée les 12 matières et 7 types ci-dessous
   (`prisma/vetements.ts`). Il ne remplit que les champs vides et n'écrase jamais une valeur déjà
-  saisie ; il affiche celles qui diffèrent des chiffres prévus. Relançable sans risque.
+  saisie ; il affiche celles qui diffèrent des chiffres prévus. Relançable sans risque. Pas de
+  sous-vêtements (chaussettes, caleçons, boxers, slips) ni de maillots de bain : refusés à la
+  collecte pour raison d'hygiène.
 
   | Matière | kg CO2e/kg | | Type | Poids moyen |
   |---|---|---|---|---|
@@ -494,10 +496,10 @@ récupérés) et une **journée de don** (vêtements donnés), chacune identifi�
   | Polyester recyclé | 12,19 | | Pantalon / Short | 450 g |
   | Nylon | 27,38 | | Pull | 550 g |
   | Acrylique | 25,43 | | Manteau / Veste | 950 g |
-  | Élasthanne | 20,73 | | Maillot de bain | 100 g |
-  | Viscose | 18,85 | | Chaussettes | 40 g |
-  | Laine | 57,32 | | Caleçon (tissé) | 40 g |
-  | Lin | 11,03 | | Boxer / Slip (tricoté) | 30 g |
+  | Élasthanne | 20,73 | | | |
+  | Viscose | 18,85 | | | |
+  | Laine | 57,32 | | | |
+  | Lin | 11,03 | | | |
   | Chanvre | 10,12 | | | |
 
   Sources : facteurs = simulateur [Ecobalyse](https://ecobalyse.beta.gouv.fr) (outil
@@ -687,7 +689,7 @@ npm test
 | `comptes-admin.test.ts` | Accès réservé aux super-admins, création (mot de passe affiché une fois, prénom unique, limite de comptes), blocage (perte d'accès immédiate), garde-fous anti-auto-action et dernier super-admin, réinitialisation de mot de passe, suppression |
 | `compteurs.test.ts` | Jour J (personnes venues) : auth, valeur par défaut, incrément/décrément sans descendre sous zéro, saisie manuelle, historique, export CSV |
 | `vetements.test.ts` | Types/matières (CRUD, noms uniques, suppression refusée si utilisé), quantités par jour (incrément, correction), bilan CO2 (calcul exact, `donneesIncompletes`), totaux publics de la collecte (sans session, sans détail), export CSV |
-| `seed-vetements.test.ts` | Chiffres de référence des vêtements : 12 matières et 11 types sourcés, création de ce qui manque, champs vides complétés, valeur déjà saisie jamais écrasée, relance sans doublon |
+| `seed-vetements.test.ts` | Chiffres de référence des vêtements : 12 matières et 7 types sourcés, création de ce qui manque, champs vides complétés, valeur déjà saisie jamais écrasée, relance sans doublon |
 | `securite.test.ts` | Limitation de débit, verrou admin après trop d'échecs (et oubli des verrous inactifs), comparaisons à temps constant, en-têtes de sécurité |
 | `defis-delai.test.ts` | Délai minimum avant « Tenu » : `validableAt` renvoyé, refus 409 sans rien modifier, « Non tenu » toujours accepté, validation acceptée une fois le délai passé, changement d'avis soumis au délai ; sans délai (`0`), validation acceptée même si l'horloge de la base est en avance sur celle de l'API |
 | `suppression.test.ts` | Script de fin de projet : nom de la base lu dans `DATABASE_URL`, mot de passe jamais affiché, rien de supprimé sans `--confirmer` |
