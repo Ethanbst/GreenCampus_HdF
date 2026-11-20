@@ -7,7 +7,7 @@ test('questionnaire : question d’information ajoutée par l’admin, répondue
   const erreursAdmin = surveillerErreurs(page)
   const texte = `Comment viens-tu au campus ? (${Date.now() % 100000})`
   await connecterAdmin(page)
-  await page.locator('#onglets button', { hasText: 'Questionnaire' }).click()
+  await page.locator('#onglets [data-onglet]', { hasText: 'Questionnaire' }).click()
   await expect(page.getByRole('heading', { name: 'Questionnaire du bilan' })).toBeVisible()
   await page.getByRole('button', { name: 'Question d’information' }).click()
   await page.locator('#info-texte').fill(texte)
