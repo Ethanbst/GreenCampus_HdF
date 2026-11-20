@@ -30,16 +30,26 @@ function grouper(questions: Question[]) {
   return [...groupes.entries()]
 }
 
-// Réponses du formulaire → situation envoyée à l'API (champs vides ou nombres invalides ignorés).
+// Hors des bornes renvoyées par l'API, la réponse serait refusée à l'enregistrement.
+function horsBornes(q: Question, valeur: string | undefined) {
+  if (q.type !== 'nombre' || valeur === undefined || valeur === '') return false
+  const n = Number(valeur)
+  return !Number.isFinite(n) || n < (q.min ?? 0) || (q.max !== null && n > q.max)
+}
+
+// Les plats se comptent sur 14 repas par semaine (midi et soir) : l'API refuse un total plus élevé.
+const REPAS_MAX_SEMAINE = 14
+const estPlat = (q: Question) => q.dottedName.startsWith('alimentation . plats . ')
+
+// Réponses du formulaire → situation envoyée à l'API (champs vides ou hors bornes ignorés).
 function versSituation(questions: Question[], reponses: Record<string, string>, garder?: (q: Question) => boolean) {
   const situation: Record<string, number | string> = {}
   for (const q of questions) {
     const valeur = reponses[q.dottedName]
     if (valeur === undefined || valeur === '' || (garder && !garder(q))) continue
     if (q.type === 'nombre') {
-      const n = Number(valeur)
-      if (!Number.isFinite(n) || n < 0) continue
-      situation[q.dottedName] = n
+      if (horsBornes(q, valeur)) continue
+      situation[q.dottedName] = Number(valeur)
     } else {
       situation[q.dottedName] = valeur
     }
@@ -103,8 +113,19 @@ export function Bilan() {
 
   const groupes = useMemo(() => (questions ? grouper(questions) : []), [questions])
 
+  const repas = (questions ?? [])
+    .filter((q) => estPlat(q) && estApplicable(q) && !horsBornes(q, reponses[q.dottedName]))
+    .reduce((somme, q) => somme + (Number(reponses[q.dottedName]) || 0), 0)
+  const tropDeRepas = repas > REPAS_MAX_SEMAINE
+  const reponsesInvalides =
+    tropDeRepas || (questions ?? []).some((q) => estApplicable(q) && horsBornes(q, reponses[q.dottedName]))
+
   async function soumettre() {
     setErreur(null)
+    if (reponsesInvalides) {
+      setErreur('Corrige les réponses signalées en rouge avant d’enregistrer.')
+      return
+    }
     setEnCours(true)
     // Une réponse devenue sans objet (ex. km en voiture alors qu'on n'en prend jamais) n'est pas enregistrée.
     const situation = versSituation(questions ?? [], reponses, estApplicable)
@@ -181,8 +202,11 @@ export function Bilan() {
                     <input
                       id={q.dottedName}
                       type="number"
-                      min={0}
+                      min={q.min ?? 0}
+                      max={q.max ?? undefined}
                       className={styles.input}
+                      aria-invalid={horsBornes(q, reponses[q.dottedName]) || undefined}
+                      aria-describedby={horsBornes(q, reponses[q.dottedName]) ? `${q.dottedName}-erreur` : undefined}
                       value={reponses[q.dottedName] ?? ''}
                       onChange={(ev) => setReponses((r) => ({ ...r, [q.dottedName]: ev.target.value }))}
                     />
@@ -203,6 +227,17 @@ export function Bilan() {
                     ))}
                   </select>
                 )}
+                {horsBornes(q, reponses[q.dottedName]) && (
+                  <span id={`${q.dottedName}-erreur`} className={styles.aideErreur}>
+                    Entre {q.min ?? 0} et {q.max}{q.unite ? ` ${q.unite}` : ''}.
+                  </span>
+                )}
+                {q === qs.filter(estPlat).at(-1) && (
+                  <p className={tropDeRepas ? styles.compteurErreur : styles.compteur} aria-live="polite">
+                    Repas renseignés : {repas} / {REPAS_MAX_SEMAINE} par semaine (midi et soir)
+                    {tropDeRepas && '. Retire des repas pour revenir à 14 au plus.'}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -221,7 +256,7 @@ export function Bilan() {
             Annuler
           </Button>
         )}
-        <Button onClick={soumettre} disabled={enCours || !questions}>
+        <Button onClick={soumettre} disabled={enCours || !questions || reponsesInvalides}>
           {enCours ? 'Calcul en cours…' : 'Enregistrer mon bilan'}
         </Button>
         </div>

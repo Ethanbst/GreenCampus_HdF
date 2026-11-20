@@ -34,6 +34,8 @@ const questionSchema = z.object({
   type: z.enum(['nombre', 'choix', 'oui-non']),
   unite: z.string().nullable(),
   possibilites: z.array(z.object({ valeur: z.string(), titre: z.string() })),
+  min: z.number().nullable().describe('Valeur minimale (questions « nombre »)'),
+  max: z.number().nullable().describe('Valeur maximale (questions « nombre »)'),
 });
 
 const securite: Record<string, string[]>[] = [{ bearerAuth: [] }, { cookieParticipant: [] }];

@@ -12,6 +12,8 @@ type RegleBrute = {
   unité?: string;
   mosaique?: unknown;
   'une possibilité'?: string[];
+  plancher?: number;
+  plafond?: number;
 };
 
 export const CATEGORIES = {
@@ -36,6 +38,9 @@ export type Question = {
   type: TypeQuestion;
   unite: string | null;
   possibilites: { valeur: string; titre: string }[];
+  // Bornes d'une question « nombre » (plancher/plafond du modèle, ou bornes du projet). null sinon.
+  min: number | null;
+  max: number | null;
 };
 
 export type ResultatBilan = {
@@ -51,6 +56,24 @@ export class ErreurSituation extends Error {
 }
 
 const VALEUR_MAX = 10_000_000;
+
+// Bornes ajoutées par le projet quand le modèle n'en donne pas (sinon « 500 h de bus par semaine » passait).
+const BORNES_PROJET: Record<string, { min?: number; max?: number }> = {
+  'transport . transports commun . bus . heures par semaine': { max: 40 },
+  'transport . transports commun . métro ou tram . heures par semaine': { max: 40 },
+};
+
+// Les plats se comptent sur 14 repas par semaine (midi et soir), comme les suggestions du modèle.
+// Chaque plat est borné à 21 par le modèle, mais leur total ne l'est pas : on le plafonne.
+export const QUESTIONS_PLATS = [
+  'alimentation . plats . végétalien . nombre',
+  'alimentation . plats . végétarien . nombre',
+  'alimentation . plats . viande blanche . nombre',
+  'alimentation . plats . viande rouge . nombre',
+  'alimentation . plats . poisson gras . nombre',
+  'alimentation . plats . poisson blanc . nombre',
+];
+export const REPAS_MAX_SEMAINE = 14;
 
 export class ModeleNgc {
   private regles: Record<string, RegleBrute>;
@@ -74,6 +97,7 @@ export class ModeleNgc {
     let type: TypeQuestion = 'oui-non';
     if (options) type = 'choix';
     else if (regle.unité || typeof this.engine.evaluate(dottedName).nodeValue === 'number') type = 'nombre';
+    const projet = BORNES_PROJET[dottedName] ?? {};
     return {
       dottedName,
       question: regle.question!,
@@ -90,6 +114,8 @@ export class ModeleNgc {
               valeur,
               titre: this.regles[`${dottedName} . ${valeur}`]?.titre ?? valeur,
             })),
+      min: type === 'nombre' ? Math.max(0, projet.min ?? regle.plancher ?? 0) : null,
+      max: type === 'nombre' ? Math.min(VALEUR_MAX, projet.max ?? regle.plafond ?? VALEUR_MAX) : null,
     };
   }
 
@@ -114,6 +140,13 @@ export class ModeleNgc {
       else if (normalisee === undefined) erreurs.push({ champ: cle, message: this.messageType(q) });
       else situation[cle] = normalisee;
     }
+    const repas = QUESTIONS_PLATS.reduce((somme, q) => somme + (typeof situation[q] === 'number' ? (situation[q] as number) : 0), 0);
+    if (repas > REPAS_MAX_SEMAINE) {
+      erreurs.push({
+        champ: 'alimentation . plats',
+        message: `Au plus ${REPAS_MAX_SEMAINE} repas par semaine au total (midi et soir) : ${repas} renseignés.`,
+      });
+    }
     if (erreurs.length) throw new ErreurSituation(erreurs);
     return situation;
   }
@@ -124,7 +157,9 @@ export class ModeleNgc {
       return brute !== undefined && q.possibilites.some((p) => p.valeur === brute) ? `'${brute}'` : undefined;
     }
     if (typeof valeur === 'number') {
-      return Number.isFinite(valeur) && valeur >= 0 && valeur <= VALEUR_MAX ? valeur : undefined;
+      const min = q.min ?? 0;
+      const max = q.max ?? VALEUR_MAX;
+      return Number.isFinite(valeur) && valeur >= min && valeur <= max ? valeur : undefined;
     }
     if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
     return valeur === 'oui' || valeur === 'non' ? valeur : undefined;
@@ -132,6 +167,7 @@ export class ModeleNgc {
 
   private messageType(q: Question): string {
     if (q.type === 'choix') return `Valeur attendue parmi : ${q.possibilites.map((p) => p.valeur).join(', ')}.`;
+    if (q.type === 'nombre') return `Valeur attendue : un nombre entre ${q.min} et ${q.max}.`;
     return 'Valeur attendue : un nombre positif, ou "oui" / "non".';
   }
 

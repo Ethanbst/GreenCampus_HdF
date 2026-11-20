@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**224 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**228 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -182,7 +182,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | PATCH (participant) | `/api/me` | Modifier filière ou année |
 | DELETE (participant) | `/api/me` | Supprimer mon compte et **toutes** mes données (efface aussi le cookie de session) |
 | **Bilan** | | |
-| GET | `/api/bilans/questions-stand` | Les 29 questions de la version courte (texte, type, unité, choix possibles) |
+| GET | `/api/bilans/questions-stand` | Les 29 questions de la version courte (texte, type, unité, bornes `min`/`max`, choix possibles) |
 | POST (participant) | `/api/bilans` | Enregistrer un bilan : `{ type: "STAND" \| "COMPLET", situation: { "<question>": <réponse> } }` |
 | POST (participant) | `/api/bilans/estimation` | Estimation en direct pendant la saisie, **sans rien enregistrer** : `{ situation }` → `{ totalKg, parCategorie, applicables }` (questions du stand qui ont encore un sens avec ces réponses) |
 | GET (participant) | `/api/bilans` | Historique de mes bilans |
@@ -327,7 +327,8 @@ Le code de `frontend/` montre un exemple qui fonctionne pour chaque point ci-des
 - La case de consentement est obligatoire (`consentement: true`), liée à la page `/confidentialite` (voir [section 7](#7-sécurité-et-rgpd)).
 
 ### Bilan carbone : point important
-- `GET /api/bilans/questions-stand` donne la liste, les textes, les types (`nombre`, `choix`, `oui-non`), les unités et les libellés des choix.
+- `GET /api/bilans/questions-stand` donne la liste, les textes, les types (`nombre`, `choix`, `oui-non`), les unités, les bornes `min`/`max` des questions « nombre » et les libellés des choix.
+- **Bornes des réponses** (depuis le 2026-11-20) : une réponse « nombre » hors de `min`/`max` est refusée (`400 SITUATION_INVALIDE`, « Valeur attendue : un nombre entre X et Y »). Les bornes viennent du modèle ADEME (`plancher`/`plafond` : 0 à 21 repas par type de plat, 0 à 10 cafés par jour, 1 à 99 999 km en voiture…) ; le projet ajoute 0 à 40 h/semaine pour le bus et le métro/tram, que le modèle ne borne pas (`BORNES_PROJET` dans `src/lib/ngc.ts`). Les 6 types de plats sont en plus plafonnés à **14 repas par semaine au total** (champ d'erreur `alimentation . plats`). Les bilans déjà enregistrés ne sont pas revalidés.
 - **Une question non posée vaut la moyenne française.** Par exemple, sans réponse à « km en voiture », le calcul compte 11 849 km/an, ce qui gonfle le transport d'un étudiant. Le front doit donc :
   1. **savoir quelles questions sont applicables** selon les réponses précédentes : `POST /api/bilans/estimation` renvoie la liste `applicables` (c'est ce que fait `frontend/`). Exemple : « motorisation » et « km » seulement si la personne utilise une voiture ; « heures de bus » seulement si elle prend le bus ;
   2. poser toutes les sous-questions applicables ;
@@ -642,7 +643,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 - Administration par comptes nominatifs (prénom + mot de passe généré par l'application, haché argon2, comparaison à temps constant même pour un prénom inconnu), avec un rôle distinct de celui des participants.
 - Exports CSV protégés contre l'injection de formules.
 - Modération : alertes de triche, exclusion des statistiques, blocage et journal des actions de l'équipe.
-- **Pas d'injection publicodes** : en publicodes, une chaîne est une formule. Seules les questions connues du modèle sont acceptées, avec des valeurs contrôlées (nombre positif, oui/non, choix prévus).
+- **Pas d'injection publicodes** : en publicodes, une chaîne est une formule. Seules les questions connues du modèle sont acceptées, avec des valeurs contrôlées (nombre dans les bornes du modèle, oui/non, choix prévus).
 - Toutes les entrées sont validées par des schémas Zod. Les champs inconnus sont ignorés.
 - Limitation de débit sur l'inscription, la connexion et le calcul de bilan. Les limites sont larges, car tout le campus peut sortir par une seule IP.
 - En-têtes de sécurité (Helmet), CORS limité au front.
@@ -674,14 +675,14 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-224 tests, répartis en 23 fichiers :
+228 tests, répartis en 23 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
 | `recovery-code.test.ts` | Format, tolérance de saisie et unicité des codes ; pseudos |
 | `participants.test.ts` | Inscription, consentement, reconnexion, profil, suppression, limitation de débit, erreurs en français |
-| `ngc.test.ts` | Calcul du bilan, validation et normalisation des réponses, **refus des injections**, questions du stand, existence des actions des défis, personnalisation des gains, calcul des semaines |
-| `bilans-defis.test.ts` | Bilans de bout en bout, catalogue, recommandations, cycle complet d’un engagement, changement d’avis sans réécrire la date de 1re réponse, isolation entre participants, suppression en cascade complète (bilans, défis, suivis, abonnements push, relances, session) |
+| `ngc.test.ts` | Calcul du bilan, validation et normalisation des réponses, **refus des injections**, bornes des réponses et plafond de 14 repas, questions du stand, existence des actions des défis, personnalisation des gains, calcul des semaines |
+| `bilans-defis.test.ts` | Bilans de bout en bout, bornes exposées et réponses hors bornes refusées, catalogue, recommandations, cycle complet d’un engagement, changement d’avis sans réécrire la date de 1re réponse, isolation entre participants, suppression en cascade complète (bilans, défis, suivis, abonnements push, relances, session) |
 | `tableau-relances.test.ts` | Seuil d'anonymat, cumul du CO2 évité, questionnaires J+7 / J+14, abonnements, envoi unique des relances, abonnements expirés |
 | `ia.test.ts` | Guide (chaque chiffre a une source), quiz (aucune réponse divulguée avant de jouer, correction, refus des choix inconnus, anonymat), tableau de bord, admin et export du quiz, question J+14 |
 | `moderation.test.ts` | Détection des alertes, liste filtrée et recherche, fiche, exclusion (effet sur le tableau de bord public), blocage (session et reconnexion), annulation de défi, suppression, journal avec auteur et motif |

@@ -32,6 +32,9 @@ export type Question = {
   type: 'nombre' | 'choix' | 'oui-non'
   unite: string | null
   possibilites: { valeur: string; titre: string }[]
+  // Bornes acceptées par l'API pour une question « nombre » (null pour les autres).
+  min: number | null
+  max: number | null
 }
 
 export type Bilan = {
