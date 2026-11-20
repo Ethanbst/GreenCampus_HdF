@@ -47,7 +47,19 @@ export type Bilan = {
   createdAt: string
 }
 
-export type BilanDetail = Bilan & { situation: Record<string, number | string> }
+// `informations` : réponses aux questions « information » (hors calcul), par identifiant de question.
+export type BilanDetail = Bilan & { situation: Record<string, number | string>; informations: Record<string, number | string> }
+
+// Question de l'équipe, hors calcul de l'empreinte (statistiques anonymes) : nombre borné ou choix.
+export type QuestionInformation = {
+  id: string
+  question: string
+  type: 'nombre' | 'choix'
+  unite: string | null
+  possibilites: { valeur: string; titre: string }[]
+  min: number | null
+  max: number | null
+}
 
 export type CategorieDefi = 'TRANSPORT' | 'ALIMENTATION' | 'LOGEMENT' | 'DIVERS' | 'NUMERIQUE'
 
@@ -313,6 +325,7 @@ export async function deconnecter() {
 }
 
 export const questionsStand = () => apiFetch<Question[]>('/bilans/questions-stand')
+export const questionsInformation = () => apiFetch<QuestionInformation[]>('/bilans/questions-information')
 
 export async function dernierBilan(): Promise<BilanDetail | null> {
   try {
@@ -323,8 +336,8 @@ export async function dernierBilan(): Promise<BilanDetail | null> {
   }
 }
 
-export const enregistrerBilan = (situation: Record<string, number | string>) =>
-  apiFetch<Bilan>('/bilans', { method: 'POST', body: JSON.stringify({ type: 'STAND', situation }) })
+export const enregistrerBilan = (situation: Record<string, number | string>, informations: Record<string, number | string> = {}) =>
+  apiFetch<Bilan>('/bilans', { method: 'POST', body: JSON.stringify({ type: 'STAND', situation, informations }) })
 
 export type Estimation = { totalKg: number; parCategorie: Record<Categorie, number>; applicables: string[] }
 

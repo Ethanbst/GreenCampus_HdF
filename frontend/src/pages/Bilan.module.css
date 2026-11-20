@@ -143,3 +143,8 @@
 .input[aria-invalid='true'] {
   border-color: var(--danger);
 }
+.aideCarte {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: var(--sp-2);
+}

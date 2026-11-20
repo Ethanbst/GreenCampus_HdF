@@ -43,6 +43,8 @@ export type Question = {
   max: number | null;
 };
 
+export type Bornes = { min: number | null; max: number | null };
+
 export type ResultatBilan = {
   totalKg: number;
   parCategorie: Record<Categorie, number>;
@@ -55,7 +57,7 @@ export class ErreurSituation extends Error {
   }
 }
 
-const VALEUR_MAX = 10_000_000;
+export const VALEUR_MAX = 10_000_000;
 
 // Bornes ajoutées par le projet quand le modèle n'en donne pas (sinon « 500 h de bus par semaine » passait).
 const BORNES_PROJET: Record<string, { min?: number; max?: number }> = {
@@ -123,6 +125,20 @@ export class ModeleNgc {
     return this.questions.get(dottedName);
   }
 
+  toutesQuestions(): IterableIterator<Question> {
+    return this.questions.values();
+  }
+
+  // Limites strictes du modèle (plancher/plafond) : les bornes réglées dans l'administration doivent
+  // rester à l'intérieur. Sans plafond dans le modèle, VALEUR_MAX (les bornes du projet sont un réglage
+  // par défaut, pas une limite).
+  limitesModele(dottedName: string): { min: number; max: number } | null {
+    const q = this.questions.get(dottedName);
+    if (q?.type !== 'nombre') return null;
+    const regle = this.regles[dottedName];
+    return { min: Math.max(0, regle.plancher ?? 0), max: Math.min(VALEUR_MAX, regle.plafond ?? VALEUR_MAX) };
+  }
+
   titre(dottedName: string): string | undefined {
     return this.regles[dottedName]?.titre;
   }
@@ -130,14 +146,16 @@ export class ModeleNgc {
   // Une situation venant du client n'est jamais passée telle quelle au moteur : en publicodes, une chaîne est
   // une expression (elle pourrait référencer d'autres règles). On n'accepte donc que des questions connues,
   // avec des nombres, oui/non, ou une des possibilités prévues par le modèle.
-  validerSituation(brute: Record<string, ValeurReponse>): Situation {
+  // `bornes` remplace, question par question, les bornes par défaut (réglages du questionnaire admin).
+  validerSituation(brute: Record<string, ValeurReponse>, bornes?: ReadonlyMap<string, Bornes>): Situation {
     const situation: Situation = {};
     const erreurs: { champ: string; message: string }[] = [];
     for (const [cle, valeur] of Object.entries(brute)) {
       const q = this.questions.get(cle);
-      const normalisee = q ? this.normaliser(q, valeur) : undefined;
-      if (!q) erreurs.push({ champ: cle, message: 'Question inconnue du modèle Nos Gestes Climat.' });
-      else if (normalisee === undefined) erreurs.push({ champ: cle, message: this.messageType(q) });
+      const b = (q && bornes?.get(cle)) ?? q;
+      const normalisee = q && b ? this.normaliser(q, valeur, b) : undefined;
+      if (!q || !b) erreurs.push({ champ: cle, message: 'Question inconnue du modèle Nos Gestes Climat.' });
+      else if (normalisee === undefined) erreurs.push({ champ: cle, message: this.messageType(q, b) });
       else situation[cle] = normalisee;
     }
     const repas = QUESTIONS_PLATS.reduce((somme, q) => somme + (typeof situation[q] === 'number' ? (situation[q] as number) : 0), 0);
@@ -151,23 +169,23 @@ export class ModeleNgc {
     return situation;
   }
 
-  private normaliser(q: Question, valeur: ValeurReponse): number | string | undefined {
+  private normaliser(q: Question, valeur: ValeurReponse, b: Bornes): number | string | undefined {
     if (q.type === 'choix') {
       const brute = typeof valeur === 'string' ? valeur.replace(/^'(.*)'$/, '$1') : undefined;
       return brute !== undefined && q.possibilites.some((p) => p.valeur === brute) ? `'${brute}'` : undefined;
     }
     if (typeof valeur === 'number') {
-      const min = q.min ?? 0;
-      const max = q.max ?? VALEUR_MAX;
+      const min = b.min ?? 0;
+      const max = b.max ?? VALEUR_MAX;
       return Number.isFinite(valeur) && valeur >= min && valeur <= max ? valeur : undefined;
     }
     if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
     return valeur === 'oui' || valeur === 'non' ? valeur : undefined;
   }
 
-  private messageType(q: Question): string {
+  private messageType(q: Question, b: Bornes): string {
     if (q.type === 'choix') return `Valeur attendue parmi : ${q.possibilites.map((p) => p.valeur).join(', ')}.`;
-    if (q.type === 'nombre') return `Valeur attendue : un nombre entre ${q.min} et ${q.max}.`;
+    if (q.type === 'nombre') return `Valeur attendue : un nombre entre ${b.min ?? 0} et ${b.max ?? VALEUR_MAX}.`;
     return 'Valeur attendue : un nombre positif, ou "oui" / "non".';
   }
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { ADMIN, URL_ADMIN, connecterAdmin, surveillerErreurs } from './outils.ts'
 
-const ONGLETS_SUPER = ['Vue d’ensemble', 'Évènements', 'Message du site', 'Jour J', 'Vêtements', 'Participants', 'Journal', 'Sécurité', 'Comptes admin']
+const ONGLETS_SUPER = ['Vue d’ensemble', 'Évènements', 'Message du site', 'Questionnaire', 'Jour J', 'Vêtements', 'Participants', 'Journal', 'Sécurité', 'Comptes admin']
 
 test('super-admin : chaque onglet s’affiche sans erreur, l’onglet survit au rechargement', async ({ page }) => {
   const erreurs = surveillerErreurs(page)

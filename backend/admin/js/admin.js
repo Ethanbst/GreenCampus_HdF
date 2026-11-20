@@ -5,6 +5,7 @@ import { afficherTableau } from './vue-ensemble.js';
 import { afficherEvenements } from './vue-evenements.js';
 import { afficherJournal } from './vue-journal.js';
 import { afficherParticipants } from './vue-participants.js';
+import { afficherQuestionnaire } from './vue-questionnaire.js';
 import { afficherSecurite } from './vue-securite.js';
 import { afficherStand } from './vue-stand.js';
 import { afficherVetements } from './vue-vetements.js';
@@ -71,6 +72,7 @@ const VUES_BASE = [
   ['ensemble', 'Vue d’ensemble'],
   ['evenements', 'Évènements'],
   ['annonce', 'Message du site'],
+  ['questionnaire', 'Questionnaire'],
   ['stand', 'Jour J'],
   ['vetements', 'Vêtements'],
   ['participants', 'Participants'],
@@ -156,6 +158,7 @@ async function afficherApp(vue = vueCourante) {
       ensemble: afficherTableau,
       evenements: afficherEvenements,
       annonce: afficherAnnonce,
+      questionnaire: afficherQuestionnaire,
       stand: afficherStand,
       vetements: afficherVetements,
       participants: afficherParticipants,

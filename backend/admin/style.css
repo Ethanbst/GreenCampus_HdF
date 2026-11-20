@@ -296,3 +296,12 @@ button.lien:hover:not(:disabled) { background: none; color: var(--brand-strong);
 .bandeau.IMPORTANT { border-left-color: var(--danger); background: var(--danger-tint); }
 .bandeau.IMPORTANT .pictogramme { background: var(--danger); }
 .carte > small.aide { display: block; color: var(--muted); font-size: .8rem; margin-top: .2rem; text-align: right; }
+
+/* Questionnaire du bilan. [hidden] doit l'emporter sur les display des classes (.grille…). */
+[hidden] { display: none !important; }
+.ligne-recherche { display: flex; gap: .5rem; }
+.ligne-recherche input { flex: 1; }
+.ligne-recherche button { white-space: nowrap; }
+tr.inactive td { color: var(--muted); }
+.actions-ligne { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: flex-end; min-width: 12rem; }
+.carte > .bascule { margin: .4rem 0 .6rem; }

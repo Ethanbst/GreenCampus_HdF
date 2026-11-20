@@ -69,6 +69,8 @@ initiale du nom), accessible depuis le pied de page.
   applicables ; les autres sont masquées et ne sont pas envoyées à l'enregistrement. Champs
   « nombre » bornés par `min`/`max` de l'API : hors bornes, message sous le champ et bouton
   d'enregistrement désactivé ; compteur « Repas renseignés : x / 14 » après les plats (rouge au-delà).
+  Questions et bornes réglées dans l'onglet admin *Questionnaire*. Carte « Questions de l'équipe »
+  (`GET /api/bilans/questions-information`) : facultatives, hors calcul, envoyées dans `informations`.
 - **Code de récupération** : le QR code contient `/connexion#code=…` ; le code reste dans le
   fragment de l'URL (jamais envoyé au serveur ni journalisé), puis est effacé de la barre
   d'adresse après connexion.
