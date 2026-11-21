@@ -302,7 +302,7 @@ model Evenement {
   titre       String
   description String?
   lieu        String?
-  dateDebut   DateTime
+  dateDebut   DateTime? // facultative : message sans date (ex. « version de test »)
   dateFin     DateTime?
   statut      StatutEvenement @default(BROUILLON)
   createdAt   DateTime        @default(now())

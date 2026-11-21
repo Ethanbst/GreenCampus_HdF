@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**241 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**243 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -209,7 +209,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | GET | `/api/tableau-de-bord` | Statistiques collectives anonymes (public) |
 | GET | `/api/vetements/collecte` | Totaux de la collecte de vêtements : pièces, kilos et CO2 évité (public, aucun détail par jour) |
 | **Page d'accueil** (public) | | |
-| GET | `/api/evenements` | Évènements publiés, triés par date de début (dates du/des évènements campus) |
+| GET | `/api/evenements` | Évènements publiés : ceux sans date (simple message) d'abord, puis par date de début |
 | **Administration** (si `ADMIN_ENABLED=true`) | | |
 | POST | `/api/admin/session` | `{ motDePasse, nom }` (prénom = identifiant du compte) → 204 et cookie `gc_admin` (limité à `/api/admin`, sans durée : effacé à la fermeture du navigateur ; jeton valable 12 h). Compte inconnu/bloqué/mauvais mot de passe → même erreur générique. 5 essais par minute et par IP, verrou de 15 min après 20 échecs sur un même prénom |
 | DELETE | `/api/admin/session` | Déconnexion : ferme la session en base et efface le cookie `gc_admin` |
@@ -237,7 +237,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | GET (admin) | `/api/admin/securite` | Journal de sécurité (OWASP A09) : alertes actives, compteurs des dernières 24 h, événements paginés (`type?`, `page`, `parPage`) |
 | GET (admin) | `/api/admin/export/:jeu` | CSV : `quotidien`, `bilans`, `questionnaire` (réponses aux questions « information »), `engagements`, `suivis`, `participants`, `quiz`, `stand`, `vetements`, `securite`, `journal` (tout le journal ; le pseudo d'un participant visé par une modération y est remplacé par `participant`) |
 | GET (admin) | `/api/admin/evenements` | Tous les évènements de la page d'accueil, brouillons compris |
-| POST (admin) | `/api/admin/evenements` | Créer un évènement (`BROUILLON` par défaut) : `{ titre, description?, lieu?, dateDebut, dateFin?, statut? }` |
+| POST (admin) | `/api/admin/evenements` | Créer un évènement (`BROUILLON` par défaut) : `{ titre, description?, lieu?, dateDebut?, dateFin?, statut? }`. Sans `dateDebut`, c'est un simple message (ex. « version de test ») ; `dateFin` exige `dateDebut` |
 | PATCH (admin) | `/api/admin/evenements/:id` | Modifier un évènement, y compris `statut` (publier/dépublier) |
 | DELETE (admin) | `/api/admin/evenements/:id` | Supprimer définitivement un évènement |
 | **Jour J** (admin) | | |
@@ -290,7 +290,7 @@ Toutes les erreurs ont la même forme, avec un **message en français affichable
 | `PRENOM_DEJA_UTILISE`, `LIMITE_COMPTES_ATTEINTE`, `ACTION_SUR_SOI_MEME`, `DERNIER_SUPER_ADMIN` | 409 | Comptes admin : prénom déjà pris, `ADMIN_LIMITE_COMPTES` ou `ADMIN_LIMITE_BENEVOLES` atteinte, auto-blocage/auto-suppression refusé, dernier super-admin actif |
 | `DATE_PASSEE` | 400 | Message d'information publié avec une date de fin déjà passée |
 | `BORNES_REQUISES`, `BORNES_INVALIDES`, `BORNES_HORS_MODELE`, `BORNES_SANS_OBJET`, `CHOIX_REQUIS`, `CHOIX_EN_DOUBLE`, `CHOIX_TROP_NOMBREUX`, `CHOIX_SANS_OBJET`, `UNITE_SANS_OBJET`, `QUESTION_INCONNUE` (400) ; `QUESTION_DEJA_PRESENTE`, `QUESTION_DEJA_REPONDUE`, `CHOIX_DEJA_REPONDU` (409) | 400 / 409 | Questionnaire (admin) : bornes manquantes, min > max ou hors des limites du modèle ADEME ; choix invalides ; question déjà présente ; suppression d'une question déjà répondue ; retrait d'un choix déjà répondu |
-| `DATES_INCOHERENTES` | 400 | Évènement dont la fin est avant le début (création ou modification) |
+| `DATES_INCOHERENTES` | 400 | Évènement dont la fin est avant le début, ou qui a une fin sans début (création ou modification) |
 | `SUIVI_PAS_ENCORE_DISPONIBLE`, `SUIVI_DEJA_REMPLI` | 409 | Questionnaire trop tôt ou déjà rempli |
 | `TROP_DE_REQUETES` | 429 | Limite de débit atteinte |
 | `ADMIN_VERROUILLE` | 429 | Connexion admin verrouillée après trop d'échecs (15 minutes) |
@@ -319,6 +319,9 @@ Le code de `frontend/` montre un exemple qui fonctionne pour chaque point ci-des
 - C'est la route `/` : remplace l'ancien écran de connexion direct. Accessible **sans compte**.
   Affiche les évènements publiés (`GET /api/evenements`, public, triés par date de début) et un
   bouton vers `/connexion` (inscription/reconnexion) — et vers l'espace participant si déjà connecté.
+- Chaque évènement affiche sa période : « mercredi 2 décembre, de 09:00 à 17:00 » (heure de fin
+  montrée pour que personne ne vienne après la fermeture), « du … au … » sur plusieurs jours.
+  Un évènement sans date (simple message) s'affiche sans badge de date, en tête de liste.
 - Pas de évènement publié : afficher un message neutre, pas une erreur (la liste peut être vide).
 - Publication côté équipe : un évènement créé en brouillon (`/admin/`, onglet « Évènements »)
   n'apparaît sur cette page qu'une fois son statut passé à `publié`.
@@ -689,7 +692,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-241 tests, répartis en 24 fichiers :
+243 tests, répartis en 24 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -716,7 +719,7 @@ npm test
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
 | `questionnaire.test.ts` | Questionnaire admin : 29 questions de départ, fermé aux bénévoles, ajout depuis le modèle (recherche, bornes dans les limites, doublon refusé), bornes admin appliquées aux bilans et à l'estimation, désactivation d'une question répondue (suppression refusée), suppression sans réponse, déplacement ; questions « information » : validations, réponses hors calcul, reprise du bilan, statistiques, export CSV, choix répondus non retirables, désactivation, effacement RGPD |
 | `annonce.test.ts` | Message d'information : brouillon invisible, publication sans authentification, un seul message (le nouveau remplace l'ancien, version qui change), retrait, date de fin (retrait automatique malgré le cache), date passée / texte vide ou trop long / niveau inconnu refusés, journal, fermé aux bénévoles |
-| `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, fin avant le début refusée, CRUD admin, 404, auth requise |
+| `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, évènement sans date (en tête de liste), fin avant le début ou sans début refusée, CRUD admin, 404, auth requise |
 
 Les tests utilisent la base `greencampus_test`. Ils y appliquent les migrations puis vident ses tables, et **refusent de tourner sur une base dont le nom ne finit pas par `_test`**.
 

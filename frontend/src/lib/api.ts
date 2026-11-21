@@ -150,7 +150,8 @@ export type Evenement = {
   titre: string
   description: string | null
   lieu: string | null
-  dateDebut: string
+  /** null : simple message sans date (ex. « version de test »). */
+  dateDebut: string | null
   dateFin: string | null
 }
 
