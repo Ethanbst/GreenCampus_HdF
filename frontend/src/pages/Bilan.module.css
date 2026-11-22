@@ -33,6 +33,20 @@
   white-space: nowrap;
 }
 
+.confirmation {
+  color: var(--eco);
+  background: var(--eco-tint);
+  border-radius: var(--r-sm);
+  padding: var(--sp-3);
+  font-weight: 600;
+}
+
+.actionsResultat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
 .erreur {
   color: var(--danger);
   background: var(--danger-tint);

@@ -33,5 +33,16 @@ test('bilan : bornes des réponses et total des repas plafonné à 14', async ({
 
   await enregistrer.click()
   await expect(page.getByRole('heading', { name: 'Ton bilan' })).toBeVisible()
+  // Après l'enregistrement : confirmation visible, haut de page, suite proposée vers les défis.
+  await expect(page.getByRole('status').filter({ hasText: 'Bilan enregistré' })).toBeVisible()
+  await expect(page.getByText(/^Bilan du /)).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await page.getByRole('button', { name: 'Reprendre et compléter mes réponses' }).click()
+  await expect(enregistrer).toBeVisible()
+  await page.goto('/bilan')
+  await expect(page.getByRole('heading', { name: 'Ton bilan' })).toBeVisible()
+  await expect(page.getByText('Bilan enregistré')).toBeHidden()
+  await page.getByRole('button', { name: 'Choisir mes défis' }).click()
+  await expect(page).toHaveURL(/\/defis$/)
   expect(erreurs).toEqual([])
 })

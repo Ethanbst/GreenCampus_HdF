@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
@@ -14,6 +15,9 @@ const LIBELLES_CATEGORIES: Record<string, string> = {
   divers: 'Divers',
   servicesSocietaux: 'Services sociétaux',
 }
+
+const dateBilan = (iso: string) =>
+  new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
 const kg = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: v < 100 ? 1 : 0 })} kg`
 
@@ -80,6 +84,9 @@ export function Bilan() {
   const [resultat, setResultat] = useState<BilanData | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
+  // Vrai juste après un enregistrement : affiche la confirmation (sinon on croit être renvoyé au début).
+  const [vientDEnregistrer, setVientDEnregistrer] = useState(false)
+  const navigate = useNavigate()
   const [estimation, setEstimation] = useState<Estimation | null>(null)
   const derniereDemande = useRef(0)
   const premiereEstimation = useRef(true)
@@ -149,7 +156,9 @@ export function Bilan() {
     try {
       const bilan = await enregistrerBilan(situation, versInformations(infos, reponsesInfo))
       setResultat(bilan)
+      setVientDEnregistrer(true)
       setVue('resultat')
+      window.scrollTo({ top: 0 })
     } catch (e) {
       setErreur(e instanceof ApiError ? e.message : 'Une erreur est survenue.')
     } finally {
@@ -163,7 +172,15 @@ export function Bilan() {
   if (vue === 'resultat' && resultat) {
     return (
       <main className="page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-5)' }}>
-        <h1>Ton bilan</h1>
+        <div>
+          <h1>Ton bilan</h1>
+          <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-2)' }}>Bilan du {dateBilan(resultat.createdAt)}</p>
+        </div>
+        {vientDEnregistrer && (
+          <p role="status" className={styles.confirmation}>
+            Bilan enregistré ✓ Tu peux maintenant choisir tes défis de la semaine.
+          </p>
+        )}
         <Card>
           <Badge variant="eco">{LIBELLES_CATEGORIES[resultat.categorieDominante]} en tête</Badge>
           <strong style={{ fontFamily: 'var(--font-display)', fontSize: '2.2rem' }}>{kg(resultat.totalKg)} CO2e / an</strong>
@@ -184,9 +201,20 @@ export function Bilan() {
           <MentionSource ancre="bilan">Calcul : modèle Nos Gestes Climat de l'ADEME.</MentionSource>
         </Card>
         {erreur && <p className={styles.erreur}>{erreur}</p>}
-        <Button variant="secondary" onClick={() => setVue('formulaire')} style={{ width: 'fit-content' }}>
-          Reprendre et compléter mes réponses
-        </Button>
+        <div className={styles.actionsResultat}>
+          <Button variant="primary" onClick={() => navigate('/defis')}>
+            Choisir mes défis
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setVientDEnregistrer(false)
+              setVue('formulaire')
+            }}
+          >
+            Reprendre et compléter mes réponses
+          </Button>
+        </div>
       </main>
     )
   }
