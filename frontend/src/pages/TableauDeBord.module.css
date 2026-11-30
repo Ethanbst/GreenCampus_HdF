@@ -22,21 +22,42 @@
   gap: var(--sp-2);
   margin-top: var(--sp-3);
 }
-.ligne {
-  flex-direction: row;
+/* Grille plutôt que flex : sur téléphone, le badge passe sous le nom de la filière au lieu de
+   recouvrir un mot long (« Mathématiques »). `.classement .ligne` pour l'emporter sur le
+   `display: flex` de Card. */
+.classement .ligne {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--sp-3);
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-4);
 }
 .rang {
   font-family: var(--font-mono);
   color: var(--muted);
-  width: 2.5rem;
-  flex: none;
 }
 .infos {
   display: flex;
   flex-direction: column;
-  flex: 1;
   min-width: 0;
+}
+.infos strong {
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.ligne .badge {
+  align-self: center;
+}
+@media (max-width: 560px) {
+  .classement .ligne {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+  .rang {
+    grid-row: span 2;
+  }
+  .ligne .badge {
+    grid-column: 2;
+    justify-self: start;
+  }
 }

@@ -12,6 +12,10 @@ export function MonCompte() {
   const { participant, modifierProfil, supprimerCompte } = useAuth()
   const navigate = useNavigate()
   const [filieres, setFilieres] = useState<Filiere[]>([])
+  // Valeurs contrôlées : avec `defaultValue`, la filière enregistrée était ignorée parce que la
+  // liste arrive après le premier rendu, et le navigateur affichait la première option.
+  const [filiereId, setFiliereId] = useState(String(participant?.filiere.id ?? ''))
+  const [annee, setAnnee] = useState<string>(participant?.annee ?? '')
   const [enregistrement, setEnregistrement] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [succes, setSucces] = useState(false)
@@ -30,11 +34,10 @@ export function MonCompte() {
     setErreur(null)
     setSucces(false)
     setEnregistrement(true)
-    const donnees = new FormData(ev.currentTarget)
     try {
       await modifierProfil({
-        filiereId: Number(donnees.get('filiereId')),
-        annee: donnees.get('annee') as Annee,
+        filiereId: Number(filiereId),
+        annee: annee as Annee,
       })
       setSucces(true)
     } catch (e) {
@@ -67,7 +70,16 @@ export function MonCompte() {
         <label className={styles.label} htmlFor="filiereId">
           Filière
         </label>
-        <select id="filiereId" name="filiereId" required className={styles.select} defaultValue={participant.filiere.id}>
+        <select
+          id="filiereId"
+          name="filiereId"
+          required
+          className={styles.select}
+          value={filiereId}
+          onChange={(e) => setFiliereId(e.target.value)}
+          disabled={filieres.length === 0}
+        >
+          {filieres.length === 0 && <option value={filiereId}>{participant.filiere.libelle}</option>}
           {filieres.map((f) => (
             <option key={f.id} value={f.id}>
               {f.libelle}
@@ -78,7 +90,7 @@ export function MonCompte() {
         <label className={styles.label} htmlFor="annee">
           Année
         </label>
-        <select id="annee" name="annee" required className={styles.select} defaultValue={participant.annee}>
+        <select id="annee" name="annee" required className={styles.select} value={annee} onChange={(e) => setAnnee(e.target.value)}>
           {ANNEES.map((a) => (
             <option key={a.valeur} value={a.valeur}>
               {a.libelle}

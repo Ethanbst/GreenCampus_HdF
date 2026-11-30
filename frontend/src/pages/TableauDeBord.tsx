@@ -131,7 +131,9 @@ export function TableauDeBord() {
                     {f.participants} participant{f.participants > 1 ? 's' : ''}
                   </span>
                 </div>
-                <Badge variant="eco">{kg(f.co2EviteKgParParticipant)} / participant</Badge>
+                <Badge variant="eco" className={styles.badge}>
+                  {kg(f.co2EviteKgParParticipant)} / participant
+                </Badge>
               </Card>
             ))}
           </div>
