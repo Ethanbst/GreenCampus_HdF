@@ -22,7 +22,8 @@ npm run dev   # http://localhost:5173, nécessite le backend lancé sur :4000
 src/
 ├── components/   Button, Badge, Card, Field (CSS Modules) + Layout, ProtectedRoute, Rappels,
 │                  Maintenance (page de maintenance qui enveloppe tout le site),
-│                  Annonce (bandeau d'information publié depuis l'admin)
+│                  Annonce (bandeau d'information publié depuis l'admin),
+│                  Partenaires (logos en bas de l'accueil)
 ├── lib/           client API (api.ts), contexte d'authentification (AuthContext.tsx), annees.ts,
 │                  push.ts (abonnement Web Push), maintenance.ts
 ├── pages/         un écran par fichier : Accueil, Connexion, Bilan, Defis, Suivi, TableauDeBord,
@@ -77,6 +78,10 @@ initiale du nom), accessible depuis le pied de page.
 - **Rappels push** : carte affichée sur Suivi seulement si l'API a des clés VAPID. Le navigateur
   est désabonné à la déconnexion et à la suppression du compte (tablette partagée au stand).
 - **Tableau de bord** : rafraîchi toutes les 20 s, uniquement quand l'onglet est visible.
+- **Partenaires** : logos en bas de l'accueil (`components/Partenaires.tsx`), liste fixe dans le code.
+  Pour ajouter un partenaire : logo PNG transparent (240 px de haut au plus) dans
+  `src/assets/partenaires/`, une ligne dans `PARTENAIRES` (nom, logo, lien facultatif), puis
+  redéployer le front. Cartes à fond blanc même en thème sombre (logos à texte noir).
 - **Message d'information** : bandeau sous la barre d'onglets de toutes les pages (`Annonce`,
   placé dans `Layout`), publié depuis l'onglet admin « Message du site ». Relu à chaque changement
   de page et toutes les minutes (`GET /api/annonce`). Couleur selon le niveau (Info vert, Attention

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Badge } from '../components/Badge'
 import { Card } from '../components/Card'
+import { Partenaires } from '../components/Partenaires'
 import { ApiError, listerEvenements } from '../lib/api'
 import type { Evenement } from '../lib/api'
 import styles from './Accueil.module.css'
@@ -61,6 +62,8 @@ export function Accueil() {
           </div>
         )}
       </section>
+
+      <Partenaires />
     </main>
   )
 }

@@ -1,0 +1,50 @@
+.section {
+  margin-top: var(--sp-6);
+}
+
+.liste {
+  list-style: none;
+  padding: 0;
+  margin: var(--sp-3) 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--sp-3);
+}
+
+/* Fond blanc fixe, même en thème sombre : les logos ont du texte noir et un fond transparent. */
+.tuile {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4);
+}
+@media (max-width: 560px) {
+  .tuile {
+    height: 96px;
+    padding: var(--sp-3);
+  }
+}
+
+.lien {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-md);
+}
+.lien:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 4px;
+}
+
+.logo {
+  display: block;
+  max-width: 100%;
+  max-height: 72px;
+  object-fit: contain;
+}
