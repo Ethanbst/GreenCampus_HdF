@@ -193,18 +193,32 @@ async function detailBilan(p, rafraichir) {
       el('button', { class: 'secondaire', onclick: () => corriger(p, d, q, information, rafraichir) }, 'Corriger'),
       el('button', { class: 'danger', onclick: () => supprimerReponse(p, d, q, information, rafraichir) }, 'Supprimer'),
     ));
+  // Réponses à vérifier en premier (tri stable : l'ordre du questionnaire est gardé à l'intérieur).
+  const reponses = [...d.reponses].sort((a, c) => (c.alertes.length > 0) - (a.alertes.length > 0));
+  const aVerifier = reponses.filter((q) => q.alertes.length).length;
   return el(
     'div',
     { class: 'carte', id: 'detail-bilan' },
     el('h3', {}, `Réponses du bilan du ${date(d.createdAt)} (${tonnes(d.totalKg)})`),
     el('p', { class: 'aide' }, 'Seules les réponses données par l’étudiant sont listées : les autres questions prennent la valeur moyenne du modèle ADEME. Une correction recalcule l’empreinte (les défis déjà choisis gardent leur gain) et est notée dans le journal.'),
+    aVerifier
+      ? el('div', { class: 'alerte attention' },
+        el('strong', {}, `${aVerifier} réponse(s) à vérifier`),
+        ' (surlignées, en tête de liste) : valeur au maximum autorisé ou proche',
+        d.invraisemblable ? ', ou réponse qui change l’empreinte de plus de 3 t à elle seule.' : '.',
+        ' Ce ne sont que des indices.')
+      : d.invraisemblable
+        ? el('div', { class: 'alerte attention' }, 'Bilan hors de la plage plausible, mais aucune réponse ne ressort à elle seule : c’est sans doute un cumul de réponses élevées.')
+        : null,
     d.reponses.length
       ? tableau(
         el('thead', {}, el('tr', {}, ['Catégorie', 'Question', 'Réponse', ''].map((t) => el('th', {}, t)))),
-        el('tbody', {}, d.reponses.map((q) => el('tr', {},
+        el('tbody', {}, reponses.map((q) => el('tr', { class: q.alertes.length ? 'a-verifier' : null },
           el('td', {}, NOMS_CATEGORIES_NGC[q.categorie] ?? q.categorie),
           el('td', {}, q.question),
-          el('td', {}, q.type === 'nombre' ? avecUnite(q, q.valeur) : q.valeurAffichee),
+          el('td', {},
+            q.type === 'nombre' ? avecUnite(q, q.valeur) : q.valeurAffichee,
+            q.alertes.length ? el('div', { class: 'reperes' }, q.alertes.map((a) => el('span', { class: 'statut alerte' }, a))) : null),
           boutons(q, false),
         ))),
       )

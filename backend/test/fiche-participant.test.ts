@@ -94,6 +94,38 @@ describe('détail d’un bilan', () => {
     expect(d.informations).toEqual([expect.objectContaining({ id: questionInfo, valeur: 12, type: 'nombre' })]);
   });
 
+  it('signale les réponses à vérifier : valeur au maximum, effet de plus de 3 t sur un bilan invraisemblable', async () => {
+    const p = await participant();
+    const AVION = 'transport . avion . vols annuels . heures moyen et long courrier . saisie';
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/bilans',
+      headers: p.headers,
+      payload: {
+        type: 'STAND',
+        situation: { [UTILISATEUR]: 'propriétaire', [VOITURE]: 99999, [ROUGE]: 7, 'transport . avion . usager': 'fréquemment', [AVION]: 600 },
+      },
+    });
+    const b = res.json();
+    const d = (await app.inject({ method: 'GET', url: url(p, b), headers: admin })).json();
+    expect(d.invraisemblable).toBe(true);
+    const r = (cle: string) => d.reponses.find((x: { cle: string }) => x.cle === cle);
+    expect(r(VOITURE).alertes).toContain('Valeur maximale autorisée');
+    expect(r(VOITURE).alertes.some((a: string) => a.startsWith('Ajoute'))).toBe(true);
+    expect(r(AVION).effetKg).toBeGreaterThan(3000);
+    expect(r(ROUGE).alertes).toEqual([]);
+    expect(r(UTILISATEUR).effetKg).toBeNull();
+
+    // Bilan plausible : pas de calcul d'effet, seul le repère « au maximum » reste.
+    const sage = await participant();
+    const normal = (
+      await app.inject({ method: 'POST', url: '/api/bilans', headers: sage.headers, payload: { type: 'STAND', situation: { [ROUGE]: 3, [VOITURE]: 5000 } } })
+    ).json();
+    const n = (await app.inject({ method: 'GET', url: url(sage, normal), headers: admin })).json();
+    expect(n.invraisemblable).toBe(false);
+    expect(n.reponses.every((x: { effetKg: number | null }) => x.effetKg === null)).toBe(true);
+  });
+
   it('refuse un bilan d’un autre participant, et les bénévoles', async () => {
     const p = await participant();
     const autre = await participant();

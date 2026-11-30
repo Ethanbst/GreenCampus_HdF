@@ -1,9 +1,10 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import { ErreurApi } from '../../lib/errors.js';
-import { ErreurSituation, QUESTIONS_PLATS, type ModeleNgc, type Situation, type ValeurReponse } from '../../lib/ngc.js';
+import { ErreurSituation, QUESTIONS_PLATS, VALEUR_MAX, type ModeleNgc, type Situation, type ValeurReponse } from '../../lib/ngc.js';
 import { genererCode } from '../../lib/recovery-code.js';
 import { validerInformations, type QuestionnaireActif, type ValeurInformation } from '../questionnaire/service.js';
+import { SEUILS } from './moderation.js';
 
 // Fiche participant de l'administration : détail d'un bilan, correction d'une réponse par l'équipe,
 // nouveau code de récupération (code perdu, demande reçue par e-mail).
@@ -40,16 +41,47 @@ function decrire(ngc: ModeleNgc, questionnaire: QuestionnaireActif, cle: string,
   };
 }
 
+// Repères pour l'équipe, réponse par réponse (ce ne sont que des indices) :
+// - valeur à 90 % ou plus de la borne autorisée (999 m², 99 999 km, 600 h d'avion...) ;
+// - bilan hors de la plage plausible : effet de chaque réponse numérique sur le total (total actuel
+//   moins total sans cette réponse, qui reprend alors la moyenne ADEME), signalé au-delà de 3 t dans
+//   un sens ou dans l'autre. Coûteux (un calcul par réponse) : seulement pour ces bilans-là.
+export const REPERES = { procheMaximum: 0.9, effetKg: 3_000 };
+
+const tonnes = (kg: number) => `${(Math.abs(kg) / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t`;
+
+function reperes(ngc: ModeleNgc, situation: Situation, reponses: ReturnType<typeof decrire>[], invraisemblable: boolean) {
+  const total = invraisemblable ? ngc.calculerBilan(situation).totalKg : 0;
+  return reponses.map((r) => {
+    const alertes: string[] = [];
+    let effetKg: number | null = null;
+    if (r.type === 'nombre' && typeof r.valeur === 'number' && r.max !== null && r.max > 0 && r.max < VALEUR_MAX) {
+      if (r.valeur >= r.max) alertes.push('Valeur maximale autorisée');
+      else if (r.valeur >= REPERES.procheMaximum * r.max) alertes.push('Proche du maximum autorisé');
+    }
+    if (invraisemblable && r.type === 'nombre') {
+      const { [r.cle]: _retiree, ...sans } = situation;
+      effetKg = Math.round(total - ngc.calculerBilan(sans).totalKg);
+      if (effetKg >= REPERES.effetKg) alertes.push(`Ajoute ${tonnes(effetKg)} à l’empreinte`);
+      else if (effetKg <= -REPERES.effetKg) alertes.push(`Retire ${tonnes(effetKg)} à l’empreinte`);
+    }
+    return { ...r, alertes, effetKg };
+  });
+}
+
 export async function detailBilan(prisma: PrismaClient, ngc: ModeleNgc, questionnaire: QuestionnaireActif, participantId: string, bilanId: string) {
   const b = await trouverBilan(prisma, participantId, bilanId);
   const situation = b.situation as Situation;
+  const invraisemblable = b.totalKg < SEUILS.bilanMinKg || b.totalKg > SEUILS.bilanMaxKg;
+  const decrites = Object.entries(situation).map(([cle, valeur]) => decrire(ngc, questionnaire, cle, valeur));
   return {
     id: b.id,
     type: b.type,
     createdAt: b.createdAt.toISOString(),
     totalKg: b.totalKg,
+    invraisemblable,
     parCategorie: b.parCategorie as Record<string, number>,
-    reponses: Object.entries(situation).map(([cle, valeur]) => decrire(ngc, questionnaire, cle, valeur)),
+    reponses: reperes(ngc, situation, decrites, invraisemblable),
     informations: b.reponses.map((r) => ({
       id: r.questionId,
       question: r.question.texte,

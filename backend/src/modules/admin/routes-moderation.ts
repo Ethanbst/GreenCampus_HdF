@@ -149,6 +149,7 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     type: z.string(),
     createdAt: z.iso.datetime(),
     totalKg: z.number(),
+    invraisemblable: z.boolean(),
     parCategorie: z.record(z.string(), z.number()),
     reponses: z.array(
       z.object({
@@ -162,6 +163,9 @@ const routes: FastifyPluginAsyncZod = async (app) => {
         possibilites: z.array(possibiliteSchema),
         min: z.number().nullable(),
         max: z.number().nullable(),
+        // Repères pour l'équipe (indices seulement) ; effetKg calculé pour les bilans invraisemblables.
+        alertes: z.array(z.string()),
+        effetKg: z.number().nullable(),
       }),
     ),
     informations: z.array(

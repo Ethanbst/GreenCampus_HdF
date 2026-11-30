@@ -331,3 +331,9 @@ tr.inactive td { color: var(--muted); }
   nav.ouvert .liste-onglets { display: flex; }
   nav .liste-onglets button { width: 100%; text-align: left; padding: .75rem 1rem; border-radius: var(--r-sm); }
 }
+
+/* Fiche participant : réponses d'un bilan à vérifier (valeur au maximum, effet très fort sur l'empreinte). */
+tr.a-verifier td { background: var(--warning-tint); }
+tr.a-verifier td:first-child { box-shadow: inset 4px 0 0 var(--warning); }
+.reperes { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .3rem; }
+.reperes .statut.alerte { margin-left: 0; }

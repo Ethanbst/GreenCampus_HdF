@@ -50,7 +50,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Page « Équipe » (`/equipe`) | Fonctionnel | Essai manuel (captures d'écran Playwright) |
 | Comptes admin nominatifs (prénom + mot de passe généré, gestion par un super-admin : créer/bloquer/réinitialiser/supprimer) | Fonctionnel | Tests automatiques, essai manuel |
 
-**250 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
+**251 tests automatiques** passent (unitaires et intégration sur une vraie base PostgreSQL).
 
 ---
 
@@ -229,7 +229,7 @@ Stand (J0)                          Chez soi                       J+7 / J+14
 | PATCH (admin) | `/api/admin/defis/:id` | `{ actif }` : retirer ou remettre un défi dans le catalogue |
 | GET (admin) | `/api/admin/participants` | Liste filtrable (`recherche`, `filtre=tous\|suspects\|exclus\|bloques`, `tri=recents\|alertes\|co2\|bilans`, `page`) avec activité et alertes |
 | GET (admin) | `/api/admin/participants/:id` | Fiche : bilans, défis (avec dates de choix et de validation), suivis, alertes, dernière activité (`lastSeenAt`, mise à jour au plus une fois par heure à chaque visite) |
-| GET (admin) | `/api/admin/participants/:id/bilans/:bilanId` | Détail d'un bilan : chaque réponse avec sa question, son choix lisible, ses bornes ; réponses aux questions « information » |
+| GET (admin) | `/api/admin/participants/:id/bilans/:bilanId` | Détail d'un bilan : chaque réponse avec sa question, son choix lisible, ses bornes ; repères « à vérifier » (valeur à 90 % ou plus de la borne ; pour un bilan hors de 2,5 à 20 t, effet de chaque réponse numérique sur le total, signalé au-delà de 3 t) ; réponses aux questions « information » |
 | PATCH (admin) | `/api/admin/participants/:id/bilans/:bilanId` | Corriger ou supprimer des réponses déjà données, `{ situation?: { clé: valeur ou null }, informations?: { id: valeur ou null }, motif? }` (`null` supprime la réponse) : mêmes contrôles que le formulaire, total recalculé, journalisé `CORRIGER_BILAN` (avant/après) |
 | POST (admin) | `/api/admin/participants/:id/code` | Nouveau code de récupération (code perdu), renvoyé une seule fois : ancien code invalidé, sessions du compte fermées, journalisé `REGENERER_CODE` |
 | PATCH (admin) | `/api/admin/participants/:id` | `{ exclu?, bloque? }` : exclure des statistiques, bloquer (ou annuler) |
@@ -698,7 +698,7 @@ npm test
 > le terminal de VS Code). Vitest charge alors ses modules deux fois. Se placer dans le même dossier
 > avec `C:` en majuscule (`cd C:\Users\…\backend` dans PowerShell) puis relancer `npm test`.
 
-250 tests, répartis en 25 fichiers :
+251 tests, répartis en 25 fichiers :
 
 | Fichier | Ce qui est testé |
 |---|---|
@@ -723,7 +723,7 @@ npm test
 | `benevoles-stats.test.ts` | Rôle bénévole (routes ouvertes, refus en 403 journalisés avant même la validation du corps, liste blanche cohérente avec les routes), limite séparée des bénévoles, statistiques des rappels et de l'évènement, filtres du journal (membre, action, période), export CSV du journal sans pseudo |
 | `journal-admin.test.ts` | Journal des actions de l'équipe : évènements, saisie directe des compteurs (avec l'ancienne valeur, sans les +1/−1), catalogue et quantités de vêtements, suppression refusée non journalisée, consultation via `/journal` |
 | `journal-securite.test.ts` | Journalisation des connexions/échecs admin, codes invalides, accès refusés, comptes bloqués, alertes par seuil, purge à 30 jours, consultation et export admin |
-| `fiche-participant.test.ts` | Fiche admin : dernière activité (mise à jour à la visite, au plus une fois par heure), détail d'un bilan, correction et suppression de réponses (total recalculé, vu par l'étudiant, journal avant/après), mêmes contrôles que le formulaire (bornes, injection, plafond de repas, question sans réponse refusée), nouveau code (ancien refusé, sessions fermées, code absent du journal), fermé aux bénévoles |
+| `fiche-participant.test.ts` | Fiche admin : dernière activité (mise à jour à la visite, au plus une fois par heure), détail d'un bilan et repères des réponses à vérifier, correction et suppression de réponses (total recalculé, vu par l'étudiant, journal avant/après), mêmes contrôles que le formulaire (bornes, injection, plafond de repas, question sans réponse refusée), nouveau code (ancien refusé, sessions fermées, code absent du journal), fermé aux bénévoles |
 | `questionnaire.test.ts` | Questionnaire admin : 29 questions de départ, fermé aux bénévoles, ajout depuis le modèle (recherche, bornes dans les limites, doublon refusé), bornes admin appliquées aux bilans et à l'estimation, désactivation d'une question répondue (suppression refusée), suppression sans réponse, déplacement ; questions « information » : validations, réponses hors calcul, reprise du bilan, statistiques, export CSV, choix répondus non retirables, désactivation, effacement RGPD |
 | `annonce.test.ts` | Message d'information : brouillon invisible, publication sans authentification, un seul message (le nouveau remplace l'ancien, version qui change), retrait, date de fin (retrait automatique malgré le cache), date passée / texte vide ou trop long / niveau inconnu refusés, journal, fermé aux bénévoles |
 | `evenements.test.ts` | Page d'accueil : un brouillon reste invisible du public, apparaît une fois publié et plus après dépublication, tri par date, évènement sans date (en tête de liste), fin avant le début ou sans début refusée, CRUD admin, 404, auth requise |
