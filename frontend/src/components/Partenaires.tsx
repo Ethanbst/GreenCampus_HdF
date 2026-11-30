@@ -10,8 +10,12 @@ type Partenaire = { nom: string; logo: string; lien?: string }
 
 const PARTENAIRES: Partenaire[] = [
   { nom: 'Université Polytechnique Hauts-de-France', logo: uphf, lien: 'https://www.uphf.fr' },
-  { nom: 'IT2S, Institut des transversalités des sports et de la santé', logo: it2s },
-  { nom: 'Espace Guy Bedos, EVaSion et épicerie solidaire', logo: espaceGuyBedos },
+  { nom: 'IT2S, Institut des transversalités des sports et de la santé', logo: it2s, lien: 'https://www.uphf.fr/it2s' },
+  {
+    nom: 'Espace Guy Bedos, EVaSion et épicerie solidaire',
+    logo: espaceGuyBedos,
+    lien: 'https://www.facebook.com/epiceriesolidaireanzin',
+  },
 ]
 
 export function Partenaires() {
