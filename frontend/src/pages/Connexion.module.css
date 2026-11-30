@@ -116,3 +116,12 @@
   margin-bottom: var(--sp-3);
   box-shadow: 0 8px 22px rgb(15 77 59 / 0.25);
 }
+
+.aide {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.aide a {
+  overflow-wrap: anywhere;
+}

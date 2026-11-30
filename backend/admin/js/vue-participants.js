@@ -1,4 +1,4 @@
-import { api, confirmer, date, dialogue, el, kg, notifier, remplir, tableau } from './outils.js';
+import { api, confirmer, date, dialogue, el, kg, nombre, notifier, remplir, tableau } from './outils.js';
 
 // ---------- Participants et modération ----------
 
@@ -66,12 +66,176 @@ export async function afficherParticipants(zone) {
   );
 }
 
+// ---------- Fiche d'un participant ----------
+
+// Code de récupération généré pour ce participant, affiché une seule fois puis effacé.
+let codeGenere = null;
+// Bilan dont le détail des réponses est ouvert dans la fiche.
+let bilanOuvert = null;
+
+const tonnes = (v) => `${(v / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t/an`;
+const NOMS_CATEGORIES_NGC = { transport: 'Transport', alimentation: 'Alimentation', logement: 'Logement', divers: 'Divers', 'services sociétaux': 'Services' };
+const avecUnite = (q, valeur) => `${nombre(valeur)}${q.unite ? ` ${q.unite}` : ''}`;
+
+function bandeauCode(p, rafraichir) {
+  if (!codeGenere || codeGenere.id !== p.id) return null;
+  const { code } = codeGenere;
+  return el(
+    'div',
+    { class: 'alerte info' },
+    el('strong', {}, `Nouveau code de ${p.pseudo} : `),
+    el('code', { class: 'code' }, code),
+    '. Transmets-le à l’étudiant en réponse à son e-mail : il ne sera plus affiché.',
+    el(
+      'div',
+      { class: 'actions' },
+      el('button', {
+        type: 'button',
+        onclick: async () => {
+          // L'API presse-papiers n'existe qu'en HTTPS (ou sur localhost) : sinon on le dit.
+          try {
+            await navigator.clipboard.writeText(code);
+            notifier('Code copié.', 'info');
+          } catch {
+            notifier('Copie impossible ici : sélectionne le code et copie-le à la main.');
+          }
+        },
+      }, 'Copier'),
+      el('button', { type: 'button', class: 'secondaire', onclick: () => { codeGenere = null; rafraichir(); } }, 'C’est noté'),
+    ),
+  );
+}
+
+async function nouveauCode(p, rafraichir) {
+  const ok = await confirmer(
+    `Nouveau code pour ${p.pseudo} ?`,
+    `Avant de continuer, vérifie que la demande reçue par e-mail correspond à ce compte : filière « ${p.filiere} », année ${p.annee}, inscription le ${date(p.createdAt)}. `
+      + 'L’ancien code ne marchera plus et l’étudiant sera déconnecté de tous ses appareils.',
+    'Générer un nouveau code',
+  );
+  if (!ok) return;
+  try {
+    const { codeRecuperation } = await (await api('POST', `/participants/${p.id}/code`)).json();
+    codeGenere = { id: p.id, code: codeRecuperation };
+    rafraichir();
+  } catch (e) {
+    notifier(e.message);
+  }
+}
+
+// Champ du dialogue de correction : nombre borné, ou liste des choix possibles.
+function champCorrection(q) {
+  if (q.type !== 'nombre') {
+    return { nom: 'valeur', libelle: 'Nouvelle réponse', options: q.possibilites.map((o) => [o.valeur, o.titre]), valeur: q.valeur, requis: true };
+  }
+  const bornes = q.max !== null ? `, entre ${nombre(q.min ?? 0)} et ${nombre(q.max)}` : '';
+  return {
+    nom: 'valeur',
+    libelle: `Nouvelle réponse${q.unite ? ` (${q.unite})` : ''}${bornes}`,
+    type: 'number',
+    step: 'any',
+    min: q.min ?? 0,
+    max: q.max ?? undefined,
+    valeur: q.valeur,
+    requis: true,
+  };
+}
+
+// information : question « information » (hors calcul, désignée par son id) ; sinon question ADEME (clé).
+const corps = (q, information, valeur, motif) => ({
+  [information ? 'informations' : 'situation']: { [information ? q.id : q.cle]: valeur },
+  motif: motif.trim() || undefined,
+});
+
+async function corriger(p, bilan, q, information, rafraichir) {
+  const actuelle = q.type === 'nombre' ? avecUnite(q, q.valeur) : (q.valeurAffichee ?? q.valeur);
+  const r = await dialogue({
+    titre: 'Corriger la réponse',
+    texte: `« ${q.question} » : réponse actuelle ${actuelle}. L’empreinte est recalculée et la correction notée dans le journal.`,
+    champs: [champCorrection(q), { nom: 'motif', libelle: 'Motif (facultatif, enregistré dans le journal)', maxlength: 200 }],
+    valider: 'Corriger',
+  });
+  if (!r) return;
+  const valeur = q.type === 'nombre' ? Number(r.valeur) : r.valeur;
+  await envoyerCorrection(p, bilan, corps(q, information, valeur, r.motif), rafraichir);
+}
+
+async function supprimerReponse(p, bilan, q, information, rafraichir) {
+  const r = await dialogue({
+    titre: 'Supprimer la réponse ?',
+    texte: information
+      ? `« ${q.question} » : la réponse ne comptera plus dans les statistiques.`
+      : `« ${q.question} » : sans réponse, le calcul reprend la valeur moyenne du modèle ADEME.`,
+    champs: [{ nom: 'motif', libelle: 'Motif (facultatif, enregistré dans le journal)', maxlength: 200 }],
+    valider: 'Supprimer la réponse',
+    danger: true,
+  });
+  if (!r) return;
+  await envoyerCorrection(p, bilan, corps(q, information, null, r.motif), rafraichir);
+}
+
+async function envoyerCorrection(p, bilan, donnees, rafraichir) {
+  try {
+    const d = await (await api('PATCH', `/participants/${p.id}/bilans/${bilan.id}`, donnees)).json();
+    notifier(`Réponse corrigée. Empreinte : ${tonnes(bilan.totalKg)} → ${tonnes(d.totalKg)}.`, 'info');
+    rafraichir();
+  } catch (e) {
+    notifier(e.message);
+  }
+}
+
+async function detailBilan(p, rafraichir) {
+  const b = p.bilans.find((x) => x.id === bilanOuvert);
+  if (!b) return null;
+  const d = await (await api('GET', `/participants/${p.id}/bilans/${b.id}`)).json();
+  const boutons = (q, information) => el('td', {},
+    el('div', { class: 'actions-ligne' },
+      el('button', { class: 'secondaire', onclick: () => corriger(p, d, q, information, rafraichir) }, 'Corriger'),
+      el('button', { class: 'danger', onclick: () => supprimerReponse(p, d, q, information, rafraichir) }, 'Supprimer'),
+    ));
+  return el(
+    'div',
+    { class: 'carte', id: 'detail-bilan' },
+    el('h3', {}, `Réponses du bilan du ${date(d.createdAt)} (${tonnes(d.totalKg)})`),
+    el('p', { class: 'aide' }, 'Seules les réponses données par l’étudiant sont listées : les autres questions prennent la valeur moyenne du modèle ADEME. Une correction recalcule l’empreinte (les défis déjà choisis gardent leur gain) et est notée dans le journal.'),
+    d.reponses.length
+      ? tableau(
+        el('thead', {}, el('tr', {}, ['Catégorie', 'Question', 'Réponse', ''].map((t) => el('th', {}, t)))),
+        el('tbody', {}, d.reponses.map((q) => el('tr', {},
+          el('td', {}, NOMS_CATEGORIES_NGC[q.categorie] ?? q.categorie),
+          el('td', {}, q.question),
+          el('td', {}, q.type === 'nombre' ? avecUnite(q, q.valeur) : q.valeurAffichee),
+          boutons(q, false),
+        ))),
+      )
+      : el('p', { class: 'aide' }, 'Aucune réponse au questionnaire ADEME.'),
+    d.informations.length
+      ? [
+        el('h3', {}, 'Questions information (hors calcul)'),
+        tableau(
+          el('thead', {}, el('tr', {}, ['Question', 'Réponse', ''].map((t) => el('th', {}, t)))),
+          el('tbody', {}, d.informations.map((q) => el('tr', {},
+            el('td', {}, q.question, ' ', q.active ? null : el('span', { class: 'statut EN_COURS' }, 'désactivée')),
+            el('td', {}, q.type === 'nombre' ? avecUnite(q, q.valeur) : q.valeur),
+            // Une question désactivée n'est plus proposée : sa réponse se supprime mais ne se corrige plus.
+            q.active
+              ? boutons(q, true)
+              : el('td', {}, el('button', { class: 'danger', onclick: () => supprimerReponse(p, d, q, true, rafraichir) }, 'Supprimer')),
+          ))),
+        ),
+      ]
+      : null,
+  );
+}
+
 async function afficherFiche(id, zone) {
   const p = await (await api('GET', `/participants/${id}`)).json();
+  const rafraichir = () => afficherFiche(id, zone);
+  if (bilanOuvert && !p.bilans.some((b) => b.id === bilanOuvert)) bilanOuvert = null;
   const agir = async (action) => {
     try {
       await action();
-      await afficherFiche(id, zone);
+      await rafraichir();
     } catch (e) {
       notifier(e.message);
     }
@@ -81,21 +245,28 @@ async function afficherFiche(id, zone) {
     if (confirmation && !(await confirmer(...confirmation))) return;
     agir(() => api('PATCH', `/participants/${id}`, { [champ]: valeur }));
   };
+  const retourListe = () => {
+    codeGenere = null;
+    bilanOuvert = null;
+    afficherParticipants(zone);
+  };
 
   remplir(
     zone,
-    el('div', { class: 'actions' }, el('button', { class: 'secondaire', onclick: () => afficherParticipants(zone) }, 'Retour à la liste')),
+    el('div', { class: 'actions' }, el('button', { class: 'secondaire', onclick: retourListe }, 'Retour à la liste')),
     el(
       'div',
       { class: 'carte' },
       el('h2', {}, p.pseudo, ' ', badges(p)),
-      el('p', { class: 'aide' }, `${p.filiere}, ${p.annee}. Inscrit le ${date(p.createdAt)}, dernière visite le ${date(p.lastSeenAt)}. ${p.nbSuivis} questionnaire(s) de suivi rempli(s).`),
+      el('p', { class: 'aide' }, `${p.filiere}, ${p.annee}. Inscrit le ${date(p.createdAt)}, dernière activité le ${date(p.lastSeenAt)}. ${p.nbSuivis} questionnaire(s) de suivi rempli(s).`),
+      bandeauCode(p, rafraichir),
       p.alertes.length
         ? el('div', { class: 'alerte attention' }, el('strong', {}, 'Alertes'), el('ul', {}, p.alertes.map((a) => el('li', {}, a.message))))
         : el('div', { class: 'alerte info' }, 'Aucune alerte pour ce participant.'),
       el(
         'div',
         { class: 'actions' },
+        el('button', { class: 'secondaire', onclick: () => nouveauCode(p, rafraichir) }, 'Nouveau code de récupération'),
         p.exclu
           ? el('button', { class: 'secondaire', onclick: basculer('exclu', false) }, 'Réintégrer dans les statistiques')
           : el('button', { class: 'secondaire', onclick: basculer('exclu', true, ['Exclure des statistiques ?', 'Ce compte ne compte plus dans le tableau de bord ni le classement. Ses données sont conservées et la décision est réversible.', 'Exclure']) }, 'Exclure des statistiques'),
@@ -116,7 +287,7 @@ async function afficherFiche(id, zone) {
             if (!r) return;
             try {
               await api('DELETE', `/participants/${id}`, { motif: r.motif.trim() || undefined });
-              await afficherParticipants(zone);
+              retourListe();
             } catch (e) {
               notifier(e.message);
             }
@@ -129,14 +300,21 @@ async function afficherFiche(id, zone) {
       { class: 'carte' },
       el('h3', {}, `Bilans (${p.bilans.length})`),
       tableau(
-        el('thead', {}, el('tr', {}, ['Date', 'Type', 'Réponses', 'Empreinte', ''].map((t) => el('th', {}, t)))),
+        el('thead', {}, el('tr', {}, ['Date', 'Type', 'Réponses', 'Empreinte', '', ''].map((t) => el('th', {}, t)))),
         el('tbody', {}, p.bilans.map((b) => el('tr', {},
           el('td', {}, date(b.createdAt)), el('td', {}, b.type), el('td', {}, b.nbReponses),
-          el('td', {}, `${(b.totalKg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t/an`),
+          el('td', {}, tonnes(b.totalKg)),
           el('td', {}, b.invraisemblable ? el('span', { class: 'statut alerte' }, 'invraisemblable') : null),
+          el('td', {}, el('button', {
+            class: 'secondaire',
+            'aria-expanded': String(bilanOuvert === b.id),
+            'aria-controls': 'detail-bilan',
+            onclick: () => { bilanOuvert = bilanOuvert === b.id ? null : b.id; rafraichir(); },
+          }, bilanOuvert === b.id ? 'Masquer les réponses' : 'Voir les réponses')),
         ))),
       ),
     ),
+    await detailBilan(p, rafraichir),
     el(
       'div',
       { class: 'carte' },
@@ -168,3 +346,4 @@ async function afficherFiche(id, zone) {
     ),
   );
 }
+

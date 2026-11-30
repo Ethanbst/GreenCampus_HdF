@@ -74,7 +74,11 @@ export function dialogue({ titre, texte, champs = [], valider = 'Valider', annul
       texte ? el('p', { class: 'aide' }, texte) : null,
       champs.map((c) => [
         el('label', { for: `dlg-${c.nom}` }, c.libelle),
-        el('input', { id: `dlg-${c.nom}`, name: c.nom, type: c.type ?? 'text', value: c.valeur ?? '', min: c.min, max: c.max, step: c.step, required: c.requis, maxlength: c.maxlength }),
+        // options : [[valeur, libellé], ...] donne une liste déroulante au lieu d'un champ de saisie.
+        c.options
+          ? el('select', { id: `dlg-${c.nom}`, name: c.nom, required: c.requis },
+            c.options.map(([v, t]) => el('option', { value: v, selected: String(c.valeur) === String(v) }, t)))
+          : el('input', { id: `dlg-${c.nom}`, name: c.nom, type: c.type ?? 'text', value: c.valeur ?? '', min: c.min, max: c.max, step: c.step, required: c.requis, maxlength: c.maxlength }),
       ]),
       el(
         'div',
@@ -86,7 +90,7 @@ export function dialogue({ titre, texte, champs = [], valider = 'Valider', annul
     const boite = el('dialog', { class: 'dialogue', onclose: () => { boite.remove(); resoudre(resultat); } }, form);
     document.body.append(boite);
     boite.showModal();
-    (boite.querySelector('input') ?? boite.querySelector('button.secondaire')).focus();
+    (boite.querySelector('input, select') ?? boite.querySelector('button.secondaire')).focus();
   });
 }
 

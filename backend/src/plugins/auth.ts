@@ -41,6 +41,7 @@ const CHEMIN_ADMIN = '/api/admin';
 const METHODES_SURES = new Set(['GET', 'HEAD', 'OPTIONS']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PURGE_INTERVALLE_MS = 60 * 60 * 1000;
+export const ACTIVITE_INTERVALLE_MS = 60 * 60 * 1000;
 
 type Options = {
   secret: string;
@@ -173,7 +174,7 @@ export default fp<Options>(async (app, opts) => {
     if (!jti || !UUID.test(jti)) throw refus();
     const session = await app.prisma.session.findUnique({
       where: { id: jti },
-      select: { participantId: true, expiresAt: true, participant: { select: { id: true, bloque: true } } },
+      select: { participantId: true, expiresAt: true, participant: { select: { id: true, bloque: true, lastSeenAt: true } } },
     });
     if (!session?.participant || session.participantId !== sub || session.expiresAt <= new Date()) throw refus();
     if (session.participant.bloque) {
@@ -181,6 +182,13 @@ export default fp<Options>(async (app, opts) => {
       throw new ErreurApi(403, 'COMPTE_BLOQUE', 'Ce compte a été suspendu par l’équipe GreenCampus.');
     }
     request.participantId = session.participant.id;
+    // Dernière activité (fiche admin) : la session dure des semaines, la connexion par code seule ne
+    // suffit pas. Mise à jour au plus une fois par heure, sans jamais faire échouer la requête.
+    if (Date.now() - session.participant.lastSeenAt.getTime() > ACTIVITE_INTERVALLE_MS) {
+      await app.prisma.participant
+        .update({ where: { id: session.participant.id }, data: { lastSeenAt: new Date() } })
+        .catch((e) => app.log.error(e, 'Mise à jour de la dernière activité impossible'));
+    }
   });
 
   // preHandler des routes d'administration : jeton valide portant le rôle admin, session ouverte.

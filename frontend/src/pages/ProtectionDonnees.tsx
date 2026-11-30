@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Card } from '../components/Card'
+import { CONTACT } from '../lib/contact'
 import styles from './ProtectionDonnees.module.css'
-
-const CONTACT = 'greencampus.hdf@gmail.com'
 
 export function ProtectionDonnees() {
   return (
@@ -113,6 +112,25 @@ export function ProtectionDonnees() {
             l'administration, uniquement pour repérer et limiter les abus (réponses en rafale,
             triche sur les défis). Ces données restent pseudonymes : l'équipe ne voit jamais ton
             identité réelle, qu'elle ne connaît pas.
+          </p>
+          <p>
+            L'équipe peut aussi corriger ou supprimer une réponse manifestement invraisemblable de
+            ton bilan (par exemple un nombre de kilomètres impossible) : ton empreinte est alors
+            recalculée, et chaque correction est notée dans le journal de l'équipe.
+          </p>
+        </Card>
+
+        <Card>
+          <h2>Code de récupération perdu</h2>
+          <p>
+            Si tu nous écris pour obtenir un nouveau code, ton adresse e-mail sert uniquement à te
+            répondre. Elle n'est jamais enregistrée dans l'application, et nous supprimons
+            l'échange une fois ta demande traitée. Le message passe par la messagerie Gmail
+            (Google), utilisée par l'équipe pour cette adresse de contact.
+          </p>
+          <p>
+            Quand un nouveau code est créé, l'ancien ne marche plus et tu es déconnecté·e de tous
+            tes appareils.
           </p>
         </Card>
 

@@ -223,6 +223,8 @@ export const ACTIONS_SUR_PARTICIPANT = new Set([
   'DEBLOQUER',
   'SUPPRIMER_PARTICIPANT',
   'ANNULER_DEFI',
+  'CORRIGER_BILAN',
+  'REGENERER_CODE',
 ]);
 
 export type FiltresJournal = { auteur?: string; action?: string; du?: string; au?: string };

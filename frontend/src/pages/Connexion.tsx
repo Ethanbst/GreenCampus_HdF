@@ -9,6 +9,7 @@ import { ApiError, listerFilieres } from '../lib/api'
 import type { Annee, Filiere } from '../lib/api'
 import { ANNEES } from '../lib/annees'
 import { useAuth } from '../lib/AuthContext'
+import { CONTACT } from '../lib/contact'
 import styles from './Connexion.module.css'
 
 const lienDeReconnexion = (code: string) => `${location.origin}/connexion#code=${encodeURIComponent(code)}`
@@ -111,6 +112,10 @@ export function Connexion() {
           <p style={{ color: 'var(--muted)' }}>
             Ce code ne sera plus jamais affiché. Note-le ou copie-le : il te permettra de retrouver ton
             compte si tu changes d'appareil ou effaces tes données de navigation.
+          </p>
+          <p style={{ color: 'var(--muted)' }}>
+            Retiens aussi ton pseudo, <strong>{participant?.pseudo}</strong> : si tu perds ce code, l'équipe
+            pourra t'en donner un nouveau sur demande à {CONTACT}.
           </p>
           <p className={styles.code}>{codeAMemoriser}</p>
           {qrCode && (
@@ -221,6 +226,12 @@ export function Connexion() {
             <Button type="submit" disabled={enCours}>
               {enCours ? 'Connexion...' : 'Me reconnecter'}
             </Button>
+            <p className={styles.aide}>
+              <strong>Tu as perdu ton code ?</strong> Écris-nous à{' '}
+              <a href={`mailto:${CONTACT}?subject=${encodeURIComponent('Code de récupération perdu')}`}>{CONTACT}</a>{' '}
+              en indiquant ton pseudo (affiché en haut du site quand tu étais connecté·e), ta filière, ton
+              année et à peu près quand tu as créé ton compte. Nous t'enverrons un nouveau code.
+            </p>
           </form>
         )}
       </div>

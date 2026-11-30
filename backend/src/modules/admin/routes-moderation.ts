@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { erreurSchema } from '../../lib/schemas.js';
+import * as fiche from './fiche-participant.js';
 import * as moderation from './moderation.js';
 import { auteur, securiteOpenapi } from './routes-commun.js';
 
@@ -136,6 +137,112 @@ const routes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       await moderation.supprimer(app.prisma, auteur(request), request.params.id, request.body?.motif);
       return reply.status(204).send(null);
+    },
+  );
+
+  // ---------- Fiche : détail et correction d'un bilan, nouveau code ----------
+
+  const valeurSchema = z.union([z.number(), z.string().max(200), z.boolean()]);
+  const possibiliteSchema = z.object({ valeur: z.string(), titre: z.string() });
+  const detailBilanSchema = z.object({
+    id: z.uuid(),
+    type: z.string(),
+    createdAt: z.iso.datetime(),
+    totalKg: z.number(),
+    parCategorie: z.record(z.string(), z.number()),
+    reponses: z.array(
+      z.object({
+        cle: z.string(),
+        question: z.string(),
+        categorie: z.string(),
+        type: z.enum(['nombre', 'choix', 'oui-non']),
+        unite: z.string().nullable(),
+        valeur: z.union([z.number(), z.string()]),
+        valeurAffichee: z.string(),
+        possibilites: z.array(possibiliteSchema),
+        min: z.number().nullable(),
+        max: z.number().nullable(),
+      }),
+    ),
+    informations: z.array(
+      z.object({
+        id: z.uuid(),
+        question: z.string(),
+        type: z.enum(['nombre', 'choix']),
+        unite: z.string().nullable(),
+        valeur: z.union([z.number(), z.string()]),
+        possibilites: z.array(possibiliteSchema),
+        min: z.number().nullable(),
+        max: z.number().nullable(),
+        active: z.boolean(),
+      }),
+    ),
+  });
+  const idBilan = z.object({ id: z.uuid(), bilanId: z.uuid() });
+
+  app.get(
+    '/participants/:id/bilans/:bilanId',
+    {
+      schema: {
+        tags: ['Administration'],
+        summary: 'Détail des réponses d’un bilan (questions ADEME et questions information)',
+        security: securiteOpenapi,
+        params: idBilan,
+        response: { 200: detailBilanSchema, 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
+      },
+    },
+    async (request) =>
+      fiche.detailBilan(app.prisma, app.ngc, await app.questionnaire.actif(), request.params.id, request.params.bilanId),
+  );
+
+  app.patch(
+    '/participants/:id/bilans/:bilanId',
+    {
+      schema: {
+        tags: ['Administration'],
+        summary: 'Corriger ou supprimer des réponses d’un bilan (réponse invraisemblable)',
+        description:
+          'Seules les réponses déjà données peuvent être modifiées (null = supprimer la réponse : le calcul reprend la ' +
+          'valeur par défaut du modèle). Mêmes contrôles que le formulaire, total recalculé par le moteur, action journalisée.',
+        security: securiteOpenapi,
+        params: idBilan,
+        body: z
+          .object({
+            situation: z.record(z.string().max(200), valeurSchema.nullable()).optional(),
+            informations: z.record(z.uuid(), z.union([z.number(), z.string().max(200)]).nullable()).optional(),
+            motif: z.string().trim().max(200).optional(),
+          })
+          .refine((b) => Object.keys(b.situation ?? {}).length + Object.keys(b.informations ?? {}).length > 0, 'Aucun changement demandé.'),
+        response: { 200: detailBilanSchema, 400: erreurSchema, 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
+      },
+    },
+    async (request) => {
+      const { id, bilanId } = request.params;
+      const resultat = await fiche.corrigerBilan(app.prisma, app.ngc, await app.questionnaire.actif(), auteur(request), id, bilanId, {
+        ...request.body,
+        motif: request.body.motif || undefined,
+      });
+      return resultat;
+    },
+  );
+
+  app.post(
+    '/participants/:id/code',
+    {
+      schema: {
+        tags: ['Administration'],
+        summary: 'Générer un nouveau code de récupération (code perdu)',
+        description:
+          'L’ancien code ne marche plus et toutes les sessions du compte sont fermées. Le nouveau code n’est renvoyé ' +
+          'qu’une fois : à transmettre à l’étudiant après avoir vérifié sa demande (pseudo, filière, année, date d’inscription).',
+        security: securiteOpenapi,
+        params: idParticipant,
+        response: { 200: z.object({ codeRecuperation: z.string() }), 401: erreurSchema, 403: erreurSchema, 404: erreurSchema },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'no-store');
+      return fiche.regenererCode(app.prisma, auteur(request), request.params.id);
     },
   );
 
