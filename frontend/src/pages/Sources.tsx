@@ -48,6 +48,24 @@ export function Sources() {
           </p>
         </Card>
 
+        <Card id="objectif">
+          <h2>La comparaison de ton bilan</h2>
+          <p>
+            La <strong>moyenne du campus</strong> est calculée sur le dernier bilan de chaque participant.
+            Elle n'apparaît qu'à partir d'un nombre minimum de bilans, pour que personne ne puisse être
+            reconnu. Elle inclut ton propre bilan.
+          </p>
+          <p>
+            L'<strong>objectif de 2 tonnes</strong> de CO2e par personne et par an est le repère utilisé
+            par <Externe href={NGC}>Nos Gestes Climat</Externe> : c'est l'empreinte à atteindre d'ici 2050
+            pour respecter l'Accord de Paris (limiter le réchauffement bien en dessous de 2 °C).
+          </p>
+          <p>
+            Ton évolution garde un point par jour (le dernier bilan de la journée), pour qu'une simple
+            correction de tes réponses ne compte pas comme un changement.
+          </p>
+        </Card>
+
         <Card id="defis">
           <h2>Le gain des défis</h2>
           <p>
@@ -67,7 +85,14 @@ export function Sources() {
           <p>
             Le CO2 évité du campus est la somme des gains des défis validés par tous les
             participants. Une filière n'apparaît dans le classement qu'à partir d'un nombre minimum
-            de participants, pour que personne ne puisse être reconnu.
+            de participants, pour que personne ne puisse être reconnu. Le classement se fait au CO2
+            évité par participant, pour ne pas avantager les filières les plus nombreuses.
+          </p>
+          <p>
+            L'empreinte moyenne (du campus ou d'une filière) est la moyenne du dernier bilan de
+            chaque participant, affichée seulement à partir du même nombre minimum de bilans. La part
+            de défis tenus compte les défis validés parmi ceux qui ont reçu une réponse (« Tenu » ou
+            « Non tenu ») ; les défis encore en cours ne comptent pas.
           </p>
         </Card>
 

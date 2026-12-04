@@ -337,6 +337,9 @@ export async function dernierBilan(): Promise<BilanDetail | null> {
   }
 }
 
+// Tous mes bilans, du plus récent au plus ancien (historique de la page Bilan).
+export const mesBilans = () => apiFetch<Bilan[]>('/bilans')
+
 export const enregistrerBilan = (situation: Record<string, number | string>, informations: Record<string, number | string> = {}) =>
   apiFetch<Bilan>('/bilans', { method: 'POST', body: JSON.stringify({ type: 'STAND', situation, informations }) })
 

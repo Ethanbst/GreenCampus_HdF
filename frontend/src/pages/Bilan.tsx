@@ -3,10 +3,36 @@ import { useNavigate } from 'react-router-dom'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { Card } from '../components/Card'
-import { ApiError, dernierBilan, enregistrerBilan, estimerBilan, questionsInformation, questionsStand } from '../lib/api'
+import {
+  ApiError,
+  dernierBilan,
+  enregistrerBilan,
+  estimerBilan,
+  mesBilans,
+  questionsInformation,
+  questionsStand,
+  tableauDeBord,
+} from '../lib/api'
 import type { Bilan as BilanData, BilanDetail, Categorie, Estimation, Question, QuestionInformation } from '../lib/api'
 import styles from './Bilan.module.css'
 import { MentionSource } from '../components/MentionSource'
+import { Evolution } from '../components/Evolution'
+import { unParJour } from '../lib/evolution'
+
+// Repère « 2 tonnes par personne et par an » utilisé par Nos Gestes Climat (Accord de Paris).
+const OBJECTIF_KG = 2000
+
+// Moyenne du campus (dernier bilan de chaque participant), fournie par le tableau de bord public.
+// Absente tant qu'il y a moins de bilans que le seuil d'anonymat.
+type Campus = { moyenneKg: number; parCategorie: Record<string, number>; bilans: number }
+
+// « 12 % de moins que la moyenne du campus » : l'écart dit en mots, pas seulement en barres.
+function situerParRapportAuCampus(totalKg: number, moyenneKg: number) {
+  const ecart = (totalKg - moyenneKg) / moyenneKg
+  if (Math.abs(ecart) < 0.03) return 'Tu es dans la moyenne du campus.'
+  const pourcent = Math.round(Math.abs(ecart) * 100)
+  return `${pourcent} % ${ecart < 0 ? 'de moins' : 'de plus'} que la moyenne du campus.`
+}
 
 const LIBELLES_CATEGORIES: Record<string, string> = {
   transport: 'Transport',
@@ -90,6 +116,21 @@ export function Bilan() {
   const [estimation, setEstimation] = useState<Estimation | null>(null)
   const derniereDemande = useRef(0)
   const premiereEstimation = useRef(true)
+  const [campus, setCampus] = useState<Campus | null>(null)
+  const [historique, setHistorique] = useState<BilanData[]>([])
+
+  // Encarts secondaires (comparaison, évolution) : en cas d'échec, la page s'affiche sans eux.
+  useEffect(() => {
+    tableauDeBord()
+      .then((t) => {
+        if (t.empreinteMoyenneKg !== null && t.parCategorieMoyenne)
+          setCampus({ moyenneKg: t.empreinteMoyenneKg, parCategorie: t.parCategorieMoyenne, bilans: t.participantsAvecBilan })
+      })
+      .catch(() => {})
+    mesBilans()
+      .then(setHistorique)
+      .catch(() => {})
+  }, [])
 
   // Estimation en direct : immédiate à l'ouverture du formulaire, puis après une pause de saisie.
   // Toutes les réponses sont envoyées (même devenues non applicables) pour qu'une question qui
@@ -156,6 +197,7 @@ export function Bilan() {
     try {
       const bilan = await enregistrerBilan(situation, versInformations(infos, reponsesInfo))
       setResultat(bilan)
+      setHistorique((h) => [bilan, ...h])
       setVientDEnregistrer(true)
       setVue('resultat')
       window.scrollTo({ top: 0 })
@@ -170,6 +212,16 @@ export function Bilan() {
   if (vue === 'chargement') return <main className="page">Chargement…</main>
 
   if (vue === 'resultat' && resultat) {
+    const categories = Object.entries(resultat.parCategorie) as [Categorie, number][]
+    // Échelle commune à toutes les catégories (toi et moyenne du campus) pour que les longueurs se comparent.
+    const echelle = Math.max(...categories.map(([cat, v]) => Math.max(v, campus?.parCategorie[cat] ?? 0)), 1)
+    const comparaison = [
+      { libelle: 'Toi', valeur: resultat.totalKg, classe: styles.barreToi },
+      ...(campus ? [{ libelle: 'Moyenne du campus', valeur: campus.moyenneKg, classe: styles.barreCampus }] : []),
+      { libelle: 'Objectif 2050', valeur: OBJECTIF_KG, classe: styles.barreObjectif },
+    ]
+    const echelleTotal = Math.max(...comparaison.map((c) => c.valeur))
+    const parJour = unParJour(historique)
     return (
       <main className="page" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-5)' }}>
         <div>
@@ -184,22 +236,59 @@ export function Bilan() {
         <Card>
           <Badge variant="eco">{LIBELLES_CATEGORIES[resultat.categorieDominante]} en tête</Badge>
           <strong style={{ fontFamily: 'var(--font-display)', fontSize: '2.2rem' }}>{kg(resultat.totalKg)} CO2e / an</strong>
+          {campus && <p className={styles.situation}>{situerParRapportAuCampus(resultat.totalKg, campus.moyenneKg)}</p>}
           <div className={styles.repartition}>
-            {(Object.entries(resultat.parCategorie) as [Categorie, number][]).map(([cat, valeur]) => (
-              <div key={cat} className={styles.ligneCategorie}>
-                <span className={styles.nomCategorie}>{LIBELLES_CATEGORIES[cat] ?? cat}</span>
-                <div className={styles.piste}>
-                  <div
-                    className={styles.remplissage}
-                    style={{ width: `${Math.min(100, (100 * valeur) / resultat.totalKg)}%` }}
-                  />
+            {categories.map(([cat, valeur]) => {
+              const moyenne = campus?.parCategorie[cat]
+              return (
+                <div key={cat} className={styles.ligneCategorie}>
+                  <span className={styles.nomCategorie}>{LIBELLES_CATEGORIES[cat] ?? cat}</span>
+                  <div className={styles.piste}>
+                    <div className={styles.remplissage} style={{ width: `${(100 * valeur) / echelle}%` }} />
+                    {moyenne !== undefined && (
+                      <div
+                        className={styles.repere}
+                        style={{ left: `${(100 * moyenne) / echelle}%` }}
+                        title={`Moyenne du campus : ${kg(moyenne)}`}
+                      />
+                    )}
+                  </div>
+                  <span className={styles.valeurCategorie}>{kg(valeur)}</span>
                 </div>
-                <span className={styles.valeurCategorie}>{kg(valeur)}</span>
+              )
+            })}
+          </div>
+          {campus && (
+            <p className={styles.legende}>
+              <span className={styles.legendeToi} aria-hidden="true" /> toi
+              <span className={styles.legendeRepere} aria-hidden="true" /> moyenne du campus ({campus.bilans} bilans)
+            </p>
+          )}
+          <MentionSource ancre="bilan">Calcul : modèle Nos Gestes Climat de l'ADEME.</MentionSource>
+        </Card>
+        <Card>
+          <h2 style={{ fontSize: '1.1rem' }}>Où tu te situes</h2>
+          <div className={styles.repartition}>
+            {comparaison.map((c) => (
+              <div key={c.libelle} className={styles.ligneCategorie}>
+                <span className={styles.nomCategorie}>{c.libelle}</span>
+                <div className={styles.piste}>
+                  <div className={`${styles.remplissage} ${c.classe}`} style={{ width: `${(100 * c.valeur) / echelleTotal}%` }} />
+                </div>
+                <span className={styles.valeurCategorie}>{kg(c.valeur)}</span>
               </div>
             ))}
           </div>
-          <MentionSource ancre="bilan">Calcul : modèle Nos Gestes Climat de l'ADEME.</MentionSource>
+          <MentionSource ancre="objectif">
+            Objectif : 2 tonnes de CO2e par personne et par an d'ici 2050 pour respecter l'Accord de Paris.
+          </MentionSource>
         </Card>
+        {parJour.length >= 2 && (
+          <Card>
+            <h2 style={{ fontSize: '1.1rem' }}>Ton évolution</h2>
+            <Evolution points={parJour} />
+          </Card>
+        )}
         {erreur && <p className={styles.erreur}>{erreur}</p>}
         <div className={styles.actionsResultat}>
           <Button variant="primary" onClick={() => navigate('/defis')}>

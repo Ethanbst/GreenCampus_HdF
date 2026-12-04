@@ -15,15 +15,59 @@
   color: var(--muted);
 }
 .piste {
+  position: relative;
   height: 10px;
   background: var(--surface-sunken);
   border-radius: var(--r-pill);
-  overflow: hidden;
 }
 .remplissage {
   height: 100%;
+  max-width: 100%;
   background: var(--eco);
   border-radius: var(--r-pill);
+}
+/* Trait vertical : moyenne du campus pour cette catégorie (dépasse de la piste pour rester visible). */
+.repere {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--ink);
+  border-radius: var(--r-pill);
+}
+.situation {
+  color: var(--muted);
+}
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.legendeToi {
+  width: 18px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--eco);
+}
+.legendeRepere {
+  width: 3px;
+  height: 14px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  margin-left: var(--sp-2);
+}
+.barreToi {
+  background: var(--eco);
+}
+.barreCampus {
+  background: var(--muted);
+}
+.barreObjectif {
+  background: var(--pop);
 }
 .valeurCategorie {
   font-family: var(--font-mono);

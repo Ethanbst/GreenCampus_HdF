@@ -9,7 +9,9 @@
 .tuile strong {
   display: block;
   font-family: var(--font-display);
-  font-size: 1.8rem;
+  /* Sur une ligne (« 528 kg », « 89 % ») : la taille baisse un peu sur les petits écrans. */
+  font-size: clamp(1.35rem, 4.5vw, 1.8rem);
+  white-space: nowrap;
 }
 .tuile span {
   font-size: 0.8rem;
@@ -59,5 +61,134 @@
   .ligne .badge {
     grid-column: 2;
     justify-self: start;
+  }
+}
+
+.fraicheur {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: var(--sp-1);
+}
+.discret {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Barres horizontales (empreinte moyenne, classement) : même dessin que celles du bilan. */
+.carteEmpreinte {
+  margin-top: var(--sp-3);
+  margin-bottom: var(--sp-2);
+  gap: var(--sp-1);
+}
+.totalEmpreinte {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+}
+.barres {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+.ligneBarre {
+  display: grid;
+  grid-template-columns: 8rem 1fr 4.6rem;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.nomBarre {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.valeurBarre {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.piste {
+  height: 10px;
+  background: var(--surface-sunken);
+  border-radius: var(--r-pill);
+}
+.remplissage {
+  height: 100%;
+  background: var(--eco);
+  border-radius: var(--r-pill);
+}
+@media (max-width: 480px) {
+  .ligneBarre {
+    grid-template-columns: 5.5rem 1fr 4.6rem;
+    gap: var(--sp-2);
+  }
+}
+
+/* Classement : une barre sous le nom, proportionnelle au CO2 évité par participant. */
+.pisteClassement {
+  grid-column: 2 / -1;
+  height: 8px;
+}
+.classement .tienne {
+  border-color: var(--eco);
+  border-width: 2px;
+}
+.marqueTienne {
+  color: var(--eco);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+@media (max-width: 560px) {
+  .rang {
+    grid-row: span 3;
+  }
+}
+
+/* Tuiles : l'unité en plus petit ; la taille suit la largeur de la tuile (container query) pour que
+   « 1 234 kg » tienne sur une ligne même avec quatre tuiles côte à côte. */
+.tuiles .tuile {
+  container-type: inline-size;
+  padding-inline: var(--sp-3);
+}
+.tuiles .tuile strong {
+  font-size: min(1.8rem, 22cqi);
+}
+.unite {
+  font-size: 0.6em;
+  margin-left: 0.2em;
+}
+
+/* Podium : médailles or / argent / bronze (texte foncé sur la médaille, 6:1 à 9:1 ; contour assez
+   foncé pour ressortir sur une carte blanche, 3,8:1 à 5,4:1, et sur une carte sombre). */
+.medaille {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  border: 2px solid;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.or {
+  background: #f2c14e;
+  border-color: #a67c00;
+  color: #3d2c00;
+}
+.argent {
+  background: #cfd8dc;
+  border-color: #6e7b83;
+  color: #26323a;
+}
+.bronze {
+  background: #d9935a;
+  border-color: #9a5a26;
+  color: #3a1d08;
+}
+@media (max-width: 560px) {
+  .medaille {
+    width: 1.9rem;
+    height: 1.9rem;
+    font-size: 0.75rem;
   }
 }

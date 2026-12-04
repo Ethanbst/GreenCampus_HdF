@@ -77,7 +77,12 @@ initiale du nom), accessible depuis le pied de page.
   d'adresse après connexion.
 - **Rappels push** : carte affichée sur Suivi seulement si l'API a des clés VAPID. Le navigateur
   est désabonné à la déconnexion et à la suppression du compte (tablette partagée au stand).
-- **Tableau de bord** : rafraîchi toutes les 20 s, uniquement quand l'onglet est visible.
+- **Tableau de bord** : rafraîchi toutes les 20 s, uniquement quand l'onglet est visible. Affiche
+  aussi l'empreinte moyenne du campus par catégorie, la part de défis tenus, l'empreinte moyenne de
+  chaque filière (ta filière mise en avant, côté navigateur seulement).
+- **Ton bilan** : comparaison à la moyenne du campus (lue sur `GET /api/tableau-de-bord`, absente
+  sous le seuil d'anonymat) et à l'objectif 2 t/an, évolution à partir de `GET /api/bilans`
+  (`components/Evolution.tsx`, un point par jour via `lib/evolution.ts`).
 - **Partenaires** : logos en bas de l'accueil (`components/Partenaires.tsx`), liste fixe dans le code.
   Pour ajouter un partenaire : logo PNG transparent (240 px de haut au plus) dans
   `src/assets/partenaires/`, une ligne dans `PARTENAIRES` (nom, logo, lien facultatif), puis

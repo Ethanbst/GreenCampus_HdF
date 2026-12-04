@@ -1,0 +1,79 @@
+.evolution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.resume {
+  color: var(--muted);
+}
+.resume strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+}
+.resume .baisse {
+  color: var(--eco);
+}
+.dessin {
+  position: relative;
+  height: 140px;
+}
+.dessin svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.grille {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.ligne {
+  fill: none;
+  stroke: var(--eco);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.point {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--eco);
+  border: 2px solid var(--surface);
+}
+.pointDernier {
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+}
+.axe {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.detail summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.detail ul {
+  list-style: none;
+  padding: 0;
+  margin-top: var(--sp-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: 0.85rem;
+}
+.detail li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.valeur {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
