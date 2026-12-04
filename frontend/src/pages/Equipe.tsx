@@ -50,7 +50,7 @@ export function Equipe() {
       <h1>L'équipe</h1>
       <p className={styles.intro}>
         GreenCampus HdF est un projet étudiant du module polytechnique « Agir pour modifier son
-        empreinte écologique » (UPHF / INSA Hauts-de-France).
+        empreinte écologique » (UPHF / IT2S).
       </p>
 
       <div className={styles.sections}>
@@ -69,7 +69,7 @@ export function Equipe() {
         <Card>
           <h2>Autres membres du groupe</h2>
           <p className={styles.legende}>Contenu, questions du stand, animation le jour J.</p>
-          <ul className={styles.liste}>
+          <ul className={`${styles.liste} ${styles.deuxColonnes}`}>
             {AUTRES_MEMBRES.map((m) => (
               <li key={m.prenom}>
                 {m.prenom} {m.initiale}.

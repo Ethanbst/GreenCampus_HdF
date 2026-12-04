@@ -16,7 +16,7 @@ Dernière mise à jour : 11/11/2026.
 
 | | |
 |---|---|
-| Responsable | L'équipe étudiante du projet GreenCampus HdF, dans le cadre du module encadré par l'UPHF / INSA Hauts-de-France (choix de l'équipe le 11/11/2026, à confirmer avec l'encadrant) |
+| Responsable | L'équipe étudiante du projet GreenCampus HdF, dans le cadre du module encadré par l'UPHF / IT2S (choix de l'équipe le 11/11/2026, à confirmer avec l'encadrant) |
 | Contact pour les questions sur les données | greencampus.hdf@gmail.com (à consulter régulièrement jusqu'au 21/12/2026) |
 | Délégué à la protection des données | Celui de l'établissement, si le traitement est rattaché à l'UPHF |
 

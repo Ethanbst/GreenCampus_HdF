@@ -673,7 +673,7 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 - Un participant ne peut ni voir ni modifier les engagements d'un autre (404 identique dans les deux cas).
 
 **RGPD** (repris dans la page `/confidentialite` du front, `frontend/src/pages/ProtectionDonnees.tsx` ; registre des traitements, décision sur l'analyse d'impact et points à régler avant la mise en ligne : [`RGPD.md`](../RGPD.md))
-- **Responsable et contact** : l'équipe étudiante du projet, dans le cadre du module encadré par l'UPHF / INSA Hauts-de-France ; greencampus.hdf@gmail.com.
+- **Responsable et contact** : l'équipe étudiante du projet, dans le cadre du module encadré par l'UPHF / IT2S ; greencampus.hdf@gmail.com.
 - **Journal de sécurité** : IP notée lors des évènements de sécurité seulement, effacée au bout de 30 jours (intérêt légitime : protéger le service).
 - **Données collectées** : pseudo et code générés, filière, année, réponses au bilan et au suivi, défis. **Aucune donnée personnelle** : ni nom, ni email, ni téléphone. Le suivi n'a pas de champ de texte libre.
 - **Finalité** : sensibilisation et mesure de l'impact de l'action GreenCampus (module UPHF).

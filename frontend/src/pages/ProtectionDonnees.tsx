@@ -9,7 +9,7 @@ export function ProtectionDonnees() {
       <h1>Protection des données</h1>
       <p style={{ color: 'var(--muted)', marginTop: 'var(--sp-2)' }}>
         GreenCampus HdF est un projet étudiant du module « Agir pour modifier son empreinte
-        écologique » (UPHF / INSA Hauts-de-France). Cette page explique simplement quelles
+        écologique » (UPHF / IT2S). Cette page explique simplement quelles
         données sont utilisées, pourquoi, et comment les contrôler.
       </p>
 
@@ -18,7 +18,7 @@ export function ProtectionDonnees() {
           <h2>Qui est responsable</h2>
           <p>
             Les données sont gérées par l'équipe étudiante du projet GreenCampus HdF, dans le
-            cadre du module encadré par l'UPHF / INSA Hauts-de-France. Pour toute question sur
+            cadre du module encadré par l'UPHF / IT2S. Pour toute question sur
             tes données : <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
           </p>
         </Card>

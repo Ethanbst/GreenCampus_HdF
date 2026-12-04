@@ -29,3 +29,15 @@
   flex-direction: column;
   gap: var(--sp-1);
 }
+
+/* Liste longue (autres membres) : deux colonnes, remplies de haut en bas, y compris sur téléphone
+   (« Prénom I. » est court). Colonnes CSS plutôt que flex : un nom n'est jamais coupé entre deux. */
+.deuxColonnes {
+  display: block;
+  columns: 2;
+  column-gap: var(--sp-5);
+}
+.deuxColonnes li {
+  break-inside: avoid;
+  margin-bottom: var(--sp-1);
+}
