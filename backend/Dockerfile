@@ -2,7 +2,7 @@
 # Image de base épinglée par empreinte (Node 22.23.5, Alpine 3.24.4 au 12/11/2026) : un tag peut être
 # republié avec un autre contenu, pas une empreinte (OWASP A03/A08). Dependabot (écosystème docker)
 # propose chaque semaine la nouvelle empreinte de node:22-alpine, avec les correctifs de sécurité.
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS build
 WORKDIR /app
 RUN apk add --no-cache openssl
 COPY package*.json ./
@@ -14,7 +14,7 @@ COPY src ./src
 COPY admin ./admin
 RUN npm run build && npm prune --omit=dev
 
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
 WORKDIR /app
 RUN apk add --no-cache openssl
 ENV NODE_ENV=production
