@@ -1,0 +1,201 @@
+/* Page de fermeture du site (21/12/2026). Autonome : aucun fichier du front React n'est utilisé,
+   la page reste affichée même quand l'API et la base n'existent plus. Couleurs reprises de
+   frontend/src/styles/tokens.css (charte v2). */
+
+@font-face {
+  font-family: 'Unbounded';
+  font-weight: 700;
+  font-display: swap;
+  src: url('/polices/unbounded-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/polices/plus-jakarta-sans-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/polices/plus-jakarta-sans-latin-600-normal.woff2') format('woff2');
+}
+
+:root {
+  --bg: #eff4ea;
+  --surface: #ffffff;
+  --ink: #16261e;
+  --muted: #5b6b60;
+  --border: #d9e3d4;
+  --brand: #b33a26;
+  --logo: #ff6b52;
+  --eco: #187459;
+  --eco-tint: #dcefe6;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1b15;
+    --surface: #17271f;
+    --ink: #eaf2ec;
+    --muted: #9fb3a6;
+    --border: #27392f;
+    --brand: #ff8268;
+    --logo: #ff8268;
+    --eco: #3fbe95;
+    --eco-tint: #163a2e;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.page {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem 1rem;
+}
+
+.carte {
+  width: 100%;
+  max-width: 38rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 2rem 1.5rem;
+}
+
+@media (min-width: 40rem) {
+  .carte {
+    padding: 2.5rem 3rem;
+  }
+}
+
+.marque {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 1.5rem;
+  font-family: 'Unbounded', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.marque img {
+  border-radius: 10px;
+}
+
+.corail {
+  color: var(--logo);
+}
+
+.etiquette {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.2rem 0.8rem;
+  border-radius: 999px;
+  background: var(--eco-tint);
+  color: var(--eco);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+h1,
+h2 {
+  font-family: 'Unbounded', system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.6rem, 6vw, 2.2rem);
+}
+
+h2 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+p {
+  margin: 0 0 0.75rem;
+}
+
+.chapo {
+  font-size: 1.1rem;
+}
+
+.note,
+footer {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.chiffres {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 34rem) {
+  .chiffres {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.chiffres li {
+  display: flex;
+  flex-direction: column;
+  padding: 0.9rem 1rem;
+  border-radius: 18px;
+  background: var(--eco-tint);
+}
+
+.chiffres strong {
+  font-family: 'Unbounded', system-ui, sans-serif;
+  font-size: 1.3rem;
+  color: var(--eco);
+}
+
+.chiffres span {
+  font-size: 0.9rem;
+}
+
+a {
+  color: var(--brand);
+  font-weight: 600;
+  text-underline-offset: 2px;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--eco);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+footer p {
+  margin: 0 0 0.25rem;
+}

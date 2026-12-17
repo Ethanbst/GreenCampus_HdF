@@ -261,10 +261,55 @@ Ils contiennent les adresses IP :
 
 Le journal de sécurité de l'application se purge seul à 30 jours.
 
-## 12. Suppression au 21/12/2026
+## 12. Fermeture et suppression au 21/12/2026
 
-Les étapes 1 à 3 (export éventuel, mode maintenance, script de suppression) sont dans
-`RGPD.md` §6. Sur la VM, via Session Manager :
+### Page de fermeture (avant la suppression)
+
+Le 21/12 au matin, toutes les adresses du site affichent une page de remerciement statique
+(`deploiement/fermeture/`), servie par Nginx seul : elle ne dépend ni de l'API ni de la base, et reste
+donc en ligne pendant et après leur suppression, jusqu'à la résiliation de la VM. La configuration
+`nginx/greencampus-ferme.conf` remplace `greencampus.conf` :
+
+- toutes les pages (`/`, `/bilan`, `/defis`…) affichent la page de fermeture ; le cookie de session
+  participant est effacé, et la page désinscrit le service worker et vide le stockage local ;
+- `/api/*` répond `410 SITE_FERME` (plus personne ne peut écrire, inutile d'activer la maintenance) ;
+- `/admin/` et `/api/admin/*` restent transmis à l'API pour les **derniers exports CSV**, jusqu'à la
+  suppression (puis 502, c'est normal) ;
+- `/sw.js` et le manifeste répondent 404 : le navigateur désinscrit aussi le service worker à sa
+  prochaine vérification.
+
+Sur ton PC, depuis la racine du dépôt :
+
+```sh
+tar -czf greencampus-fermeture.tar.gz -C deploiement fermeture nginx/greencampus-ferme.conf
+```
+
+Déposer l'archive dans le bucket S3 (console, « Charger »), puis sur la VM (Session Manager) :
+
+```sh
+mkdir -p /tmp/fermeture && aws s3 cp s3://<bucket>/greencampus-fermeture.tar.gz - | tar -xz -C /tmp/fermeture
+install -d /usr/share/nginx/greencampus-fermeture
+cp -r /tmp/fermeture/fermeture/. /usr/share/nginx/greencampus-fermeture/
+# Reprend le nom de domaine de la configuration actuelle
+D=$(awk '/server_name/ {gsub(";", "", $2); print $2; exit}' /etc/nginx/conf.d/greencampus.conf)
+sed "s/DOMAINE/$D/g" /tmp/fermeture/nginx/greencampus-ferme.conf > /etc/nginx/conf.d/greencampus-ferme.conf
+# L'ancienne configuration est renommée (Nginx ne lit que les *.conf) : retour arrière possible
+mv /etc/nginx/conf.d/greencampus.conf /etc/nginx/conf.d/greencampus.conf.ouvert
+nginx -t && systemctl reload nginx
+```
+
+Vérifier : `https://<domaine>/` et `https://<domaine>/bilan` affichent la page de fermeture,
+`https://<domaine>/api/filieres` répond 410, `/admin/` fonctionne encore. Si `nginx -t` échoue :
+`mv /etc/nginx/conf.d/greencampus.conf.ouvert /etc/nginx/conf.d/greencampus.conf`, supprimer
+`greencampus-ferme.conf` et recharger.
+
+Aperçu en local : ouvrir `deploiement/fermeture/index.html` ne suffit pas (chemins absolus) ;
+`npx --yes serve deploiement/fermeture` puis http://localhost:3000.
+
+### Suppression
+
+Les étapes 1 à 3 (export éventuel, script de suppression) sont dans `RGPD.md` §6. Sur la VM, via
+Session Manager :
 
 ```sh
 docker exec greencampus-api node dist/outils/suppression-finale.js                         # aperçu

@@ -7,3 +7,7 @@ CLAUDE.md
 backend/scripts/reset-admin.ts
 AUDIT_CONSTATS.md
 backend/scripts/audit-manuel.mts
+
+# Archives de déploiement (deploiement/README.md §6 et §12)
+/greencampus-*.tar
+/greencampus-*.tar.gz

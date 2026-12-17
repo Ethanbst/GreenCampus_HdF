@@ -121,8 +121,9 @@ sur `/confidentialite`.
       (12/11/2026) : Ethan Bastien, Ethan Joets et Mahdi Fahs.** Procédure (première version du
       12/11/2026, à compléter avec les commandes de l'hébergeur une fois la VM en place) :
       1. *Avant* : si le groupe veut garder des chiffres pour le rapport, exporter les CSV depuis
-         `/admin/` (identifiants aléatoires, pas de pseudo) puis ne garder que des agrégats ; activer
-         le mode maintenance (bandeau de `/admin/`) pour que plus personne n'écrive.
+         `/admin/` (identifiants aléatoires, pas de pseudo) puis ne garder que des agrégats. Mettre
+         en place la **page de fermeture** (`deploiement/README.md` §12) : plus personne ne peut
+         écrire, l'admin reste accessible pour ces derniers exports.
       2. Aperçu de ce qui sera effacé : `node dist/outils/suppression-finale.js` dans le conteneur de
          l'API (en local : `npm run db:suppression-finale`). Rien n'est supprimé à cette étape.
       3. Suppression : la même commande avec `--confirmer <nom de la base>` (le nom est retapé pour
