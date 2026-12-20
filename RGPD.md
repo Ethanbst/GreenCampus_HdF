@@ -1,14 +1,14 @@
 # Données personnelles (RGPD) de GreenCampus HdF
 
-Registre des traitements, décision sur l'analyse d'impact et points à régler avant la mise en
-ligne. Établi pendant l'audit de sécurité de novembre 2026 (méthode : [`AUDIT_SECURITE.md`](AUDIT_SECURITE.md)
+Registre des traitements, décision sur l'analyse d'impact et procédure de fin de projet. Établi pendant l'audit de sécurité de novembre 2026 (méthode : [`AUDIT_SECURITE.md`](AUDIT_SECURITE.md)
 section 6), à partir du code réel (`backend/prisma/schema.prisma`) et non de la documentation.
 
 Les mesures techniques de sécurité sont décrites dans [`SECURITY.md`](SECURITY.md) ; l'information
 donnée aux participants est la page `/confidentialite` du site
 (`frontend/src/pages/ProtectionDonnees.tsx`). Ce document doit rester cohérent avec les deux.
 
-Dernière mise à jour : 11/11/2026.
+Dernière mise à jour : 20/12/2026. Le site a été en ligne du 19/11 au 20/12/2026 ; toutes les données
+personnelles ont été supprimées le 20/12/2026 (section 6). Seuls des totaux anonymes ont été gardés pour le rapport.
 
 ---
 
@@ -17,7 +17,7 @@ Dernière mise à jour : 11/11/2026.
 | | |
 |---|---|
 | Responsable | L'équipe étudiante du projet GreenCampus HdF, dans le cadre du module encadré par l'UPHF / IT2S (choix de l'équipe le 11/11/2026, à confirmer avec l'encadrant) |
-| Contact pour les questions sur les données | greencampus.hdf@gmail.com (à consulter régulièrement jusqu'au 21/12/2026) |
+| Contact pour les questions sur les données | greencampus.hdf@gmail.com pendant le projet (adresse supprimée ensuite) ; depuis la fin du projet : ethanbst.pro@gmail.com (Ethan Bastien) |
 | Délégué à la protection des données | Celui de l'établissement, si le traitement est rattaché à l'UPHF |
 
 ## 2. Registre des traitements
@@ -111,15 +111,15 @@ contient qu'un indicateur « session ouverte » sans valeur secrète. Les deux s
 nécessaires au service : pas de consentement « cookies » requis (pas de bandeau), mais mentionnés
 sur `/confidentialite`.
 
-## 6. À régler avant la mise en ligne
+## 6. Mise en ligne et fin du projet
 
 - [x] Désigner le **responsable du traitement** et une **adresse de contact**, puis les afficher sur `/confidentialite` (fait le 11/11/2026 ; faire confirmer le responsable par l'encadrant).
 - [x] Compléter `/confidentialite` : base légale (consentement), journal de sécurité (IP, 30 jours), date de dernière visite, jeton stocké dans le navigateur, droit de réclamation auprès de la CNIL ; nuancer « personne ne peut relier ton compte à ton identité » (fait le 11/11/2026).
 - [x] Renseigner l'**hébergeur** et sa localisation (UE) dans la section 4 et sur la page (AWS Stockholm, 18/11/2026).
 - [ ] Fixer la **durée de conservation des journaux** du serveur (Nginx, API) : 30 jours maximum, comme le journal de sécurité. Prévu : CloudWatch à 30 jours (annoncé par l'équipe infra le 17/11/2026)  ; logs Nginx de la VM limités à 30 jours par `logrotate` (`deploiement/README.md` §11).
-- [ ] Le **21/12/2026** : supprimer le site, la base et ses sauvegardes. **Responsables désignés
-      (12/11/2026) : Ethan Bastien, Ethan Joets et Mahdi Fahs.** Procédure (première version du
-      12/11/2026, à compléter avec les commandes de l'hébergeur une fois la VM en place) :
+- [x] Au plus tard le **21/12/2026** : supprimer le site, la base et ses sauvegardes. **Responsables désignés
+      (12/11/2026) : Ethan Bastien, Ethan Joets et Mahdi Fahs.** Procédure (commandes AWS
+      détaillées dans `deploiement/README.md` §12) :
       1. *Avant* : si le groupe veut garder des chiffres pour le rapport, exporter les CSV depuis
          `/admin/` (identifiants aléatoires, pas de pseudo) puis ne garder que des agrégats. Mettre
          en place la **page de fermeture** (`deploiement/README.md` §12) : plus personne ne peut
@@ -136,6 +136,7 @@ sur `/confidentialite`.
          bucket S3, journaux CloudWatch, paramètres SSM (secrets), nom de domaine.
          Supprimer aussi toute copie locale de secrets ou d'exports CSV.
       5. Noter ici la date et les personnes qui ont effectué la suppression.
+      **Suppression effectuée par Mahdi Fahs le 20/12/2026.**
       Décision de l'équipe (11/11/2026) : le site sera très probablement **supprimé entièrement** à
       la fin du projet. Seule exception envisagée : si l'application prend de l'ampleur et qu'un
       autre projet la reprend. Dans ce cas, garder les données au-delà du 21/12 change la durée et

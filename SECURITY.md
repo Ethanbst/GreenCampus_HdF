@@ -1,12 +1,12 @@
 # Sécurité de GreenCampus HdF
 
-Ce document décrit le modèle de menaces de l'application, les mesures en place pour chaque catégorie du **Top 10 OWASP 2025**, les risques acceptés et la checklist de mise en production. Il est tenu à jour sur la branche `securite`.
+Ce document décrit le modèle de menaces de l'application, les mesures en place pour chaque catégorie du **Top 10 OWASP 2025**, les risques acceptés et la checklist de mise en production.
 
-Dernière mise à jour : 11/11/2026.
+Dernière mise à jour : 20/12/2026. Le site a été en ligne du 19/11 au 20/12/2026 ; ce document décrit l'état du code à sa fermeture.
 
 ## Signaler une vulnérabilité
 
-Ne pas ouvrir d'issue publique. Prévenir directement un membre de l'équipe (Ethan J. pour le back-end, Ethan B. pour le front, Mahdi pour l'infrastructure), avec les étapes pour reproduire le problème.
+Le site n'est plus en ligne et le projet n'est plus maintenu. Une remarque sur le code peut être envoyée à ethanbst.pro@gmail.com (sans ouvrir d'issue publique).
 
 ---
 
@@ -45,10 +45,10 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 |---|---|---|
 | **A01 Contrôle d'accès défaillant** | Chaque requête de participant ne porte que sur ses propres données (filtre systématique par son identifiant ; un engagement d'un autre renvoie 404). Rôles admin et participant séparés : un jeton de participant est refusé sur l'admin, et inversement. Rôle bénévole limité au Jour J et aux vêtements par une liste blanche de routes (tout le reste en 403, journalisé). Un compte bloqué perd tout accès, même avec son code. | Fait (tests `participants`, `bilans-defis`, `admin`, `moderation`) |
 | **A02 Mauvaise configuration de sécurité** | CSP stricte (aucun script ni style en ligne, pas d'iframe tierce), en-têtes Helmet (HSTS, nosniff…). `/docs` et `/api/dev/*` désactivés par défaut en production, `/admin/` désactivée par défaut (`ADMIN_ENABLED`). Refus de démarrer avec le secret d'exemple ou une origine CORS non HTTPS ; `*` refusé. Confiance limitée au nombre réel de reverse proxys (`TRUST_PROXY`). | Fait (tests `securite`) |
-| | Même CSP sur le serveur qui héberge le front (voir section 5). | Écrite (`deploiement/nginx/`), à installer sur la VM |
-| **A03 Défaillances de la chaîne d'approvisionnement** | `package-lock.json` versionnés, installation par `npm ci`. `npm audit` bloquant en CI (niveau « high », script `.github/scripts/audit.mjs`) ; une alerte sans correctif publié ne peut être exemptée qu'individuellement, avec une raison et une date d'expiration, dans `.github/audit-exceptions.json` (au 18/11/2026 : `picomatch` GHSA-fc5q-39xc-vjpf, outils de build et de test uniquement, jusqu'au 05/12/2026). Recherche de secrets dans tout l'historique à chaque poussée (gitleaks, section 6). Dependabot hebdomadaire (npm, GitHub Actions, Docker). Actions GitHub épinglées par empreinte de commit. Vulnérabilité de `deepmerge-ts` (CLI Prisma, GHSA-ggr8-5vv4-36mx) corrigée par un `override` npm vers la version 8 (voir section 3). | Fait |
+| | Même CSP sur le serveur qui héberge le front (voir section 5). | Fait (`deploiement/nginx/`, en place sur la VM) |
+| **A03 Défaillances de la chaîne d'approvisionnement** | `package-lock.json` versionnés, installation par `npm ci`. `npm audit` bloquant en CI (niveau « high », script `.github/scripts/audit.mjs`) ; une alerte sans correctif publié ne peut être exemptée qu'individuellement, avec une raison et une date d'expiration, dans `.github/audit-exceptions.json` (vide depuis le 20/11/2026 ; `effect`, dépendance de Prisma, forcé en version corrigée par un `override`). Recherche de secrets dans tout l'historique à chaque poussée (gitleaks, section 6). Dependabot hebdomadaire (npm, GitHub Actions, Docker). Actions GitHub épinglées par empreinte de commit. Vulnérabilité de `deepmerge-ts` (CLI Prisma, GHSA-ggr8-5vv4-36mx) corrigée par un `override` npm vers la version 8 (voir section 3). | Fait |
 | | Image de base Docker épinglée par empreinte (`node:22-alpine@sha256:…`), mise à jour chaque semaine par Dependabot. | Fait (12/11/2026) |
-| | Alléger l'image (retirer `npm`/`npx` de l'image finale, lancer les migrations autrement). | À faire (priorité 3) |
+| | Alléger l'image (retirer `npm`/`npx` de l'image finale, lancer les migrations autrement). | Non fait |
 | **A04 Défaillances cryptographiques** | Codes de récupération : 80 bits d'aléa, dont 50 pour la partie secrète, hachée avec argon2 (deviner un code est irréaliste avec la limitation de débit). Sessions JWT signées (secret de 32 caractères minimum). HTTPS obligatoire en production (HSTS). Mots de passe admin générés par l'application et hachés avec argon2 ; un prénom inconnu est comparé à un hash factice, pour que la réponse prenne le même temps qu'un prénom existant. | Fait |
 | | Procédure de changement de `JWT_SECRET` en cas de fuite (section 8, vérifiée par `rotation-jwt.test.ts`). | Fait (12/11/2026) |
 | | Sauvegardes de la base chiffrées (dépend de l'hébergeur). | À vérifier : chiffrement RDS activé (les sauvegardes suivent le chiffrement de l'instance) |
@@ -57,7 +57,7 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 | **A07 Échecs d'authentification** | Limitation de débit sur l'inscription, la reconnexion et la connexion admin. Comptes admin nominatifs (prénom + mot de passe généré par l'application, jamais choisi) ; verrou par compte (20 échecs en 15 minutes sur un même prénom, pas global), dont la table en mémoire oublie les prénoms inactifs au-delà de 1 000 entrées (des prénoms inventés ne la font pas grossir sans fin). Réponse en temps constant, que le code/prénom existe ou non (hash factice). Sessions admin de 12 heures, revérifiées en base à chaque requête (un compte bloqué perd l'accès immédiatement). | Fait (tests `securite`, `participants`, `comptes-admin`) |
 | | Sessions participant et admin dans des cookies `HttpOnly; SameSite=Strict` (`Secure` en production) au lieu du `localStorage`/`sessionStorage`, avec contrôle de l'en-tête `Origin` contre le CSRF (voir section 4). | Fait (18/11/2026, test `session-cookie`) |
 | **A08 Défaillances d'intégrité des logiciels et des données** | CI obligatoire (tests, types, audit, image Docker). Actions épinglées par empreinte. Aucune désérialisation de données non fiables (JSON validé uniquement). | Fait |
-| | Protéger la branche `main` : pull request et CI verte obligatoires (voir section 6). | À faire (propriétaire du dépôt) |
+| | Protéger la branche `main` (voir section 6). | Partiel : suppression et « force push » interdits ; pull request et CI verte non exigées |
 | **A09 Défaillances de journalisation et d'alerte** | Journal de sécurité en base : connexions et échecs admin, verrouillage, accès admin refusés, codes invalides, dépassements de limite, tentatives de comptes bloqués, requêtes d'un autre site refusées (`ORIGINE_REFUSEE`), réutilisation d'une session admin fermée (`ADMIN_SESSION_FERMEE`). Alertes automatiques sur la dernière heure, affichées dans l'admin (onglet Sécurité et vue d'ensemble). Journal des actions de l'équipe avec leur auteur (`ActionAdmin`) : modération, comptes admin, évènements, catalogue des vêtements, corrections des compteurs du jour J et des quantités (avec l'ancienne valeur). Les +1/−1 tapés au stand ne sont volontairement pas journalisés (une ligne par personne noierait le journal). Conservation de 30 jours (adresses IP). | Fait (tests `journal-securite`, `journal-admin`) |
 | **A10 Mauvaise gestion des conditions exceptionnelles** | Gestionnaire d'erreurs global : aucun détail technique renvoyé au client (500 générique). `/health` vérifie la base (503 si elle ne répond pas sous 2 secondes). Taille des requêtes limitée à 256 Ko. Le journal de sécurité ne fait jamais échouer une requête. Authentification « fermée par défaut » (tout échec de vérification refuse l'accès). | Fait (tests `securite`, `journal-securite`) |
 
@@ -96,15 +96,13 @@ L'application ne collecte **aucune donnée d'identité** : pas de nom, d'email n
 - `Secure` n'est posé qu'en production : hors production, le site tourne en `http://` (téléphone sur le réseau local), où un cookie `Secure` ne serait jamais renvoyé.
 - Une XSS resterait grave (elle pourrait agir **dans** la page tant qu'elle est ouverte), mais ne pourrait plus emporter une session de 60 jours. La CSP stricte et l'échappement de React restent la première défense.
 
----|---|---|
-| **A. Garder le `localStorage`** | Rien à changer | Vol de session possible en cas de XSS. La CSP stricte et l'échappement de React rendent une XSS peu probable, sans l'exclure |
-| **B. Cookie `HttpOnly; Secure; SameSite=Strict`** posé par l'API | Le jeton devient illisible par JavaScript, donc impossible à voler par XSS | Front et API doivent être servis sur le **même domaine** (Nginx sert le front et redirige `/api`). L'API lit le cookie et ajoute une route de déconnexion. Côté front, on retire la gestion du jeton (ce qui simplifie le code). Protection CSRF assurée par `SameSite=Strict` et une vérification de l'en-tête `Origin` |
-
-**Recommandation** : l'option B, si Ethan B. est d'accord et si le déploiement prévoit bien un domaine unique. Côté back, c'est environ une demi-journée de travail, avec ses tests.
-
 ---
 
 ## 5. Checklist de mise en production
+
+Liste utilisée pour la mise en ligne du 19/11/2026, gardée telle quelle comme modèle. Un audit externe non
+intrusif du site en production (20/11/2026) a confirmé notamment le port 4000 fermé depuis Internet,
+l'en-tête `X-Forwarded-For` d'un client ignoré, les en-têtes de sécurité et l'absence de `/docs` et `/api/dev/*`.
 
 - [ ] `NODE_ENV=production` (active les garde-fous ; l'API refuse de démarrer si la configuration est faible)
 - [ ] `JWT_SECRET` généré : `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
@@ -152,8 +150,9 @@ suppression et les « force push »**. Volontairement, elle n'exige ni pull requ
 avant une poussée : l'équipe pousse encore directement sur `main`. À durcir si l'équipe passe
 aux pull requests (exiger une relecture et les jobs de la CI).
 
-**Secrets commités par erreur** : le *secret scanning* de GitHub est payant pour un dépôt privé.
-Il est remplacé par le job **« Secrets (gitleaks) »** de la CI, qui relit **tout l'historique** à
+**Secrets commités par erreur** : le *secret scanning* de GitHub était payant tant que le dépôt était
+privé (il est passé public en décembre 2026, une fois le site fermé, après un scan complet de
+l'historique sans aucune fuite). Il a été remplacé par le job **« Secrets (gitleaks) »** de la CI, qui relit **tout l'historique** à
 chaque poussée (un secret supprimé dans un commit suivant reste lisible dans git, donc reste
 signalé). Les faux positifs connus sont listés un par un, par empreinte, dans `.gitleaksignore`.
 En cas d'alerte :
@@ -174,7 +173,7 @@ Les alertes Dependabot sont activées (**Settings**, puis **Code security**, 12/
 | Réponses au quiz (anonymes) | Jusqu'à la fin du projet |
 | Journal de sécurité (adresses IP) | 30 jours, suppression automatique |
 | Journal des actions admin | Jusqu'à la fin du projet |
-| Journaux du serveur web et de l'API (adresses IP) | 30 jours au plus, à configurer au déploiement |
+| Journaux du serveur web et de l'API (adresses IP) | 30 jours au plus (CloudWatch et `logrotate`, `deploiement/README.md` §11), supprimés avec la VM |
 
 Chaque participant peut consulter, modifier et supprimer immédiatement son compte et toutes ses données (`GET`, `PATCH`, `DELETE /api/me`).
 

@@ -9,6 +9,12 @@ place catégorie par catégorie, risques déjà acceptés, checklist de mise en 
 sert à **vérifier** que cet état est réel et à jour, pas à le redécrire. Ne pas dupliquer son
 contenu ici.
 
+> **Audit réalisé en novembre 2026**, avant l'ouverture du site (code figé par le tag `audit-2026-11`) :
+> gitleaks et Semgrep sans résultat, 69 scénarios manuels OWASP sur l'API en configuration de production,
+> scan actif OWASP ZAP sans alerte, volet RGPD formalisé dans [`RGPD.md`](RGPD.md). Les constats ont été
+> corrigés avant la mise en ligne, sauf ceux qui dépendaient de l'hébergement, vérifiés ensuite sur le site
+> en production (20/11/2026). Le registre détaillé des constats n'est pas versionné.
+
 Référentiels suivis : **OWASP Top 10 (édition 2025)** et **OWASP Web Security Testing Guide
 (WSTG)** pour le volet applicatif, **RGPD** (recommandations CNIL) pour le volet données
 personnelles, **ANSSI** pour les recommandations d'hygiène informatique générales (TLS, mots de
@@ -90,9 +96,9 @@ vraiment le risque, pas de les réécrire :
 | A01 Contrôle d'accès | Essayer d'accéder aux données d'un autre participant en changeant un identifiant dans l'URL/le payload (IDOR) ; essayer un jeton participant sur une route admin et inversement | `participants.test.ts`, `admin.test.ts` |
 | A02 Mauvaise configuration | Vérifier qu'aucune route de debug (`/api/dev/*`, `/docs`) n'est accessible en configuration production ; relire `.env.example` pour un secret par défaut oublié | `securite.test.ts` |
 | A03 Chaîne d'approvisionnement | Voir section 3 (SCA) | CI (`npm audit`) |
-| A04 Cryptographie | Vérifier la longueur réelle de `JWT_SECRET` en production, l'absence de secret par défaut, le format HTTPS forcé | `config.test.ts` |
+| A04 Cryptographie | Vérifier la longueur réelle de `JWT_SECRET` en production, l'absence de secret par défaut, le format HTTPS forcé | `securite.test.ts` |
 | A05 Injection | Tenter d'injecter une formule publicodes dans un champ de bilan (`=`, un `dottedName` inventé) ; tenter une injection de formule dans un export CSV (`=1+1`, `@SUM(...)`) | `ngc.test.ts` |
-| A06 Conception non sécurisée | Vérifier qu'aucun total CO2 envoyé par le client n'est jamais utilisé tel quel (toujours recalculé serveur) | `bilans.test.ts` |
+| A06 Conception non sécurisée | Vérifier qu'aucun total CO2 envoyé par le client n'est jamais utilisé tel quel (toujours recalculé serveur) | `bilans-defis.test.ts` |
 | A07 Authentification | Tenter un brute force sur `/admin/session` et sur `/api/sessions`, vérifier le verrou et le temps constant de réponse (identifiants inconnus vs. mauvais mot de passe doivent prendre le même temps) | `securite.test.ts`, `comptes-admin.test.ts` |
 | A08 Intégrité des données | Vérifier que la CI bloque bien une PR si les tests ou l'audit échouent (tester volontairement avec une PR qui casse un test) | `.github/workflows/ci.yml` |
 | A09 Journalisation | Provoquer volontairement les événements attendus (échec de connexion, dépassement de débit) et vérifier qu'ils apparaissent bien dans le journal de sécurité admin | `journal-securite.test.ts` |

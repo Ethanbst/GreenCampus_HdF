@@ -1,8 +1,9 @@
 # Déploiement sur AWS
 
-Procédure de mise en ligne de GreenCampus HdF. **Architecture proposée le 18/11/2026**, adaptée au
-projet AWS de l'équipe (région **Stockholm, eu-north-1**, imposée ; Paris indisponible) et au budget
-(**100 $ de crédits AWS** jusqu'au 21/12/2026). À confirmer par le coéquipier infra le 19/11.
+Procédure de mise en ligne de GreenCampus HdF, **utilisée pour le site en ligne du 19/11 au 20/12/2026**.
+Architecture adaptée au projet AWS de l'équipe (région **Stockholm, eu-north-1**, imposée ; Paris
+indisponible) et au budget (**100 $ de crédits AWS** jusqu'au 21/12/2026). Toute l'infrastructure a été
+supprimée le 20/12/2026 (section 12).
 Complète `backend/README.md` §5 (variables) et `SECURITY.md` §5 (checklist) sans les répéter.
 
 ## 1. Architecture
@@ -106,7 +107,7 @@ Dans **Systems Manager > Parameter Store**, un paramètre **`SecureString`** par
 | `JWT_SECRET` | `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 | `CORS_ORIGIN` | `https://<domaine>` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys`, **nouvelles** clés (pas celles de dev) |
-| `VAPID_SUJET` | `mailto:greencampus.hdf@gmail.com` : Apple refuse les adresses factices (`403 BadJwtToken`) |
+| `VAPID_SUJET` | `mailto:<adresse de contact de l'équipe>` : Apple refuse les adresses factices (`403 BadJwtToken`) |
 | `ADMIN_ENABLED` | `true` |
 | `ADMIN_SUPER_PRENOM` / `ADMIN_SUPER_MOT_DE_PASSE` | pour le **premier** démarrage seulement (étape 9), puis supprimer les deux paramètres |
 | `TRUST_PROXY`, `DOCS_ENABLED`, `DEMO_ENABLED` | **ne pas créer** (`TRUST_PROXY` vaut 1 par défaut en production : Nginx seul devant l'API) |
@@ -156,7 +157,7 @@ nginx -t && systemctl reload nginx
 
 # Certificat (le DNS doit déjà pointer vers l'Elastic IP)
 certbot certonly --webroot -w /var/www/certbot -d <domaine> \
-  -m greencampus.hdf@gmail.com --agree-tos --no-eff-email
+  -m <adresse de contact> --agree-tos --no-eff-email
 
 # Renouvellement automatique (Amazon Linux 2023 n'a pas cron : minuteur systemd)
 cat > /etc/systemd/system/certbot-renouvellement.service <<'EOF'
@@ -241,7 +242,8 @@ curl -s -m 5 http://<Elastic IP>:4000/health   # doit échouer (délai dépassé
 - **Surveillance** (facultatif, gratuit) : un service externe qui interroge `https://<domaine>/health`
   toutes les 5 minutes et prévient par e-mail. Sans load balancer, rien ne redémarre la VM toute seule
   si elle tombe (le conteneur, lui, redémarre seul : `--restart unless-stopped`).
-- Relancer `backend/scripts/audit-manuel.mts` avec `AUDIT_BASE=https://<domaine>`.
+- Audit externe non intrusif du site en ligne : en-têtes de sécurité, port 4000 fermé, faux
+  `X-Forwarded-For` ignoré, `/docs` et `/api/dev/*` absents (fait le 20/11/2026).
 - Tester une notification sur Android et sur iPhone (site ajouté à l'écran d'accueil).
 - Vider les éventuels comptes de test avant le stand.
 

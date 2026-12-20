@@ -37,7 +37,7 @@ public/
 │                  (le manifeste permet l'ajout à l'écran d'accueil, requis pour le push sur iPhone)
 ```
 
-Identité visuelle : [charte graphique](https://claude.ai/artifact/8TXAdKZXBFRKRc94AGTESE).
+Identité visuelle : charte graphique en PDF, [`identite/charte-graphique.pdf`](../identite/charte-graphique.pdf).
 Depuis le 13/11/2026, les boutons et textes corail utilisent un **corail « brique »** (`--brand: #b33a26`)
 plus foncé que celui de la charte, pour être lisibles (contraste ≥ 4,5:1, norme WCAG AA, vérifié sur
 toutes les pages en clair et en sombre). Le logo garde le corail vif (`--logo`). Le texte posé sur le

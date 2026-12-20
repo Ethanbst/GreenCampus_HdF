@@ -4,6 +4,10 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 
 **Stack** : Node.js 22, TypeScript, Fastify 5, Prisma 6, PostgreSQL 17, Zod 4, publicodes, Vitest.
 
+> **Projet terminé.** Le site a été en ligne du 19/11 au 20/12/2026 (AWS, région Stockholm). Ce document a
+> servi à l'équipe pendant le projet : il décrit le code tel qu'il était à la fermeture. Les sections 4 et 5
+> s'adressaient aux développeurs du front et à la personne chargée de l'hébergement.
+
 ---
 
 ## Sommaire
@@ -17,7 +21,7 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 7. [Sécurité et RGPD](#7-sécurité-et-rgpd)
 8. [Tests](#8-tests)
 9. [Organisation du code](#9-organisation-du-code)
-10. [Reste à faire et limites connues](#10-reste-à-faire-et-limites-connues)
+10. [Limites connues](#10-limites-connues)
 
 ---
 
@@ -35,10 +39,10 @@ API REST de l'application GreenCampus HdF : bilan carbone basé sur le modèle *
 | Notifications de relance Web Push | Fonctionnel | Tests automatiques avec un faux envoyeur ; réception réelle vérifiée le 12/11/2026 sur Android (navigateur Brave, site installé sur l'écran d'accueil) et le 17/11/2026 sur iPhone (Safari, site ajouté à l'écran d'accueil, via un tunnel HTTPS) |
 | Tableau de bord collectif (seuil d'anonymat, classement des filières) | Fonctionnel | Tests automatiques, essai manuel |
 | Documentation interactive de l'API (Swagger / OpenAPI) | Fonctionnel | `/docs` |
-| Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord, mon compte, protection des données | Fonctionnel | Parcours Playwright automatiques en CI (`frontend/e2e/`) : inscription, bilan, défi, reconnexion, suppression, admin, maintenance |
-| Image Docker de production | Écrite, compilation vérifiée | À faire : image pas encore construite ni déployée |
+| Interface étudiante (`frontend/`, React) : accueil, connexion, bilan, défis, suivi, tableau de bord, IA responsable, mon compte, protection des données, équipe, sources, installation | Fonctionnel | Parcours Playwright automatiques en CI (`frontend/e2e/`) : inscription, bilan, défi, reconnexion, suppression, admin, maintenance |
+| Image Docker de production | Fonctionnel | Job CI « Image Docker » ; déployée sur AWS du 19/11 au 20/12/2026 |
 | Interface d'administration `/admin/` (statistiques, activation des défis, 9 exports CSV), même identité visuelle que le site public | Fonctionnel | Tests automatiques, essai manuel |
-| Gestion des vêtements (jour J) : types et matières admin-gérables, quantités récupérées/données par jour, bilan CO2 chiffré | Fonctionnel, mais poids moyens et facteurs d'émission pas encore renseignés | Tests automatiques, essai manuel ; voir section 6 |
+| Gestion des vêtements (jour J) : types et matières admin-gérables, quantités récupérées/données par jour, bilan CO2 chiffré | Fonctionnel, poids moyens et facteurs d'émission issus d'Ecobalyse | Tests automatiques, essai manuel ; utilisé à la donnerie (27/11 et 4/12/2026) ; voir section 6 |
 | Modération : liste et fiche des participants, alertes de triche, exclusion des statistiques, blocage, suppression, annulation de défis, journal des actions | Fonctionnel | Tests automatiques, essai manuel |
 | Guide « IA responsable » (chiffres clés, 8 conseils, idées reçues, outils, 9 sources) | Fonctionnel | Tests automatiques, essai manuel |
 | Quiz IA du stand (6 questions sourcées, réponses anonymes, taux de réussite) | Fonctionnel | Tests automatiques, essai manuel |
@@ -472,7 +476,7 @@ redéploie indépendamment (changer le front ne redémarre pas l'API, et inverse
   - **Information** : question de l'équipe, **hors calcul** (ne change pas l'empreinte), pour des statistiques anonymes : nombre borné (min et max obligatoires) ou choix dans une liste (2 à 20). Jamais de texte libre (RGPD). Réponses dans `ReponseQuestion`, supprimées avec le bilan (donc avec le compte).
   - **Question déjà répondue** : la désactiver (plus posée, réponses et totaux gardés, réactivable) ; suppression refusée. Type et format non modifiables (créer une nouvelle question). Une réponse déjà choisie ne peut pas être retirée des choix. Les bilans enregistrés ne sont **jamais recalculés** (sinon le classement bougerait tout seul).
   - Statistiques d'une question « information » : dernière réponse de chaque participant, comptes exclus mis à part. Questionnaire public en cache 10 s (vidé à chaque modification).
-  - Prévu (étape 2) : questions « personnalisées » comptées dans le calcul avec un facteur d'émission sourcé (sans source fiable : comptées 0).
+  - Envisagé mais non réalisé : questions « personnalisées » comptées dans le calcul avec un facteur d'émission sourcé.
 
 ### Défis
 - Le CO2 évité **n'est pas saisi à la main** : chaque défi (`prisma/defis.ts`) est relié à une **action du modèle Nos Gestes Climat**, dont le gain est calculé avec le dernier bilan de la personne (gain annuel ÷ 52 pour une semaine).
@@ -672,15 +676,15 @@ Toutes les données d'un participant sont supprimées en cascade avec son compte
 - En-têtes de sécurité (Helmet), CORS limité au front.
 - Un participant ne peut ni voir ni modifier les engagements d'un autre (404 identique dans les deux cas).
 
-**RGPD** (repris dans la page `/confidentialite` du front, `frontend/src/pages/ProtectionDonnees.tsx` ; registre des traitements, décision sur l'analyse d'impact et points à régler avant la mise en ligne : [`RGPD.md`](../RGPD.md))
-- **Responsable et contact** : l'équipe étudiante du projet, dans le cadre du module encadré par l'UPHF / IT2S ; greencampus.hdf@gmail.com.
+**RGPD** (repris dans la page `/confidentialite` du front, `frontend/src/pages/ProtectionDonnees.tsx` ; registre des traitements, décision sur l'analyse d'impact et procédure de fin de projet : [`RGPD.md`](../RGPD.md))
+- **Responsable et contact** : l'équipe étudiante du projet, dans le cadre du module encadré par l'UPHF / IT2S ; greencampus.hdf@gmail.com pendant le projet, ethanbst.pro@gmail.com depuis sa fin.
 - **Journal de sécurité** : IP notée lors des évènements de sécurité seulement, effacée au bout de 30 jours (intérêt légitime : protéger le service).
 - **Données collectées** : pseudo et code générés, filière, année, réponses au bilan et au suivi, défis. **Aucune donnée personnelle** : ni nom, ni email, ni téléphone. Le suivi n'a pas de champ de texte libre.
 - **Finalité** : sensibilisation et mesure de l'impact de l'action GreenCampus (module UPHF).
 - **Droits** : consultation (`GET /api/me`), modification (`PATCH /api/me`) et effacement immédiat (`DELETE /api/me`).
-- **Conservation** : jusqu'à la fin du projet (21/12/2026), puis suppression de la base (tâche prévue dans le Gantt).
+- **Conservation** : jusqu'à la fin du projet (21/12/2026), puis suppression de la base (`npm run db:suppression-finale`, procédure dans `RGPD.md` §6).
 - **Anonymat statistique** : seuil de 5 personnes sur le tableau de bord.
-- **Modération** : l'équipe voit dans `/admin/` les pseudos et l'activité des comptes (données pseudonymes, sans identité réelle), uniquement pour lutter contre les abus. À mentionner dans la page de mentions.
+- **Modération** : l'équipe voit dans `/admin/` les pseudos et l'activité des comptes (données pseudonymes, sans identité réelle), uniquement pour lutter contre les abus. Mentionné sur `/confidentialite`.
 - **Aucun traceur** ni outil de mesure d'audience.
 
 **Licence du modèle** : Nos Gestes Climat est open source (MIT), mais certains facteurs d'émission issus d'ecoinvent ont des conditions de réutilisation particulières (voir les mentions légales de Nos Gestes Climat). On utilise le modèle pour calculer, sans republier ces données.
@@ -768,29 +772,12 @@ Pour ajouter une route : créer ou compléter un dossier dans `src/modules/`, pu
 
 ---
 
-## 10. Reste à faire et limites connues
+## 10. Limites connues
 
-**À faire côté backend**
-- [x] **Script de suppression des données** au 21/12 : `npm run db:suppression-finale` (fait le 12/11/2026, procédure dans `RGPD.md` §6 ; commandes de l'hébergeur à ajouter une fois la VM connue).
-- [x] Vérifier la **réception réelle d'une notification** sur Android (fait le 12/11/2026 : relances J+7 et J+14 reçues, app fermée comprise ; l'appui ouvre la page Suivi).
-- [x] La vérifier aussi sur **iPhone** (fait le 17/11/2026 : relance J+7 reçue, l'appui ouvre la page Suivi). Test fait avant la mise en ligne grâce à un tunnel HTTPS (`cloudflared tunnel --url http://localhost:5173`, Vite lancé avec `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.trycloudflare.com`), site ajouté à l'écran d'accueil depuis Safari, et `VAPID_SUJET` réglé sur une vraie adresse `mailto:`.
-- Astuce pour tester depuis un téléphone avant la mise en ligne : lancer Vite avec `--host`, puis dans Chrome Android activer `chrome://flags/#unsafely-treat-insecure-origin-as-secure` pour `http://<IP du PC>:5173` (les notifications exigent HTTPS sinon). Sur les téléphones **Xiaomi** (MIUI/HyperOS), deux réglages du navigateur sont nécessaires (Paramètres, Applications, <navigateur>) : « Raccourcis sur l'écran d'accueil » pour installer le site, et **« Démarrage automatique » + économiseur de batterie « Aucune restriction »** pour recevoir les rappels quand le navigateur est fermé. Sans ce dernier réglage, Android jette les notifications reçues pendant que l'app est fermée, sans erreur côté serveur (vécu le 12/11/2026). À rappeler sur l'affiche ou au stand.
-- [ ] Construire et tester l'**image Docker** sur le serveur choisi (avec Mahdi).
-- [ ] Choisir, avec le groupe, les **questions définitives du stand** et les éventuelles questions complémentaires.
-- [ ] Optionnel : faire relire le catalogue de défis et leurs libellés par le groupe ou le partenaire.
-- [ ] Faire relire le guide et le quiz IA par le groupe, et vérifier les chiffres juste avant le stand (le sujet évolue vite).
-- [ ] Rédiger la **charte d'usage de l'IA du groupe** (piste E), si le groupe le souhaite, pour la vidéo.
-- [x] **Délai minimum avant validation d'un défi** (fait le 12/11/2026) : « Tenu » n'est accepté que
-      `DEFI_DELAI_VALIDATION_HEURES` (24 h par défaut) après le choix du défi (409 `VALIDATION_TROP_TOT`
-      sinon) ; « Non tenu » reste possible à tout moment. Chaque engagement renvoie `validableAt`, et le site
-      grise « Tenu » jusque-là avec la date affichée. L'alerte de modération « validation rapide » reste
-      en place (elle repère aussi un « Non tenu » suivi d'un changement d'avis).
-- [x] **Poids moyens et facteurs d'émission des vêtements** : valeurs Ecobalyse insérées par
-      `npm run db:seed` (voir section 6). À remplacer dans l'admin si l'équipe pèse de vrais vêtements.
-
-**Limites connues**
 - La validation des défis est **déclarative** : le CO2 évité est une estimation.
-- Une empreinte globale bouge peu en 2 semaines : l'impact se mesure surtout par les défis validés et les réponses au suivi (voir le résumé du projet).
+- Une empreinte globale bouge peu en 2 semaines : l'impact se mesure surtout par les défis validés et les réponses au suivi.
 - Une seule instance de l'API (état en mémoire, voir [section 5](#5-ce-que-linfra-doit-faire)).
-- Notifications sur iPhone : seulement si l'application est installée sur l'écran d'accueil.
-- `prisma migrate dev` demande un terminal interactif. Prisma 7 changera la configuration (`package.json#prisma` → `prisma.config.ts`), sans urgence.
+- Notifications sur iPhone : seulement si l'application est installée sur l'écran d'accueil (iOS 16.4 minimum). Réception réelle vérifiée sur Android le 12/11/2026 et sur iPhone le 17/11/2026.
+- Sur les téléphones **Xiaomi** (MIUI/HyperOS), deux réglages du navigateur sont nécessaires (Paramètres, Applications, <navigateur>) : « Raccourcis sur l'écran d'accueil » pour installer le site, et **« Démarrage automatique » + économiseur de batterie « Aucune restriction »** pour recevoir les rappels quand le navigateur est fermé. Sans ce dernier réglage, Android jette les notifications sans erreur côté serveur.
+- Tester les notifications depuis un téléphone sans mise en ligne : tunnel HTTPS (`cloudflared tunnel --url http://localhost:5173`, Vite lancé avec `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.trycloudflare.com`) et `VAPID_SUJET` réglé sur une vraie adresse `mailto:` (Apple refuse les adresses factices).
+- Versions volontairement figées (voir section 7) : modèle Nos Gestes Climat 4.10.4, Prisma 6, web-push 3.6.7. `prisma migrate dev` demande un terminal interactif.
